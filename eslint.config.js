@@ -7,7 +7,13 @@ export default [
     ignores: ['node_modules/**', 'data/**', 'coverage/**', 'client/vendor/**'],
   },
   {
-    files: ['server/**/*.js', 'shared/**/*.js', 'test/**/*.js', 'tools/**/*.js'],
+    files: [
+      'server/**/*.js',
+      'shared/**/*.js',
+      'test/**/*.js',
+      'tools/**/*.js',
+      'tools/**/*.mjs',
+    ],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'module',

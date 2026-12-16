@@ -10,7 +10,8 @@
     "test:coverage": "node --test --experimental-test-coverage test/",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "players": "node tools/players.mjs"
   },
   "engines": {
     "node": ">=22"

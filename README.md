@@ -109,6 +109,17 @@ Installable from the browser menu (Chrome/Edge/Safari "Add to Home Screen").
 The service worker caches the app shell so the game _loads_ offline on slow
 connections; playing naturally needs the connection.
 
+## Watching who's playing
+
+- **Locally:** `npm run players` — a table of every neighbor (visits, time
+  played, last seen) plus a recent-activity feed, read straight from
+  `data/world.json` + `data/actions.log`.
+- **Live counts:** `GET /api/stats` — who is online right now (labeled
+  human/bot/agent), unique players, join/leave totals.
+- **Cloud Run logs:** every join/leave (with session length) is a structured
+  JSON log line — `gcloud run services logs read dome-gardens --region us-west1`
+  or the Cloud Console shows the live feed.
+
 ## For AI agents
 
 External agents can register and play as first-class neighbors — move,

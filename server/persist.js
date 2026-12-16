@@ -15,7 +15,13 @@ export class Persist {
       // run ephemeral in /tmp so the world still works, just doesn't persist.
       this.dataDir = path.join(os.tmpdir(), 'dome-gardens-data');
       fs.mkdirSync(this.dataDir, { recursive: true });
-      console.warn(JSON.stringify({ level: 'warn', msg: 'data dir unwritable, using ephemeral tmp', dir: this.dataDir }));
+      console.warn(
+        JSON.stringify({
+          level: 'warn',
+          msg: 'data dir unwritable, using ephemeral tmp',
+          dir: this.dataDir,
+        })
+      );
     }
     this.snapshotPath = path.join(this.dataDir, 'world.json');
     this.logPath = path.join(this.dataDir, 'actions.log');

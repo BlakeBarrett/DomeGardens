@@ -73,6 +73,7 @@ const MIME = {
 };
 
 const metrics = { requests: 0, wsConnections: 0, messagesIn: 0 };
+const connections = { joins: 0, leaves: 0 };
 
 function sendJson(res, status, obj, correlationId) {
   const body = JSON.stringify(obj);
@@ -151,6 +152,34 @@ const server = http.createServer((req, res) => {
       res,
       200,
       { ...metrics, commons: world.commons.total(), cookbook: world.recipes.cookbook.length },
+      req.correlationId
+    );
+    return;
+  }
+  if (url.pathname === '/api/stats') {
+    // Who's playing right now + lifetime counts. Nicknames are already
+    // visible in-game to everyone, so this leaks nothing new; it just
+    // saves you from tailing logs. Bots/agents are labeled, never ranked.
+    const online = [...world.avatars.entries()].map(([id]) => {
+      const p = world.players.byId(id);
+      return {
+        id,
+        nickname: p?.nickname || 'a neighbor',
+        kind: p?.isBot ? 'bot' : p?.isAgent ? 'agent' : 'human',
+      };
+    });
+    sendJson(
+      res,
+      200,
+      {
+        online,
+        onlineHumans: online.filter((p) => p.kind === 'human').length,
+        uniquePlayers: world.players.byToken.size,
+        joins: connections.joins,
+        leaves: connections.leaves,
+        cookbook: world.recipes.cookbook.length,
+        commons: world.commons.total(),
+      },
       req.correlationId
     );
     return;
@@ -307,6 +336,14 @@ wss.on('connection', (ws) => {
       if (res.error) return send({ t: MSG.ERROR, code: res.error, message: 'Nickname required.' });
       player = res.player;
       ws.player = player;
+      ws.joinedAt = Date.now();
+      connections.joins++;
+      log.info('player joined', {
+        playerId: player.id,
+        nickname: player.nickname,
+        isNew: res.created,
+        isAgent: player.isAgent === true,
+      });
       send({ t: MSG.WELCOME, ...world.welcome(player), token: player.token });
       if (res.created) {
         broadcast((c) => c !== ws, {
@@ -373,6 +410,19 @@ wss.on('connection', (ws) => {
   ws.on('close', () => {
     metrics.wsConnections--;
     if (player) {
+      const seconds = ws.joinedAt ? Math.round((Date.now() - ws.joinedAt) / 1000) : 0;
+      connections.leaves++;
+      log.info('player left', {
+        playerId: player.id,
+        nickname: player.nickname,
+        seconds,
+      });
+      persist.appendAction({
+        type: 'leave',
+        playerId: player.id,
+        nickname: player.nickname,
+        seconds,
+      });
       world.detach(player.id);
       broadcast(() => true, { t: MSG.PLAYER_LEFT, id: player.id });
     }
