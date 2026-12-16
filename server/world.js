@@ -64,9 +64,10 @@ export class World extends EventEmitter {
     this.joinedOrder = [];
   }
 
+  /** Restore a persisted world. Returns true when a snapshot was found. */
   load() {
     const snap = this.persist?.loadSnapshot();
-    if (!snap) return;
+    if (!snap) return false;
     this.players.load(snap.players);
     this.commons.load(snap.commons);
     this.recipes.load(snap.recipes);
@@ -76,6 +77,7 @@ export class World extends EventEmitter {
     // Avatars are intentionally NOT restored: they represent live connections.
     // Players get a fresh avatar when they join (see join()).
     this.joinedOrder = snap.joinedOrder || [];
+    return true;
   }
 
   save() {

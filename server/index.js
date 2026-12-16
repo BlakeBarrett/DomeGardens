@@ -56,7 +56,25 @@ class Bucket {
 // --- world ------------------------------------------------------------------
 const persist = new Persist(DATA_DIR);
 const world = new World({ persist });
-world.load();
+const hadSnapshot = world.load();
+if (!hadSnapshot) {
+  // Fresh instance (e.g. Cloud Run's ephemeral disk): start from the seeded
+  // neighborhood state so progress like "the soup is ready" travels with the
+  // deploy. Update seed/recipes.json from data/world.json and redeploy.
+  try {
+    const seedPath = path.join(ROOT, 'seed', 'recipes.json');
+    const seed = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
+    if (seed.recipes) world.recipes.load(seed.recipes);
+    if (seed.commons) world.commons.load(seed.commons);
+    log.info('seeded fresh world from seed/recipes.json', {
+      boards: (seed.recipes?.boards || []).filter(
+        ([, b]) => Object.keys(b.contributions || {}).length
+      ).length,
+    });
+  } catch (err) {
+    log.info('no seed applied', { reason: String(err.message || err) });
+  }
+}
 const bots = BOT_COUNT > 0 ? new BotRoster(world, BOT_COUNT) : null;
 
 // --- http --------------------------------------------------------------------

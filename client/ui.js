@@ -517,12 +517,14 @@ export class UI {
   renderProfile() {
     const me = this.me || {};
     $('profile-name').value = me.nickname || '';
-    // Pronoun chips
+    // Pronoun chips — highlight from the *draft* so taps give instant feedback
+    // (reading `me.pronouns` here meant the highlight never moved on click).
+    const draftPronouns = this.profileDraft?.pronouns ?? me.pronouns ?? '';
     const pronounsEl = $('pronoun-options');
     pronounsEl.innerHTML = '';
     for (const p of PRONOUN_CHOICES) {
       const chip = document.createElement('button');
-      chip.className = 'pick-chip' + ((me.pronouns || '') === p ? ' picked' : '');
+      chip.className = 'pick-chip' + (draftPronouns === p ? ' picked' : '');
       chip.textContent = p === '' ? 'none' : p;
       chip.addEventListener('click', () => {
         this.profileDraft.pronouns = p;
@@ -560,6 +562,9 @@ export class UI {
       bodyColor: me.bodyColor || null,
       skinTone: me.skinTone || null,
     };
+    // Identity line: which character am I? (Helps when "Grace 2" appears.)
+    $('profile-identity').textContent =
+      me.id != null ? `You are ${me.nickname} · neighbor #${me.id}` : '';
     this.renderProfile();
     this.openSheet('profile-panel');
   }

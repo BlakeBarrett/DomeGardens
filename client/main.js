@@ -15,6 +15,7 @@ import {
   applyDomeStyle,
 } from './kitchen.js';
 import { cellStage as clientStage } from './growth.js';
+import { computeLayout } from './layout.js';
 import { MSG } from '../shared/protocol.js';
 
 // --- renderer / scene -------------------------------------------------------
@@ -36,8 +37,11 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  // Compact HUD decision lives in client/layout.js (tested in test/layout.test.js).
+  document.body.classList.toggle('compact', computeLayout(w, h).compact);
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 100));
 resize();
 
 // --- lights: golden evening over a turquoise meadow ---------------------------
@@ -372,10 +376,14 @@ const state = {
   growthScale: 1,
   joined: false,
   feastActive: false,
+  sentNickname: null, // what the player typed at the join screen
 };
 
 const ui = new UI({
-  onJoin: (nickname, token) => net.connect(nickname, token),
+  onJoin: (nickname, token) => {
+    state.sentNickname = nickname; // for the "name was taken" toast on welcome
+    net.connect(nickname, token);
+  },
   onInteract: (kind, payload) => net.send({ t: MSG.INTERACT, kind, payload }),
   onEmote: (kind) => net.send({ t: MSG.EMOTE, kind }),
   onRecenter: () => input.recenter(),
@@ -477,6 +485,18 @@ function handleMessage(msg) {
         chat.addLine(null, `Welcome to the neighborhood, ${msg.you.nickname}! 💛`, {
           system: true,
         });
+        // "Grace" -> "Grace 2" happens silently otherwise; explain it kindly.
+        if (
+          state.sentNickname &&
+          msg.you.nickname !== state.sentNickname &&
+          msg.you.nickname.toLowerCase().startsWith(state.sentNickname.toLowerCase())
+        ) {
+          ui.toast(
+            `"${state.sentNickname}" was already a neighbor — you're playing as "${msg.you.nickname}". Both are you! 💛`,
+            7000
+          );
+        }
+        state.sentNickname = null;
       }
       break;
     }

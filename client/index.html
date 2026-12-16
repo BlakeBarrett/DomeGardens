@@ -45,18 +45,32 @@
       <div id="notice-toast" class="toast" hidden></div>
       <div id="inventory-bar" aria-label="Your basket"></div>
       <div id="action-bar">
-        <button id="btn-recipes" title="Recipe book">📖 Recipes</button>
-        <button id="btn-commons" title="Neighborhood commons">🧺 Commons</button>
-        <button id="btn-shed" title="Shared shed">🛖 Shed</button>
-        <button id="btn-cookbook" title="Neighborhood cookbook">✨ Cookbook</button>
-        <button id="btn-paint" title="Paint your dome">🎨 Dome</button>
-        <button id="btn-recenter" title="Recenter camera">🧭</button>
-        <button id="btn-profile" title="Your profile">👤 Me</button>
-        <button id="btn-help" title="How to play">❓</button>
+        <button id="btn-recipes" title="Recipe book" aria-label="Recipe book">
+          <span class="btn-ico">📖</span><span class="btn-lbl">Recipes</span>
+        </button>
+        <button id="btn-commons" title="Neighborhood commons" aria-label="Neighborhood commons">
+          <span class="btn-ico">🧺</span><span class="btn-lbl">Commons</span>
+        </button>
+        <button id="btn-shed" title="Shared shed" aria-label="Shared shed">
+          <span class="btn-ico">🛖</span><span class="btn-lbl">Shed</span>
+        </button>
+        <button id="btn-cookbook" title="Neighborhood cookbook" aria-label="Neighborhood cookbook">
+          <span class="btn-ico">✨</span><span class="btn-lbl">Cookbook</span>
+        </button>
+        <button id="btn-paint" title="Paint your dome" aria-label="Paint your dome">
+          <span class="btn-ico">🎨</span><span class="btn-lbl">Dome</span>
+        </button>
+        <button id="btn-recenter" title="Recenter camera" aria-label="Recenter camera">🧭</button>
+        <button id="btn-profile" title="Your profile" aria-label="Your profile">
+          <span class="btn-ico">👤</span><span class="btn-lbl">Me</span>
+        </button>
+        <button id="btn-help" title="How to play" aria-label="How to play">❓</button>
         <span id="emotes">
-          <button class="emote" data-emote="wave" title="Wave">👋</button>
-          <button class="emote" data-emote="heart" title="Heart">💛</button>
-          <button class="emote" data-emote="dish" title="Share a dish">🍲</button>
+          <button class="emote" data-emote="wave" title="Wave" aria-label="Wave">👋</button>
+          <button class="emote" data-emote="heart" title="Heart" aria-label="Heart">💛</button>
+          <button class="emote" data-emote="dish" title="Share a dish" aria-label="Share a dish">
+            🍲
+          </button>
         </span>
       </div>
       <div id="chat-area">
@@ -257,6 +271,7 @@
     <div id="profile-panel" class="sheet" hidden>
       <h2>Your profile 👤</h2>
       <p class="hint">Your name, pronouns, and look — shown to the neighborhood.</p>
+      <p id="profile-identity" class="identity-line"></p>
       <label class="profile-label" for="profile-name">Name</label>
       <input id="profile-name" type="text" maxlength="20" autocomplete="nickname" />
       <label class="profile-label" for="profile-pronouns">Pronouns</label>

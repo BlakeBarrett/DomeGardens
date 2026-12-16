@@ -13,6 +13,8 @@ export class Chat {
     this.toggleBtn.addEventListener('click', () => {
       const hidden = this.form.hidden;
       this.form.hidden = !hidden;
+      // On phones the log itself is collapsed behind this toggle (body.compact).
+      document.body.classList.toggle('chat-open', !hidden);
       if (hidden) this.input.focus();
     });
     this.form.addEventListener('submit', (e) => {

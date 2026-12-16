@@ -109,6 +109,26 @@ Installable from the browser menu (Chrome/Edge/Safari "Add to Home Screen").
 The service worker caches the app shell so the game _loads_ offline on slow
 connections; playing naturally needs the connection.
 
+## Mobile & aspect ratios
+
+The HUD switches to a compact, thumb-friendly layout on phones (icon-only
+action bar, walk pad above the bottom row, chat collapsed behind its toggle).
+The decision and geometry live in `client/layout.js`; `test/layout.test.js`
+verifies no HUD element overlaps and every touch target is ≥44px across
+18:9, 16:9, 4:3, and 3:2 viewports (both orientations), including the
+Samsung S25+.
+
+## Migrating world state between servers
+
+Cloud Run's disk is ephemeral, so fresh instances start from
+`seed/recipes.json` (recipe boards, cookbook, commons). To move progress —
+e.g. "the soup from this computer" — to the deployed server:
+
+1. Copy the parts you want from your local `data/world.json` into
+   `seed/recipes.json` (`recipes.boards`, `recipes.cookbook`, `commons`).
+2. Commit and redeploy (`gcloud run deploy ...`). Fresh instances boot with
+   that state; instances with an existing snapshot keep their own world.
+
 ## Watching who's playing
 
 - **Locally:** `npm run players` — a table of every neighbor (visits, time

@@ -29,7 +29,8 @@ body {
   font-family: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
   color: var(--ink);
   background: linear-gradient(#ffe8c2, #ffd9a8);
-  touch-action: none;
+  /* NOTE: touch-action lives on the canvas only — disabling it on body
+     broke scrolling inside sheets on phones (pronoun chips, recipe lists). */
   -webkit-user-select: none;
   user-select: none;
 }
@@ -40,6 +41,7 @@ body {
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: none; /* the 3D view owns its gestures */
 }
 
 /* --- join screen --- */
@@ -142,7 +144,7 @@ body {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-  max-width: 60vw;
+  max-width: 50vw; /* leaves room for the top-right toast (see client/layout.js) */
 }
 .inv-chip {
   background: var(--cream);
@@ -304,7 +306,10 @@ body {
   transform: translateX(-50%);
   width: min(94vw, 480px);
   max-height: 62vh;
+  max-height: 62dvh;
   overflow-y: auto;
+  touch-action: pan-y; /* sheets must scroll on touch devices */
+  -webkit-overflow-scrolling: touch;
   background: var(--cream);
   border-radius: 20px 20px 0 0;
   border: 3px solid var(--gold);
@@ -722,4 +727,136 @@ body.playing #walkpad {
   padding: 0.55rem 0.9rem;
   cursor: pointer;
   font-size: 0.95rem;
+}
+
+/* ============================================================
+   COMPACT MODE — phones & short windows (Samsung S25+, etc.)
+   Decided by client/layout.js -> body.compact class.
+   Geometry spec + tests: client/layout.js, test/layout.test.js
+   ============================================================ */
+
+body.compact #action-bar {
+  left: 8px;
+  right: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  transform: none;
+  max-width: none;
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 16px;
+  padding: 5px 8px;
+}
+body.compact #action-bar::-webkit-scrollbar {
+  display: none;
+}
+body.compact #action-bar button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.3rem 0.5rem;
+  font-size: 1.05rem;
+  flex: 0 0 auto;
+}
+body.compact .btn-lbl {
+  display: none;
+}
+body.compact #inventory-bar {
+  top: calc(8px + env(safe-area-inset-top));
+  left: 8px;
+  max-width: 55vw;
+  gap: 4px;
+}
+body.compact .inv-chip {
+  font-size: 0.72rem;
+  padding: 0.15rem 0.45rem;
+  border-width: 1px;
+}
+body.compact .toast {
+  top: calc(56px + env(safe-area-inset-top));
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  max-width: 88vw;
+  text-align: center;
+  font-size: 0.8rem;
+}
+body.compact #chat-area {
+  right: 8px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  width: auto;
+  max-width: 70vw;
+}
+body.compact #chat-log {
+  display: none; /* collapsed behind the toggle on phones */
+  max-height: 30vh;
+  max-height: 30dvh;
+}
+body.compact.chat-open #chat-log {
+  display: flex;
+}
+body.compact #chat-toggle {
+  width: 44px;
+  height: 44px;
+}
+body.compact #walkpad {
+  left: 12px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  width: 96px;
+  height: 96px;
+}
+body.compact #interact-hint {
+  bottom: calc(140px + env(safe-area-inset-bottom));
+  font-size: 0.78rem;
+  max-width: 60vw;
+}
+body.compact .sheet {
+  width: 100vw;
+  max-width: 100vw;
+  max-height: 82vh;
+  max-height: 82dvh;
+  border-radius: 20px 20px 0 0;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+}
+body.compact .sheet .close-sheet {
+  min-height: 48px;
+  font-size: 1rem;
+}
+body.compact .pick-chip {
+  min-height: 44px;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.9rem;
+}
+body.compact .crop-btn {
+  min-height: 44px;
+  padding: 0.5rem 0.8rem;
+}
+body.compact .commons-row button,
+body.compact .contribute-row button,
+body.compact .takeback-btn {
+  min-height: 40px;
+  padding: 0.4rem 0.7rem;
+}
+body.compact #feast-banner {
+  top: 14%;
+  font-size: 0.9rem;
+  padding: 0.5rem 1rem;
+}
+body.compact #profile-name,
+body.compact #feedback-text {
+  font-size: 16px; /* iOS/Android zoom-on-focus prevention */
+}
+
+.identity-line {
+  font-size: 0.8rem;
+  color: var(--turquoise-deep);
+  background: var(--turquoise-pale);
+  border-radius: 8px;
+  padding: 0.3rem 0.6rem;
+  margin: 0.4rem 0;
+}
+
+body.compact #walkpad-label {
+  bottom: auto;
+  top: -26px; /* keep the label clear of the action bar row */
 }

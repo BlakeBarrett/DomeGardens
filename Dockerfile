@@ -10,6 +10,7 @@ COPY server ./server
 COPY shared ./shared
 COPY client ./client
 COPY public ./public
+COPY seed ./seed
 
 ENV NODE_ENV=production \
     PORT=8080 \

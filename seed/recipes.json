@@ -1,0 +1,75 @@
+{
+  "_comment": "Seed world state applied to fresh instances (e.g. Cloud Run) so the neighborhood starts with the LAN progress. Update by copying from data/world.json and redeploying.",
+  "recipes": {
+    "boards": [
+      [
+        "neighborhood-soup",
+        {
+          "contributions": {
+            "8": {
+              "tomato": 3
+            },
+            "9": {
+              "wheat": 1
+            },
+            "11": {
+              "wheat": 2
+            }
+          },
+          "cooking": null,
+          "metAt": 1797386156260
+        }
+      ],
+      [
+        "garden-pot-pie",
+        {
+          "contributions": {
+            "8": {
+              "carrot": 4
+            },
+            "9": {
+              "pumpkin": 2,
+              "herb": 2,
+              "carrot": 2
+            },
+            "11": {
+              "carrot": 1
+            }
+          },
+          "cooking": null,
+          "metAt": 1797386173913
+        }
+      ],
+      [
+        "harvest-feast",
+        {
+          "contributions": {
+            "8": {
+              "tomato": 4
+            },
+            "9": {
+              "carrot": 2
+            },
+            "10": {
+              "wheat": 2,
+              "carrot": 2
+            },
+            "12": {
+              "wheat": 3
+            }
+          },
+          "cooking": null,
+          "metAt": 1797392932810
+        }
+      ]
+    ],
+    "cookbook": []
+  },
+  "commons": {
+    "herb": 20,
+    "wheat": 20,
+    "carrot": 20,
+    "tomato": 20,
+    "pumpkin": 20
+  }
+}
