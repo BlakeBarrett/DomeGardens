@@ -29,12 +29,15 @@ spends no tokens. The moment someone wanders in, everyone wakes up.
 
 ### Configuration (env vars)
 
-| var            | default  | meaning                                      |
-| -------------- | -------- | -------------------------------------------- |
-| `PORT`         | `8080`   | HTTP + WebSocket port                        |
-| `DATA_DIR`     | `./data` | world snapshots + action log (gitignored)    |
-| `BOTS`         | `4`      | number of bot neighbors (`0` disables)       |
-| `GROWTH_SCALE` | `1`      | crop growth speed multiplier (dev/test only) |
+| var               | default  | meaning                                        |
+| ----------------- | -------- | ---------------------------------------------- |
+| `PORT`            | `8080`   | HTTP + WebSocket port                          |
+| `DATA_DIR`        | `./data` | world snapshots + action log (gitignored)      |
+| `BOTS`            | `4`      | number of bot neighbors (`0` disables)         |
+| `GROWTH_SCALE`    | `1`      | crop growth speed multiplier (dev/test only)   |
+| `WORLD_BUCKET`    | —        | GCS bucket for world snapshots (Cloud Run)     |
+| `RESEND_API_KEY`  | —        | enables real magic-link email (else dev mode)  |
+| `EMAIL_FROM`      | Resend default | sender address for sign-in emails         |
 
 ## Play
 
@@ -144,16 +147,49 @@ verifies no HUD element overlaps and every touch target is ≥44px across
 18:9, 16:9, 4:3, and 3:2 viewports (both orientations), including the
 Samsung S25+.
 
+## Accounts, slugs, and profiles 📮
+
+Guest play is still the default: pick a nickname, wander in. But signing in
+with a **magic link** (email, no password) gives a neighbor:
+
+- **Progress across devices** — your session identifies the same player
+  everywhere; the garden follows you.
+- **A public slug** — claim e.g. `grace` and get `https://<host>/u/grace`:
+  a cozy profile page showing your feasts, harvests, and the neighbors
+  who helped you (and who you've helped), most-to-least.
+- **Invites** — the profile page's "join as their neighbor" link drops
+  friends' plots right beside yours.
+
+Your **story board** (profile panel → "Your story") tracks meals cooked
+together, harvests by crop, donations, and the person-to-person helping
+ledger (gifts and garden-watering, both directions). It's a personal
+gratitude board, not a leaderboard — nobody is ranked against anyone.
+
+Magic-link email uses [Resend](https://resend.com) when `RESEND_API_KEY`
+is set (free tier: 3k emails/month; verify `domegardens.co` in their
+console). Without a key the server logs the link instead — handy for
+local development.
+
+## World persistence (Cloud Run)
+
+Cloud Run's instance disk is ephemeral, so set `WORLD_BUCKET` to a GCS
+bucket (e.g. `gs://dome-gardens-world`, bucket-scoped `storage.objectAdmin`
+for the compute service account). The server loads the newest snapshot
+from the bucket on boot and saves every 30s + on shutdown — **world
+progress now survives deploys and restarts**. Local/dev runs fall back to
+`DATA_DIR` automatically.
+
+The seed file (`seed/recipes.json`) only matters for the very first boot
+of an empty bucket (it carries the founding soup board + commons). After
+that, the bucket is the source of truth.
+
 ## Migrating world state between servers
 
-Cloud Run's disk is ephemeral, so fresh instances start from
-`seed/recipes.json` (recipe boards, cookbook, commons). To move progress —
-e.g. "the soup from this computer" — to the deployed server:
-
-1. Copy the parts you want from your local `data/world.json` into
-   `seed/recipes.json` (`recipes.boards`, `recipes.cookbook`, `commons`).
-2. Commit and redeploy (`gcloud run deploy ...`). Fresh instances boot with
-   that state; instances with an existing snapshot keep their own world.
+To move progress from one server to another (e.g. a LAN world to cloud):
+copy `data/world.json` into the target's bucket as `world.json`, or import
+the parts you want into `seed/recipes.json` (`recipes.boards`,
+`recipes.cookbook`, `commons`) and redeploy — seeds apply only when the
+instance has no snapshot of its own.
 
 ## Watching who's playing
 
@@ -190,9 +226,10 @@ pinned deps, Docker, structured logs, `/health` + `/metrics`, rate limits,
 data export/erasure). A few rules intentionally bend for a cozy game, per
 the build prompt which takes precedence for gameplay:
 
-- **Auth:** nickname + bearer token instead of OAuth — the prompt explicitly
-  scopes identity to "a simple nickname + persisted identity token"; tokens
-  are handles, not credentials.
+- **Auth:** guests use nickname + bearer token (handles, not credentials);
+  optional magic-link email accounts (Blake's choice over OAuth — no
+  Google-console review friction for a small friend group; passwords never
+  touch the server).
 - **HTTPS:** enforced at deployment (reverse proxy), not in the dev server.
 - **i18n:** all UI strings live in `client/ui.js` for future extraction;
   full i18n is post-MVP.
