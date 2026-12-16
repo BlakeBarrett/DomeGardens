@@ -21,6 +21,18 @@ test('join: creates player, plot, inventory, avatar; rejoin reuses', () => {
   assert.equal(b.player.id, a.player.id);
 });
 
+test('registered-but-not-connected agents have no avatar until they connect', () => {
+  const { world } = makeWorld();
+  // HTTP agent registration: identity without presence.
+  const reg = world.join({ nickname: 'Sprout-Bot', isAgent: true, connected: false });
+  assert.equal(reg.created, true);
+  assert.equal(world.avatars.has(reg.player.id), false, 'registered ≠ present');
+  // When a WebSocket actually joins with the token, the avatar appears.
+  const conn = world.join({ token: reg.player.token, nickname: 'Sprout-Bot', isAgent: true });
+  assert.equal(conn.created, false);
+  assert.ok(world.avatars.has(reg.player.id));
+});
+
 test('join without nickname fails gently', () => {
   const { world } = makeWorld();
   assert.equal(world.join({ nickname: '' }).error, 'nickname-required');

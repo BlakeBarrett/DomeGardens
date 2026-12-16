@@ -128,7 +128,13 @@ export class World extends EventEmitter {
   }
 
   /** Join or rejoin. Returns { player, token, created, you }. */
-  join({ token, nickname, isAgent = false }) {
+  /**
+   * Join or rejoin. `connected: false` (HTTP agent registration) creates
+   * the identity without spawning an in-world avatar — registered is not
+   * the same as present; the avatar appears when a WebSocket actually
+   * connects with the token.
+   */
+  join({ token, nickname, isAgent = false, connected = true }) {
     const { player, created } = this.players.identify(token, nickname);
     if (!player) return { error: 'nickname-required' };
     if (isAgent) player.isAgent = true;
@@ -155,9 +161,10 @@ export class World extends EventEmitter {
     // one-time kit so the garden is never gated behind knowing about the shed.
     if (needsStarterKit(items)) starterKit(items);
     refreshRation(items, this.now());
-    // Ensure an avatar exists: new players spawn in front of their dome facing
-    // the commons; returning players reappear where their plot is.
-    if (!this.avatars.has(player.id)) {
+    // Ensure an avatar exists — but only for actually-connected clients.
+    // New players spawn in front of their dome facing the commons;
+    // returning players reappear where their plot is.
+    if (connected && !this.avatars.has(player.id)) {
       const plot = this.plots.get(player.id);
       const angle = Math.atan2(plot?.z || 1, plot?.x || 0.001);
       this.avatars.set(player.id, {

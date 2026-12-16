@@ -254,7 +254,7 @@ const server = http.createServer((req, res) => {
           sendJson(res, 400, { error: 'nickname required' }, req.correlationId);
           return;
         }
-        const { player, created } = world.join({ nickname, isAgent: !!agent });
+        const { player, created } = world.join({ nickname, isAgent: !!agent, connected: false });
         if (!player) {
           sendJson(res, 400, { error: 'invalid nickname' }, req.correlationId);
           return;
