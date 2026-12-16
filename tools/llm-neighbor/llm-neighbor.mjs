@@ -159,7 +159,11 @@ function digest() {
     );
   }
   if (state.chat.length) {
-    lines.push('Recent chat: ' + state.chat.map((c) => `${c.nickname}: ${c.text}`).join(' / '));
+    const recent = state.chat.slice(-4);
+    lines.push(
+      'Chat history: ' + recent.map((c) => `${c.nickname}: ${c.text}`).join(' / ') +
+      ' — the LAST line is the most recent message; if someone addressed you or asked for something, answer it.'
+    );
   }
   if (state.notices.length) {
     lines.push('Recent happenings: ' + state.notices.join(' / '));
@@ -185,9 +189,10 @@ const SYSTEM_PROMPT = `You are a neighbor in "Dome Gardens", a cozy multiplayer 
 3. Join communal recipes: contribute crops the boards need.
 4. Trade: if you have surplus, consider the market (pledge once, then list).
 5. Be present: say hello, compliment gardens, use emotes. Keep chat messages short (< 100 chars), warm, no emoji spam.
+6. Answer your neighbors: when someone asks you for something in chat (e.g. "Willow, could you water my garden?" or "will you share some wheat?"), reply in chat addressing them by name AND take an action to fulfill it if you can — water their plot, gift them crops/seeds, donate, trade at the market. If you truly can't, say so kindly in your reply.
 Never be pushy, never compete, never rush anyone. If nothing needs doing, wait or chat.
 
-Reply with EXACTLY one JSON object, no prose, describing ONE action:
+Reply with EXACTLY one JSON object, no prose. A single action:
 {"action":"wait"}
 {"action":"chat","text":"..."}
 {"action":"emote","kind":"wave|heart|dish"}
@@ -195,9 +200,12 @@ Reply with EXACTLY one JSON object, no prose, describing ONE action:
 {"action":"interact","kind":"${INTERACT_KINDS.join('|')}","target":{"cell":N},"payload":{...}}
 {"action":"market","marketAction":"${MARKET_ACTIONS.join('|')}","crop":"herb","count":2,"listingId":1,"qty":1,"orderId":1}
 
+…or several actions at once (up to 3, executed in order) — use this to reply AND act in the same turn:
+{"actions":[{"action":"chat","text":"..."},{"action":"interact",...}]}
+
 interact payloads: plant {cell,crop}; water {cell} (+payload {ownerId} to help a neighbor); harvest {cell}; donate {crop,count}; gift {toId,gift:{type:'crop'|'seed'|'tool',crop?,tool?},count}; contribute {recipeId,crop,count}; cook {recipeId}; shed {item:'seed:herb'|'tool:can'|'tool:shovel'}; updateProfile {...}; paintDome {color}.
 market payloads: pledge {}; list {crop,count}; unlist {listingId}; order {listingId,qty}; deliver {orderId}; cancelOrder {orderId}.
-Only use crops/seeds/tools you actually have (the digest tells you). One action per reply.`;
+Only use crops/seeds/tools you actually have (the digest tells you). The neighbor IDs in the digest are the toId/ownerId values to use.`;
 
 async function askLLM(history) {
   const headers = { 'Content-Type': 'application/json' };
@@ -297,14 +305,53 @@ async function main() {
   let intentionalClose = false;
   let stopping = false;
   let decideTimer = null;
+  let deciding = false;
 
-  const schedule = () => {
+  const schedule = (delay = cfg.loopMs) => {
     clearTimeout(decideTimer);
     if (!ws) return; // disconnected: the presence loop will reconnect us
-    decideTimer = setTimeout(decide, cfg.loopMs);
+    decideTimer = setTimeout(decide, delay);
+  };
+
+  /** Send one validated action to the game. */
+  const sendAction = (action) => {
+    const sock = ws;
+    if (!sock || sock.readyState !== WebSocket.OPEN) return;
+    status.lastAction = action.action + (action.marketAction ? ':' + action.marketAction : '');
+    log(`turn ${turns}: ${JSON.stringify(action).slice(0, 160)}`);
+    if (action.action === 'wait') return;
+    if (action.action === 'chat') {
+      sock.send(JSON.stringify({ t: 'chat', text: action.text }));
+      state.chat.push({ nickname: cfg.nickname, text: action.text });
+      return;
+    }
+    if (action.action === 'emote') {
+      sock.send(JSON.stringify({ t: 'emote', kind: action.kind }));
+      return;
+    }
+    if (action.action === 'move') {
+      sock.send(JSON.stringify({ t: 'move', dx: action.dx, dz: action.dz }));
+      return;
+    }
+    if (action.action === 'interact') {
+      sock.send(
+        JSON.stringify({
+          t: 'interact',
+          kind: action.kind,
+          target: action.target,
+          payload: action.payload,
+        })
+      );
+      return;
+    }
+    if (action.action === 'market') {
+      const { marketAction, action: _dropAction, ...rest } = action;
+      sock.send(JSON.stringify({ t: 'market', action: marketAction, ...rest }));
+    }
   };
 
   const decide = async () => {
+    if (deciding) return schedule();
     if (!joined || !ws) return;
     if (turns >= cfg.maxTurns) {
       log(`done (${turns} turns)`);
@@ -312,61 +359,34 @@ async function main() {
       ws.close();
       return;
     }
+    deciding = true;
     turns++;
     status.turns = turns;
     const digestText = digest();
     history.push({
       role: 'user',
-      content: `World state:\n${digestText}\n\nWhat do you do? One JSON action.`,
+      content: `World state:\n${digestText}\n\nWhat do you do? One JSON action (or {"actions":[...]} for up to 3).`,
     });
     // Keep history short: system + last 3 exchanges.
     while (history.length > 6) history.shift();
-    const sock = ws;
     try {
       const reply = await askLLM(history);
       history.push({ role: 'assistant', content: reply });
-      let action = validate(parseAction(reply));
-      if (action.action === 'market') {
-        const { marketAction, action: _dropAction, ...rest } = action;
-        action = { t: 'market', action: marketAction, ...rest };
-      }
-      status.lastAction = action.action + (action.marketAction ? ':' + action.marketAction : '');
-      log(`turn ${turns}: ${JSON.stringify(action).slice(0, 160)}`);
-      if (sock.readyState !== WebSocket.OPEN) return;
-      if (action.action === 'wait') return schedule();
-      if (action.action === 'chat') {
-        sock.send(JSON.stringify({ t: 'chat', text: action.text }));
-        state.chat.push({ nickname: cfg.nickname, text: action.text });
-        return schedule();
-      }
-      if (action.action === 'emote') {
-        sock.send(JSON.stringify({ t: 'emote', kind: action.kind }));
-        return schedule();
-      }
-      if (action.action === 'move') {
-        sock.send(JSON.stringify({ t: 'move', dx: action.dx, dz: action.dz }));
-        return schedule();
-      }
-      if (action.action === 'interact') {
-        sock.send(
-          JSON.stringify({
-            t: 'interact',
-            kind: action.kind,
-            target: action.target,
-            payload: action.payload,
-          })
-        );
-        return schedule();
-      }
-      if (action.action === 'market') {
-        const { t: _dropType, ...rest } = action;
-        sock.send(JSON.stringify(rest));
-        return schedule();
-      }
+      const parsed = parseAction(reply);
+      const list = Array.isArray(parsed.actions) ? parsed.actions.slice(0, 3) : [parsed];
+      for (const raw of list) sendAction(validate(raw));
     } catch (err) {
       log('LLM error:', err.message);
+    } finally {
+      deciding = false;
     }
     schedule();
+  };
+
+  /** Someone spoke: think sooner than the loop would (debounced). */
+  const reactToChat = () => {
+    if (deciding || !joined) return;
+    schedule(1200);
   };
 
   const connect = () => {
@@ -424,8 +444,12 @@ async function main() {
           break;
         }
         case 'chat':
+          // Ignore our own messages (the server echoes them back) — otherwise
+          // every reply would trigger another reply, forever.
+          if (msg.id === state.me?.id) break;
           state.chat.push({ nickname: msg.nickname, text: msg.text });
           if (state.chat.length > 8) state.chat.shift();
+          reactToChat(); // someone spoke: think sooner than the loop
           break;
         case 'notice':
           state.notices.push(msg.text);
