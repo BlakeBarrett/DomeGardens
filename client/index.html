@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#2a9d8f" />
+    <meta
+      name="description"
+      content="Dome Gardens — a cozy multiplayer garden and community game."
+    />
+    <title>Dome Gardens 🌱</title>
+    <link rel="manifest" href="/public/manifest.webmanifest" />
+    <link rel="icon" href="/public/icons/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="importmap">
+      { "imports": { "three": "/vendor/three/three.module.js" } }
+    </script>
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <!-- Join screen -->
+    <div id="join-screen" class="overlay">
+      <div class="join-card">
+        <h1>Dome Gardens</h1>
+        <p class="tagline">grow food, share it, feast together 🌱</p>
+        <label for="nickname">What should neighbors call you?</label>
+        <input
+          id="nickname"
+          type="text"
+          maxlength="20"
+          autocomplete="nickname"
+          placeholder="e.g. Maple"
+        />
+        <button id="join-btn">Wander in</button>
+        <p class="hint">No accounts. Your nickname and a little token are all you need.</p>
+      </div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" hidden>
+      <div id="notice-toast" class="toast" hidden></div>
+      <div id="inventory-bar" aria-label="Your basket"></div>
+      <div id="action-bar">
+        <button id="btn-recipes" title="Recipe book">📖 Recipes</button>
+        <button id="btn-commons" title="Neighborhood commons">🧺 Commons</button>
+        <button id="btn-cookbook" title="Neighborhood cookbook">✨ Cookbook</button>
+        <span id="emotes">
+          <button class="emote" data-emote="wave" title="Wave">👋</button>
+          <button class="emote" data-emote="heart" title="Heart">💛</button>
+          <button class="emote" data-emote="dish" title="Share a dish">🍲</button>
+        </span>
+      </div>
+      <div id="chat-area">
+        <div id="chat-log" aria-live="polite"></div>
+        <form id="chat-form" hidden>
+          <input
+            id="chat-input"
+            type="text"
+            maxlength="140"
+            placeholder="say something kind…"
+            autocomplete="off"
+          />
+          <button type="submit">Send</button>
+        </form>
+        <button id="chat-toggle" title="Chat">💬</button>
+      </div>
+      <div id="feast-banner" hidden></div>
+      <div id="interact-hint" hidden></div>
+    </div>
+
+    <!-- Crop picker -->
+    <div id="crop-picker" class="sheet" hidden>
+      <h2>Plant something</h2>
+      <div id="crop-options"></div>
+      <button class="close-sheet">Not now</button>
+    </div>
+
+    <!-- Recipe book -->
+    <div id="recipe-panel" class="sheet" hidden>
+      <h2>Recipe book</h2>
+      <p class="hint">
+        Big meals need ingredients from <em>several gardens</em>. Contribute what you can — never
+        required, always celebrated.
+      </p>
+      <div id="recipe-list"></div>
+      <button class="close-sheet">Close</button>
+    </div>
+
+    <!-- Commons -->
+    <div id="commons-panel" class="sheet" hidden>
+      <h2>Neighborhood commons</h2>
+      <p class="hint">Donations are gifts, not debts. Share what you have; take what you need.</p>
+      <div id="commons-list"></div>
+      <button class="close-sheet">Close</button>
+    </div>
+
+    <!-- Cookbook -->
+    <div id="cookbook-panel" class="sheet" hidden>
+      <h2>Neighborhood cookbook</h2>
+      <p class="hint">Meals this neighborhood cooked together.</p>
+      <div id="cookbook-list"></div>
+      <button class="close-sheet">Close</button>
+    </div>
+
+    <script type="module" src="/main.js"></script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/public/sw.js').catch(() => {});
+      }
+    </script>
+  </body>
+</html>

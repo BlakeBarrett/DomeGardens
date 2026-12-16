@@ -1,0 +1,470 @@
+/* Dome Gardens — cozy palette: turquoise & gold, warm evening light. */
+:root {
+  --turquoise: #2a9d8f;
+  --turquoise-deep: #1f7a70;
+  --turquoise-pale: #d8f3ef;
+  --gold: #e9c46a;
+  --gold-deep: #d4a943;
+  --cream: #fff8ec;
+  --ink: #27403b;
+  --coral: #e76f51;
+  --shadow: 0 4px 18px rgba(31, 122, 112, 0.25);
+  font-size: 16px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  color: var(--ink);
+  background: linear-gradient(#ffe8c2, #ffd9a8);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* --- join screen --- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(
+    circle at 50% 30%,
+    rgba(255, 244, 214, 0.9),
+    rgba(42, 157, 143, 0.55)
+  );
+  z-index: 40;
+}
+.join-card {
+  background: var(--cream);
+  border-radius: 22px;
+  padding: 2rem 2.2rem;
+  width: min(92vw, 380px);
+  text-align: center;
+  box-shadow: var(--shadow);
+  border: 3px solid var(--gold);
+}
+.join-card h1 {
+  margin: 0 0 0.2rem;
+  color: var(--turquoise-deep);
+  font-size: 1.9rem;
+}
+.join-card .tagline {
+  margin: 0 0 1.2rem;
+  color: #6b8f89;
+}
+.join-card label {
+  display: block;
+  text-align: left;
+  font-size: 0.85rem;
+  margin-bottom: 0.3rem;
+}
+.join-card input {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  border: 2px solid var(--turquoise);
+  font-size: 1rem;
+  margin-bottom: 0.9rem;
+  background: #fff;
+  color: var(--ink);
+}
+.join-card button {
+  width: 100%;
+  padding: 0.8rem;
+  font-size: 1.05rem;
+  border: none;
+  border-radius: 12px;
+  background: var(--turquoise);
+  color: #fff;
+  cursor: pointer;
+}
+.join-card button:hover {
+  background: var(--turquoise-deep);
+}
+.hint {
+  font-size: 0.8rem;
+  color: #6b8f89;
+}
+
+/* --- HUD --- */
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+#hud > * {
+  pointer-events: auto;
+}
+
+.toast {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--cream);
+  border: 2px solid var(--gold);
+  border-radius: 999px;
+  padding: 0.45rem 1.1rem;
+  font-size: 0.95rem;
+  box-shadow: var(--shadow);
+  max-width: 86vw;
+  text-align: center;
+}
+
+#inventory-bar {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 12px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: 60vw;
+}
+.inv-chip {
+  background: var(--cream);
+  border: 2px solid var(--turquoise);
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.85rem;
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+}
+
+#action-bar {
+  position: absolute;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: rgba(255, 248, 236, 0.92);
+  border-radius: 999px;
+  padding: 6px 10px;
+  box-shadow: var(--shadow);
+}
+#action-bar button {
+  border: none;
+  background: var(--turquoise-pale);
+  color: var(--turquoise-deep);
+  border-radius: 999px;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+#action-bar button:hover {
+  background: var(--gold);
+}
+.emote {
+  font-size: 1.1rem;
+}
+
+/* --- chat --- */
+#chat-area {
+  position: absolute;
+  left: 12px;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 58px);
+  width: min(78vw, 340px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 30vh;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+.chat-line {
+  background: rgba(255, 248, 236, 0.88);
+  border-radius: 10px;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.85rem;
+  align-self: flex-start;
+  max-width: 100%;
+  word-wrap: break-word;
+}
+.chat-line b {
+  color: var(--turquoise-deep);
+}
+#chat-form {
+  display: flex;
+  gap: 6px;
+}
+#chat-form input {
+  flex: 1;
+  border-radius: 999px;
+  border: 2px solid var(--turquoise);
+  padding: 0.4rem 0.8rem;
+  font-size: 0.9rem;
+}
+#chat-form button {
+  border: none;
+  background: var(--gold);
+  border-radius: 999px;
+  padding: 0.4rem 0.9rem;
+  cursor: pointer;
+}
+#chat-toggle {
+  align-self: flex-start;
+  border: none;
+  background: var(--cream);
+  border-radius: 999px;
+  width: 40px;
+  height: 40px;
+  font-size: 1.1rem;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+
+/* --- feast banner --- */
+#feast-banner {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(135deg, var(--gold), #f4d58d);
+  border: 3px solid var(--gold-deep);
+  color: var(--ink);
+  padding: 0.8rem 1.6rem;
+  border-radius: 18px;
+  font-size: 1.1rem;
+  text-align: center;
+  box-shadow: var(--shadow);
+  animation: gentle-bounce 2.4s ease-in-out infinite;
+  max-width: 88vw;
+}
+@keyframes gentle-bounce {
+  0%,
+  100% {
+    transform: translateX(-50%) translateY(0);
+  }
+  50% {
+    transform: translateX(-50%) translateY(-6px);
+  }
+}
+
+/* --- interact hint (tap targets) --- */
+#interact-hint {
+  position: absolute;
+  background: var(--cream);
+  border: 2px solid var(--gold);
+  border-radius: 10px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+  pointer-events: none;
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+}
+
+/* --- sheets (panels) --- */
+.sheet {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(94vw, 480px);
+  max-height: 62vh;
+  overflow-y: auto;
+  background: var(--cream);
+  border-radius: 20px 20px 0 0;
+  border: 3px solid var(--gold);
+  border-bottom: none;
+  padding: 1.1rem 1.2rem calc(1.1rem + env(safe-area-inset-bottom));
+  z-index: 30;
+  box-shadow: var(--shadow);
+}
+.sheet h2 {
+  margin: 0 0 0.4rem;
+  color: var(--turquoise-deep);
+}
+.sheet .close-sheet {
+  margin-top: 0.8rem;
+  width: 100%;
+  padding: 0.6rem;
+  border: none;
+  border-radius: 12px;
+  background: var(--turquoise-pale);
+  color: var(--turquoise-deep);
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+
+/* crop picker */
+#crop-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 0.5rem;
+}
+.crop-btn {
+  border: 2px solid var(--turquoise);
+  background: #fff;
+  border-radius: 12px;
+  padding: 0.55rem 0.8rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.crop-btn .swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  display: inline-block;
+}
+.crop-btn small {
+  color: #6b8f89;
+}
+
+/* recipes */
+.recipe-card {
+  border: 2px solid var(--turquoise-pale);
+  border-radius: 14px;
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 0.7rem;
+  background: #fff;
+}
+.recipe-card.cookable {
+  border-color: var(--gold);
+  background: #fffbeb;
+}
+.recipe-card h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1rem;
+  color: var(--turquoise-deep);
+}
+.recipe-card .desc {
+  font-size: 0.8rem;
+  color: #6b8f89;
+  margin: 0 0 0.4rem;
+}
+.ingredient-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  margin: 0.2rem 0;
+}
+.ingredient-row .bar {
+  flex: 1;
+  height: 8px;
+  background: var(--turquoise-pale);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.ingredient-row .bar > span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}
+.garden-dots {
+  font-size: 0.8rem;
+  color: #6b8f89;
+  margin-top: 0.3rem;
+}
+.contribute-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 0.4rem;
+  flex-wrap: wrap;
+}
+.contribute-row button {
+  border: none;
+  background: var(--gold);
+  border-radius: 8px;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.contribute-row button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.cook-btn {
+  border: none;
+  background: var(--coral);
+  color: #fff;
+  border-radius: 10px;
+  padding: 0.45rem 0.9rem;
+  margin-top: 0.5rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+/* commons + cookbook lists */
+.commons-row,
+.cookbook-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.2rem;
+  border-bottom: 1px solid var(--turquoise-pale);
+  font-size: 0.9rem;
+}
+.commons-row .swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+.commons-row .count {
+  margin-left: auto;
+  font-weight: 600;
+}
+.commons-row button {
+  border: none;
+  background: var(--gold);
+  border-radius: 8px;
+  padding: 0.25rem 0.55rem;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+.commons-row button:disabled {
+  opacity: 0.4;
+}
+.cookbook-entry b {
+  color: var(--turquoise-deep);
+}
+.cookbook-entry .who {
+  font-size: 0.78rem;
+  color: #6b8f89;
+}
+
+@media (max-width: 600px) {
+  #action-bar {
+    gap: 4px;
+    padding: 4px 6px;
+  }
+  #action-bar button {
+    padding: 0.4rem 0.55rem;
+    font-size: 0.8rem;
+  }
+  #inventory-bar {
+    max-width: 52vw;
+  }
+}
