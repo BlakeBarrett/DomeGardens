@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 // JSON snapshot + append-only action log. SQLite only if JSON ever proves
@@ -6,10 +7,18 @@ import path from 'node:path';
 
 export class Persist {
   constructor(dataDir) {
-    this.dataDir = dataDir;
-    this.snapshotPath = path.join(dataDir, 'world.json');
-    this.logPath = path.join(dataDir, 'actions.log');
-    fs.mkdirSync(dataDir, { recursive: true });
+    try {
+      fs.mkdirSync(dataDir, { recursive: true });
+      this.dataDir = dataDir;
+    } catch {
+      // Read-only or unwritable filesystem (e.g. Cloud Run without a volume):
+      // run ephemeral in /tmp so the world still works, just doesn't persist.
+      this.dataDir = path.join(os.tmpdir(), 'dome-gardens-data');
+      fs.mkdirSync(this.dataDir, { recursive: true });
+      console.warn(JSON.stringify({ level: 'warn', msg: 'data dir unwritable, using ephemeral tmp', dir: this.dataDir }));
+    }
+    this.snapshotPath = path.join(this.dataDir, 'world.json');
+    this.logPath = path.join(this.dataDir, 'actions.log');
   }
 
   loadSnapshot() {
@@ -21,12 +30,20 @@ export class Persist {
   }
 
   saveSnapshot(snapshot) {
-    const tmp = this.snapshotPath + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(snapshot));
-    fs.renameSync(tmp, this.snapshotPath);
+    try {
+      const tmp = this.snapshotPath + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(snapshot));
+      fs.renameSync(tmp, this.snapshotPath);
+    } catch {
+      /* ephemeral mode: snapshots are best-effort */
+    }
   }
 
   appendAction(action) {
-    fs.appendFileSync(this.logPath, JSON.stringify({ at: Date.now(), ...action }) + '\n');
+    try {
+      fs.appendFileSync(this.logPath, JSON.stringify({ at: Date.now(), ...action }) + '\n');
+    } catch {
+      /* ephemeral mode: the action log is best-effort */
+    }
   }
 }
