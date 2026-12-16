@@ -11,7 +11,9 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "players": "node tools/players.mjs"
+    "players": "node tools/players.mjs",
+    "neighbor": "node tools/llm-neighbor/llm-neighbor.mjs",
+    "neighbor:cloud": "GAME_URL=https://dome-gardens-746892433042.us-west1.run.app node tools/llm-neighbor/llm-neighbor.mjs"
   },
   "engines": {
     "node": ">=22"
