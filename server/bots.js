@@ -6,11 +6,13 @@ import { RECIPES } from '../shared/recipes.js';
 // contribute to a recipe — but they never lead: contributions are small and
 // probabilistic, and a bot never blocks a player's progress.
 
+// Deliberately unusual names: players pick cozy names like Maple and Wren,
+// and duplicate names make the neighborhood confusing to read.
 const BOT_SEEDS = [
-  { nickname: 'Maple', angle: 0.6 },
-  { nickname: 'Juniper', angle: 2.2 },
-  { nickname: 'Basil', angle: 3.9 },
-  { nickname: 'Wren', angle: 5.4 },
+  { nickname: 'Marigold', angle: 0.6 },
+  { nickname: 'Thistle', angle: 2.2 },
+  { nickname: 'Rowan', angle: 3.9 },
+  { nickname: 'Petrel', angle: 5.4 },
 ];
 
 const RING_RADIUS = 15;
@@ -27,7 +29,12 @@ export class Bot {
     const x = Math.cos(seed.angle) * RING_RADIUS;
     const z = Math.sin(seed.angle) * RING_RADIUS;
     // Bots join as first-class players (they own plots) but are flagged.
-    const { player } = world.join({ nickname: seed.nickname });
+    // Deterministic tokens keep their identity stable across server restarts
+    // (otherwise every boot would mint four new bot neighbors + plots).
+    const { player } = world.join({
+      nickname: seed.nickname,
+      token: `bot-stable-${seed.nickname.toLowerCase()}`,
+    });
     player.isAgent = false;
     player.isBot = true;
     this.player = player;

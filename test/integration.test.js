@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
@@ -9,14 +10,18 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const PORT = 8931; // fixed test port; skip if occupied
 const BASE = `http://127.0.0.1:${PORT}`;
+const DATA_DIR = path.join(ROOT, 'data', 'test');
 
 function startServer() {
+  // Fresh world every run: persisted nicknames would otherwise accumulate
+  // ("Alice 2", "Alice 3", ...) and break name assertions.
+  fs.rmSync(DATA_DIR, { recursive: true, force: true });
   const child = spawn(process.execPath, ['server/index.js'], {
     cwd: ROOT,
     env: {
       ...process.env,
       PORT: String(PORT),
-      DATA_DIR: path.join(ROOT, 'data', 'test'),
+      DATA_DIR,
       BOTS: '0',
       GROWTH_SCALE: '40', // herb: 45s -> ~1.1s so the loop test is fast
     },

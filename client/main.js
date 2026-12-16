@@ -427,6 +427,7 @@ function handleMessage(msg) {
       shelf.update(state.commons);
       if (!state.joined) {
         state.joined = true;
+        document.body.classList.add('playing'); // reveals the touch walk pad
         ui.showGame();
         chat.addLine(null, `Welcome to the neighborhood, ${msg.you.nickname}! 💛`, {
           system: true,

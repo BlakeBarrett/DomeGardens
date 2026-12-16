@@ -21,25 +21,46 @@ export class PlayerStore {
 
   /**
    * Look up a token; if unknown and a nickname is provided, create a player.
+   * A caller-provided unused token becomes the player's key — this is how bot
+   * neighbors keep stable identities across server restarts. (Tokens are
+   * nickname handles, not security; see the build prompt.)
    * Returns { player, created }.
    */
   identify(token, nickname) {
     if (token && this.byToken.has(token)) {
       return { player: this.byToken.get(token), created: false };
     }
-    const name = sanitizePlayerName(nickname || '');
+    const name = this.uniquify(sanitizePlayerName(nickname || ''));
     if (!name) return { player: null, created: false };
-    const fresh = newToken();
+    const key = token || newToken();
     const player = {
       id: this.nextId++,
       nickname: name,
-      token: fresh,
+      token: key,
       isAgent: false,
       createdAt: new Date().toISOString(),
       lastSeen: new Date().toISOString(),
     };
-    this.byToken.set(fresh, player);
+    this.byToken.set(key, player);
     return { player, created: true };
+  }
+
+  /**
+   * Two neighbors should not share a name — it makes the world confusing.
+   * A taken name gets a gentle numeric suffix ("Maple 2"), case-insensitively.
+   */
+  uniquify(name) {
+    if (!name) return name;
+    const taken = new Set([...this.byToken.values()].map((p) => p.nickname.toLowerCase()));
+    const existing = [...this.byToken.values()].find(
+      (p) => p.nickname.toLowerCase() === name.toLowerCase()
+    );
+    if (!existing) return name;
+    // Suffix off the *canonical* spelling of the first neighbor's name.
+    const base = existing.nickname;
+    let i = 2;
+    while (taken.has(`${base} ${i}`.toLowerCase())) i++;
+    return `${base} ${i}`;
   }
 
   byId(id) {

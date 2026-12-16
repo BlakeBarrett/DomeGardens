@@ -35,6 +35,10 @@ export class Input {
     this.onTap = null; // (clientX, clientY) => void — set by main.js
     this.onInteractHint = null; // reserved
 
+    // Persistent walk pad (hidden by CSS until the game starts, and only on
+    // touch devices — desktop uses WASD/arrows).
+    this.ensurePad();
+
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement) return;
       this.keys.add(e.code);
@@ -169,26 +173,28 @@ export class Input {
     this.camera.dist += (this.target.dist - this.camera.dist) * k;
   }
 
+  // The walk pad is a *persistent* on-screen control (visible before any
+  // touch), so movement is discoverable. Touching the left zone grabs it —
+  // it snaps to the finger; on release it eases back to its home corner.
+  ensurePad() {
+    if (document.getElementById('walkpad')) return;
+    const el = document.createElement('div');
+    el.id = 'walkpad';
+    el.innerHTML = '<div id="walkpad-knob"></div><span id="walkpad-label">🚶 walk</span>';
+    document.body.appendChild(el);
+  }
+
   showStick(x, y) {
-    let el = document.getElementById('joystick');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'joystick';
-      el.style.cssText =
-        'position:fixed;width:110px;height:110px;border-radius:50%;background:rgba(255,248,236,0.35);border:2px solid rgba(42,157,143,0.5);pointer-events:none;z-index:15;';
-      const knob = document.createElement('div');
-      knob.id = 'joystick-knob';
-      knob.style.cssText =
-        'position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:rgba(233,196,106,0.9);';
-      el.appendChild(knob);
-      document.body.appendChild(el);
-    }
+    this.ensurePad();
+    const el = document.getElementById('walkpad');
+    el.classList.add('active');
     el.style.left = `${x - 55}px`;
     el.style.top = `${y - 55}px`;
+    el.style.bottom = 'auto';
   }
 
   moveStick(dx, dy, dist) {
-    const knob = document.getElementById('joystick-knob');
+    const knob = document.getElementById('walkpad-knob');
     const clamp = Math.min(dist, 40);
     const nx = (dx / dist) * clamp;
     const ny = (dy / dist) * clamp;
@@ -201,7 +207,15 @@ export class Input {
   }
 
   hideStick() {
-    document.getElementById('joystick')?.remove();
+    const el = document.getElementById('walkpad');
+    if (el) {
+      el.classList.remove('active');
+      el.style.left = '';
+      el.style.top = '';
+      el.style.bottom = '';
+      const knob = document.getElementById('walkpad-knob');
+      if (knob) knob.style.transform = 'translate(0px, 0px)';
+    }
     this.joyVec = null;
   }
 

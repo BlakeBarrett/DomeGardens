@@ -2,6 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PlayerStore, newToken, sanitizePlayerName } from '../server/players.js';
 
+test('identify: a caller-provided token becomes the player key (bot stability)', () => {
+  const store = new PlayerStore();
+  const a = store.identify('bot-stable-marigold', 'Marigold');
+  assert.equal(a.created, true);
+  assert.equal(a.player.token, 'bot-stable-marigold');
+  // Next "restart": same token -> same player, no duplicate name.
+  const b = store.identify('bot-stable-marigold', 'Marigold');
+  assert.equal(b.created, false);
+  assert.equal(b.player.id, a.player.id);
+  assert.equal(b.player.nickname, 'Marigold');
+});
+
 test('identify: creates on unknown token+nickname, reuses on known token', () => {
   const store = new PlayerStore();
   const a = store.identify(null, 'Maple');
@@ -22,6 +34,21 @@ test('identify: no nickname, no creation', () => {
 test('sanitizePlayerName strips control chars and angle brackets, caps length', () => {
   assert.equal(sanitizePlayerName('  Maple\n<B>  '), 'MapleB');
   assert.equal(sanitizePlayerName('a'.repeat(50)).length, 20);
+});
+
+test('uniquify: no two neighbors share a name', () => {
+  const store = new PlayerStore();
+  const a = store.identify(null, 'Maple');
+  assert.equal(a.player.nickname, 'Maple');
+  const b = store.identify(null, 'maple'); // case-insensitive collision
+  assert.equal(b.player.nickname, 'Maple 2');
+  const c = store.identify(null, 'Maple');
+  assert.equal(c.player.nickname, 'Maple 3');
+  const d = store.identify(null, 'Maple 2');
+  assert.equal(d.player.nickname, 'Maple 2 2');
+  // Existing tokens keep their names.
+  const again = store.identify(a.player.token, 'Whatever');
+  assert.equal(again.player.nickname, 'Maple');
 });
 
 test('byId and touch', () => {

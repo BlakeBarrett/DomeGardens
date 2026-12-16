@@ -55,7 +55,8 @@ export class UI {
     localStorage.setItem('dg-onboarded', '1');
     setTimeout(() => this.openSheet('help-panel'), 900);
     const hints = [
-      'Drag to look around — 🧭 eases you home. 🎥',
+      'Walk with the 🚶 pad (bottom-left), or WASD on a keyboard.',
+      'Drag anywhere else to look around — 🧭 eases you home. 🎥',
       'Tap a garden square to plant, water, or harvest. 🌱',
       'Your dome flies the gold flag. Paint it with 🎨 Dome!',
     ];
