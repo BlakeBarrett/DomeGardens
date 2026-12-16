@@ -1,0 +1,143 @@
+# Dome Gardens 🌱
+
+A cozy multiplayer web game about a small geodesic dome house and a shared
+garden. You grow food, share it with your neighbors, and together — neighbor
+by neighbor — unlock increasingly elaborate communal recipes.
+
+The design is the message: **collaborative living works, and abundance is
+meant to be shared.** There is no competition here — no PvP, no leaderboards,
+no loss states, no timers that punish absence. Advanced recipes require
+ingredients from *multiple* neighbors' gardens, so cooperation is the only way
+forward, and surplus food flows automatically into a neighborhood commons.
+
+## Quick start
+
+```sh
+npm install
+npm start
+# → http://localhost:8080
+```
+
+Open it on desktop or your phone (same network, or port-forward). Pick a
+nickname, wander in, and tend your plot. Bot neighbors keep the world alive
+even when you're solo.
+
+### Configuration (env vars)
+
+| var | default | meaning |
+|-----|---------|---------|
+| `PORT` | `8080` | HTTP + WebSocket port |
+| `DATA_DIR` | `./data` | world snapshots + action log (gitignored) |
+| `BOTS` | `4` | number of bot neighbors (`0` disables) |
+| `GROWTH_SCALE` | `1` | crop growth speed multiplier (dev/test only) |
+
+## Play
+
+- **Move:** WASD / arrow keys, or a touch virtual joystick on phones.
+- **Tend:** tap/click a plot cell — empty cells open the crop picker, thirsty
+  cells get watered, golden-ringed cells are ready to harvest.
+- **Share:** the 🧺 Commons panel donates to the neighborhood pile; harvests
+  past your basket's soft cap flow there automatically.
+- **Cook together:** the 📖 Recipes panel shows communal boards. When enough
+  *distinct gardens* contribute, anyone can start the feast — gather at the
+  picnic table while it cooks. Finished meals join the ✨ Cookbook with
+  everyone credited (never ranked).
+- **Be neighborly:** 💬 chat, and emote — 👋 wave, 💛 heart, 🍲 share-a-dish.
+
+## Run the tests
+
+```sh
+npm test              # 44 unit + integration tests (node:test)
+npm run test:coverage # with V8 coverage report
+npm run lint && npm run format:check
+```
+
+Integration tests boot a real server on port 8931 with `GROWTH_SCALE=40` and
+drive two WebSocket clients plus an HTTP-registered agent through a full
+play loop.
+
+## Self-hosting
+
+### Docker (recommended)
+
+```sh
+docker compose up -d --build
+# → http://localhost:8080, world data in a named volume
+```
+
+### Small VPS, bare Node
+
+```sh
+git pull && npm ci --omit=dev
+PORT=8080 node server/index.js
+```
+
+A systemd unit:
+
+```ini
+[Unit]
+Description=Dome Gardens
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/dome-gardens
+ExecStart=/usr/bin/node server/index.js
+Environment=PORT=8080 BOTS=4
+Restart=on-failure
+User=domegardens
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Put TLS in front with any reverse proxy (Caddy `reverse_proxy :8080`, or
+nginx + certbot). The game works over plain HTTP on localhost/LAN; for
+public internet, terminate TLS at the proxy — WebSockets upgrade through it
+without extra config on Caddy, and on nginx with the usual
+`Upgrade`/`Connection` headers.
+
+### Scaling notes
+
+One instance comfortably serves dozens of concurrent players (10 Hz batched
+broadcasts, in-memory world). For more, run several instances behind a
+load balancer with sticky sessions — world state is per-instance JSON, so
+shard by neighborhood, not by player.
+
+## PWA
+
+Installable from the browser menu (Chrome/Edge/Safari "Add to Home Screen").
+The service worker caches the app shell so the game *loads* offline on slow
+connections; playing naturally needs the connection.
+
+## For AI agents
+
+External agents can register and play as first-class neighbors — move,
+garden, share, cook — over a documented HTTP/WebSocket API. See
+[AGENT_API.md](./AGENT_API.md) for the protocol and a worked full-loop
+example.
+
+## Project layout
+
+```
+server/    authoritative Node world (ws + http), bots, persistence
+client/    three.js client (no build step; ES modules + import map)
+shared/    protocol, crops, and recipe definitions used by both sides
+public/    PWA manifest, service worker, icons
+test/      node:test unit + integration suites
+```
+
+## Constitution deviations (deliberate)
+
+This project follows `../CONSTITUTION.md` where compatible (tests, lint,
+pinned deps, Docker, structured logs, `/health` + `/metrics`, rate limits,
+data export/erasure). A few rules intentionally bend for a cozy game, per
+the build prompt which takes precedence for gameplay:
+
+- **Auth:** nickname + bearer token instead of OAuth — the prompt explicitly
+  scopes identity to "a simple nickname + persisted identity token"; tokens
+  are handles, not credentials.
+- **HTTPS:** enforced at deployment (reverse proxy), not in the dev server.
+- **i18n:** all UI strings live in `client/ui.js` for future extraction;
+  full i18n is post-MVP.
+- **Review before merge:** solo-maintained during the spike phase; every
+  change is committed as a reviewable conventional-commit increment.
