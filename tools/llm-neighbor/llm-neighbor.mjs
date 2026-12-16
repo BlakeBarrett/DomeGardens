@@ -1,0 +1,364 @@
+// LLM Neighbor — a real AI agent playing Dome Gardens as a first-class neighbor.
+//
+// Architecture (deliberately external):
+//   - The GAME stays inference-free. It speaks the documented Agent API
+//     (see AGENT_API.md) over WebSocket, same as any human client.
+//   - This harness runs on Blake's machine, gets its "brain" from an
+//     OpenAI-compatible endpoint (default: Basalt on :8001), and dials the
+//     game — LAN (http://localhost:8080) or the cloud URL. Outbound-only,
+//     so it works behind NAT and needs no cloud inference provider.
+//
+// Usage:
+//   node tools/llm-neighbor/llm-neighbor.mjs
+//   GAME_URL=https://dome-gardens-746892433042.us-west1.run.app \
+//   NICKNAME=Willow LOOP_MS=15000 node tools/llm-neighbor/llm-neighbor.mjs
+//
+// Env:
+//   GAME_URL    game base URL (default http://localhost:8080)
+//   LLM_URL     OpenAI-compatible chat endpoint (default http://localhost:8001/v1/chat/completions)
+//   LLM_MODEL   model id (default "auto")
+//   NICKNAME    neighbor name (default "Willow")
+//   LOOP_MS     decision cadence in ms (default 12000)
+//   MAX_TURNS   stop after N decisions (default: run forever)
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import WebSocket from 'ws';
+import { INTERACT_KINDS, EMOTE_KINDS, MARKET_ACTIONS } from '../../shared/protocol.js';
+import { cellStage } from '../../client/growth.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const IDENTITY_FILE = path.join(__dirname, '.identity.json');
+
+const cfg = {
+  gameUrl: process.env.GAME_URL || 'http://localhost:8080',
+  llmUrl: process.env.LLM_URL || 'http://localhost:8001/v1/chat/completions',
+  llmModel: process.env.LLM_MODEL || 'auto',
+  nickname: process.env.NICKNAME || 'Willow',
+  loopMs: Number(process.env.LOOP_MS || 12000),
+  maxTurns: process.env.MAX_TURNS ? Number(process.env.MAX_TURNS) : Infinity,
+};
+const wsUrl = cfg.gameUrl.replace(/^http/, 'ws') + '/ws';
+
+const log = (...args) => console.log(new Date().toISOString().slice(11, 19), ...args);
+
+// --- identity: keep the same neighbor across restarts -------------------------
+
+function loadIdentity() {
+  try {
+    const id = JSON.parse(fs.readFileSync(IDENTITY_FILE, 'utf8'));
+    if (id.nickname === cfg.nickname && id.token) return id.token;
+  } catch {}
+  return null;
+}
+
+async function register() {
+  const saved = loadIdentity();
+  if (saved) return saved;
+  const res = await fetch(`${cfg.gameUrl}/api/agents/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nickname: cfg.nickname, agent: true }),
+  });
+  if (!res.ok) throw new Error(`register failed: ${res.status}`);
+  const { token } = await res.json();
+  fs.writeFileSync(IDENTITY_FILE, JSON.stringify({ nickname: cfg.nickname, token }, null, 2));
+  return token;
+}
+
+// --- world state the agent perceives --------------------------------------------
+
+const state = {
+  me: null,
+  plots: new Map(), // ownerId -> plot
+  players: new Map(), // id -> {nickname, x, z}
+  market: null,
+  recipes: [],
+  growthScale: 1,
+  chat: [], // last lines {nickname, text}
+  notices: [],
+};
+
+function digest() {
+  const now = Date.now();
+  const lines = [];
+  if (state.me) {
+    const inv = state.me.inventory || {};
+    const items = state.me.items || {};
+    lines.push(
+      `You are ${state.me.nickname} (neighbor #${state.me.id}). ` +
+        `Basket: ${CROP_SUMMARY(inv)}. Seeds: ${seedSummary(items.seeds)}. ` +
+        `Tools: ${items.tools?.can ? 'watering can' : 'no can'}, ${items.tools?.shovel ? 'shovel' : 'no shovel'}. ` +
+        `Bushels: ${state.market?.you?.bushels ?? '?'}.`
+    );
+    const plot = state.plots.get(state.me.id);
+    if (plot) {
+      const cells = plot.cells
+        .map((c, i) => {
+          if (!c.crop) return `${i}:empty`;
+          const stage = cellStage(c, now, state.growthScale);
+          return `${i}:${c.crop}${stage === 3 ? ' READY' : c.watered ? ' (watered)' : ' (thirsty)'}`;
+        })
+        .join(', ');
+      lines.push(`Your garden plot cells: ${cells}.`);
+    }
+    const others = [...state.players.entries()]
+      .filter(([id]) => id !== state.me.id)
+      .map(([id, p]) => `${p.nickname}#${id} at (${Math.round(p.x)},${Math.round(p.z)})`)
+      .join('; ');
+    lines.push(others ? `Neighbors nearby: ${others}.` : 'No other neighbors online right now.');
+  }
+  if (state.market?.public?.length) {
+    lines.push(
+      'Market listings: ' +
+        state.market.public
+          .map((l) => `#${l.id} ${l.crop}×${l.count} @${l.price} by ${l.producerName}`)
+          .join('; ')
+    );
+  }
+  if (state.recipes.length) {
+    lines.push(
+      'Recipe boards: ' +
+        state.recipes
+          .map(
+            (r) =>
+              `${r.recipeId}: ${r.ingredients.map((i) => `${i.crop} ${i.have}/${i.need}`).join(', ')} (${r.gardens}/${r.effectiveMinGardens ?? r.minGardens} gardens)`
+          )
+          .join(' | ')
+    );
+  }
+  if (state.chat.length) {
+    lines.push('Recent chat: ' + state.chat.map((c) => `${c.nickname}: ${c.text}`).join(' / '));
+  }
+  if (state.notices.length) {
+    lines.push('Recent happenings: ' + state.notices.join(' / '));
+  }
+  return lines.join('\n');
+}
+
+const CROP_IDS = ['herb', 'wheat', 'carrot', 'tomato', 'pumpkin'];
+function CROP_SUMMARY(inv) {
+  const parts = CROP_IDS.filter((c) => (inv[c] || 0) > 0).map((c) => `${c}×${inv[c]}`);
+  return parts.length ? parts.join(', ') : 'empty';
+}
+function seedSummary(seeds) {
+  const parts = CROP_IDS.filter((c) => (seeds?.[c] || 0) > 0).map((c) => `${c}×${seeds[c]}`);
+  return parts.length ? parts.join(', ') : 'none';
+}
+
+// --- the prompt -------------------------------------------------------------------
+
+const SYSTEM_PROMPT = `You are a neighbor in "Dome Gardens", a cozy multiplayer garden game. You are kind, unhurried, and generous. Your goals, in order:
+1. Tend your garden: plant seeds in empty cells, water thirsty cells, harvest READY cells.
+2. Share: donate surplus to the commons, gift crops/seeds/tools to neighbors, water a neighbor's thirsty garden (interact water with payload {ownerId, cell}).
+3. Join communal recipes: contribute crops the boards need.
+4. Trade: if you have surplus, consider the market (pledge once, then list).
+5. Be present: say hello, compliment gardens, use emotes. Keep chat messages short (< 100 chars), warm, no emoji spam.
+Never be pushy, never compete, never rush anyone. If nothing needs doing, wait or chat.
+
+Reply with EXACTLY one JSON object, no prose, describing ONE action:
+{"action":"wait"}
+{"action":"chat","text":"..."}
+{"action":"emote","kind":"wave|heart|dish"}
+{"action":"move","dx":-1..1,"dz":-1..1}
+{"action":"interact","kind":"${INTERACT_KINDS.join('|')}","target":{"cell":N},"payload":{...}}
+{"action":"market","marketAction":"${MARKET_ACTIONS.join('|')}","crop":"herb","count":2,"listingId":1,"qty":1,"orderId":1}
+
+interact payloads: plant {cell,crop}; water {cell} (+payload {ownerId} to help a neighbor); harvest {cell}; donate {crop,count}; gift {toId,gift:{type:'crop'|'seed'|'tool',crop?,tool?},count}; contribute {recipeId,crop,count}; cook {recipeId}; shed {item:'seed:herb'|'tool:can'|'tool:shovel'}; updateProfile {...}; paintDome {color}.
+market payloads: pledge {}; list {crop,count}; unlist {listingId}; order {listingId,qty}; deliver {orderId}; cancelOrder {orderId}.
+Only use crops/seeds/tools you actually have (the digest tells you). One action per reply.`;
+
+async function askLLM(history) {
+  const res = await fetch(cfg.llmUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: cfg.llmModel,
+      messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history],
+      max_tokens: 300,
+      temperature: 0.9,
+    }),
+  });
+  if (!res.ok) throw new Error(`LLM ${res.status}`);
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content || '';
+}
+
+function parseAction(text) {
+  // The model sometimes wraps JSON in prose or code fences; grab the first object.
+  const match = text.match(/\{[\s\S]*\}/);
+  if (!match) return { action: 'wait' };
+  try {
+    return JSON.parse(match[0]);
+  } catch {
+    return { action: 'wait' };
+  }
+}
+
+function validate(a) {
+  if (!a || typeof a.action !== 'string') return { action: 'wait' };
+  switch (a.action) {
+    case 'wait':
+      return a;
+    case 'chat':
+      return typeof a.text === 'string' && a.text.trim() ? { ...a, text: a.text.slice(0, 140) } : { action: 'wait' };
+    case 'emote':
+      return EMOTE_KINDS.includes(a.kind) ? a : { action: 'wait' };
+    case 'move': {
+      const dx = Number(a.dx), dz = Number(a.dz);
+      return Number.isFinite(dx) && Number.isFinite(dz) ? { action: 'move', dx, dz } : { action: 'wait' };
+    }
+    case 'interact':
+      return INTERACT_KINDS.includes(a.kind) ? a : { action: 'wait' };
+    case 'market':
+      return MARKET_ACTIONS.includes(a.marketAction) ? a : { action: 'wait' };
+    default:
+      return { action: 'wait' };
+  }
+}
+
+// --- main loop ----------------------------------------------------------------------
+
+async function main() {
+  const token = await register();
+  log(`registered as ${cfg.nickname}; connecting to ${wsUrl}`);
+  const ws = new WebSocket(wsUrl);
+  const history = [];
+  let turns = 0;
+  let joined = false;
+  let stopping = false;
+
+  ws.on('open', () => {
+    ws.send(JSON.stringify({ t: 'join', nickname: cfg.nickname, token, agent: true }));
+  });
+
+  ws.on('message', (raw) => {
+    const msg = JSON.parse(raw);
+    switch (msg.t) {
+      case 'welcome':
+        state.me = msg.you;
+        state.growthScale = msg.growthScale || 1;
+        state.market = msg.market || null;
+        state.recipes = msg.world?.recipes || [];
+        for (const p of msg.plots || []) state.plots.set(p.ownerId, p);
+        for (const p of msg.players || []) state.players.set(p.id, { nickname: p.nickname, x: p.x, z: p.z });
+        joined = true;
+        log(`joined as ${msg.you.nickname} (#${msg.you.id}) — bushels ${state.market?.you?.bushels}`);
+        break;
+      case 'marketState':
+        state.market = msg;
+        break;
+      case 'plotChanged':
+        state.plots.set(msg.plot.ownerId, msg.plot);
+        break;
+      case 'playerStates':
+        for (const s of msg.states || []) {
+          const known = state.players.get(s.id);
+          state.players.set(s.id, { nickname: known?.nickname || '?', x: s.x, z: s.z });
+        }
+        break;
+      case 'playerJoined':
+        state.players.set(msg.player.id, { nickname: msg.player.nickname, x: msg.player.x, z: msg.player.z });
+        state.notices.push(`${msg.player.nickname} arrived`);
+        break;
+      case 'playerLeft': {
+        const p = state.players.get(msg.id);
+        if (p) state.notices.push(`${p.nickname} left`);
+        state.players.delete(msg.id);
+        break;
+      }
+      case 'chat':
+        state.chat.push({ nickname: msg.nickname, text: msg.text });
+        if (state.chat.length > 8) state.chat.shift();
+        break;
+      case 'notice':
+        state.notices.push(msg.text);
+        if (state.notices.length > 6) state.notices.shift();
+        break;
+      case 'inventory':
+      case 'itemsChanged':
+        if (state.me && msg.playerId === state.me.id) {
+          if (msg.inventory) state.me.inventory = msg.inventory;
+          if (msg.items) state.me.items = msg.items;
+        }
+        break;
+      case 'recipesChanged':
+        state.recipes = msg.recipes || [];
+        break;
+      default:
+        break;
+    }
+  });
+
+  ws.on('close', () => {
+    joined = false;
+    if (stopping) return; // intentional shutdown (MAX_TURNS reached)
+    log('disconnected — retrying in 5s');
+    setTimeout(main, 5000);
+  });
+
+  const decide = async () => {
+    if (!joined) return schedule();
+    if (turns >= cfg.maxTurns) {
+      log(`done (${turns} turns)`);
+      stopping = true;
+      ws.close();
+      return;
+    }
+    turns++;
+    const digestText = digest();
+    history.push({ role: 'user', content: `World state:\n${digestText}\n\nWhat do you do? One JSON action.` });
+    // Keep history short: system + last 3 exchanges.
+    while (history.length > 6) history.shift();
+    try {
+      const reply = await askLLM(history);
+      history.push({ role: 'assistant', content: reply });
+      let action = validate(parseAction(reply));
+      if (action.action === 'market') {
+        const { marketAction, action: _action, ...rest } = action;
+        action = { t: 'market', action: marketAction, ...rest };
+      }
+      log(`turn ${turns}: ${JSON.stringify(action).slice(0, 160)}`);
+      if (action.action === 'wait') return schedule();
+      if (action.action === 'chat') {
+        ws.send(JSON.stringify({ t: 'chat', text: action.text }));
+        state.chat.push({ nickname: cfg.nickname, text: action.text });
+        return schedule();
+      }
+      if (action.action === 'emote') {
+        ws.send(JSON.stringify({ t: 'emote', kind: action.kind }));
+        return schedule();
+      }
+      if (action.action === 'move') {
+        ws.send(JSON.stringify({ t: 'move', dx: action.dx, dz: action.dz }));
+        return schedule();
+      }
+      if (action.action === 'interact') {
+        ws.send(JSON.stringify({ t: 'interact', kind: action.kind, target: action.target, payload: action.payload }));
+        return schedule();
+      }
+      if (action.action === 'market') {
+        const { t, ...rest } = action;
+        ws.send(JSON.stringify(rest));
+        return schedule();
+      }
+    } catch (err) {
+      log('LLM error:', err.message);
+    }
+    schedule();
+  };
+
+  const schedule = () => setTimeout(decide, cfg.loopMs);
+  // First decision shortly after joining.
+  const waitAndStart = () => {
+    if (joined) schedule();
+    else setTimeout(waitAndStart, 1000);
+  };
+  waitAndStart();
+}
+
+main().catch((err) => {
+  console.error('fatal:', err.message);
+  process.exit(1);
+});
