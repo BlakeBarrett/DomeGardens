@@ -36,7 +36,10 @@ import { cellStage } from '../../client/growth.js';
 // Identity lives in tmpdir: always writable (the app dir may be read-only
 // or owned by another user in a container), and on Cloud Run the instance
 // filesystem is ephemeral anyway — a fresh instance means a fresh world.
-const IDENTITY_FILE = path.join(os.tmpdir(), `dome-gardens-neighbor-${process.env.NICKNAME || 'willow'}.json`);
+const IDENTITY_FILE = path.join(
+  os.tmpdir(),
+  `dome-gardens-neighbor-${process.env.NICKNAME || 'willow'}.json`
+);
 
 const cfg = {
   gameUrl: process.env.GAME_URL || 'http://localhost:8080',
@@ -211,12 +214,17 @@ function validate(a) {
     case 'wait':
       return a;
     case 'chat':
-      return typeof a.text === 'string' && a.text.trim() ? { ...a, text: a.text.slice(0, 140) } : { action: 'wait' };
+      return typeof a.text === 'string' && a.text.trim()
+        ? { ...a, text: a.text.slice(0, 140) }
+        : { action: 'wait' };
     case 'emote':
       return EMOTE_KINDS.includes(a.kind) ? a : { action: 'wait' };
     case 'move': {
-      const dx = Number(a.dx), dz = Number(a.dz);
-      return Number.isFinite(dx) && Number.isFinite(dz) ? { action: 'move', dx, dz } : { action: 'wait' };
+      const dx = Number(a.dx),
+        dz = Number(a.dz);
+      return Number.isFinite(dx) && Number.isFinite(dz)
+        ? { action: 'move', dx, dz }
+        : { action: 'wait' };
     }
     case 'interact':
       return INTERACT_KINDS.includes(a.kind) ? a : { action: 'wait' };
@@ -228,87 +236,45 @@ function validate(a) {
 }
 
 // --- main loop ----------------------------------------------------------------------
+//
+// Presence gating: neighbors are only active while humans are in the game.
+// A light poller watches /api/stats; when at least one human is online the
+// agent connects and thinks. When the world is empty it disconnects
+// entirely — no WebSocket, no LLM calls, zero spend.
+
+const PRESENCE_MS = Number(process.env.PRESENCE_MS || 10000);
+
+async function fetchHumanCount() {
+  try {
+    const res = await fetch(`${cfg.gameUrl}/api/stats`);
+    if (!res.ok) return -1;
+    const data = await res.json();
+    return data.onlineHumans ?? 0;
+  } catch {
+    return -1;
+  }
+}
 
 async function main() {
   const token = await register();
-  log(`registered as ${cfg.nickname}; connecting to ${wsUrl}`);
-  const ws = new WebSocket(wsUrl);
+  log(`registered as ${cfg.nickname}; watching ${cfg.gameUrl} for humans`);
+
   const history = [];
   let turns = 0;
+  let ws = null;
   let joined = false;
+  let intentionalClose = false;
   let stopping = false;
+  let decideTimer = null;
 
-  ws.on('open', () => {
-    ws.send(JSON.stringify({ t: 'join', nickname: cfg.nickname, token, agent: true }));
-  });
-
-  ws.on('message', (raw) => {
-    const msg = JSON.parse(raw);
-    switch (msg.t) {
-      case 'welcome':
-        state.me = msg.you;
-        state.growthScale = msg.growthScale || 1;
-        state.market = msg.market || null;
-        state.recipes = msg.world?.recipes || [];
-        for (const p of msg.plots || []) state.plots.set(p.ownerId, p);
-        for (const p of msg.players || []) state.players.set(p.id, { nickname: p.nickname, x: p.x, z: p.z });
-        joined = true;
-        log(`joined as ${msg.you.nickname} (#${msg.you.id}) — bushels ${state.market?.you?.bushels}`);
-        break;
-      case 'marketState':
-        state.market = msg;
-        break;
-      case 'plotChanged':
-        state.plots.set(msg.plot.ownerId, msg.plot);
-        break;
-      case 'playerStates':
-        for (const s of msg.states || []) {
-          const known = state.players.get(s.id);
-          state.players.set(s.id, { nickname: known?.nickname || '?', x: s.x, z: s.z });
-        }
-        break;
-      case 'playerJoined':
-        state.players.set(msg.player.id, { nickname: msg.player.nickname, x: msg.player.x, z: msg.player.z });
-        state.notices.push(`${msg.player.nickname} arrived`);
-        break;
-      case 'playerLeft': {
-        const p = state.players.get(msg.id);
-        if (p) state.notices.push(`${p.nickname} left`);
-        state.players.delete(msg.id);
-        break;
-      }
-      case 'chat':
-        state.chat.push({ nickname: msg.nickname, text: msg.text });
-        if (state.chat.length > 8) state.chat.shift();
-        break;
-      case 'notice':
-        state.notices.push(msg.text);
-        if (state.notices.length > 6) state.notices.shift();
-        break;
-      case 'inventory':
-      case 'itemsChanged':
-        if (state.me && msg.playerId === state.me.id) {
-          if (msg.inventory) state.me.inventory = msg.inventory;
-          if (msg.items) state.me.items = msg.items;
-        }
-        break;
-      case 'recipesChanged':
-        state.recipes = msg.recipes || [];
-        break;
-      default:
-        break;
-    }
-  });
-
-  ws.on('close', () => {
-    joined = false;
-    if (stopping) return; // intentional shutdown (MAX_TURNS reached)
-    log('disconnected — retrying in 5s');
-    setTimeout(main, 5000);
-  });
+  const schedule = () => {
+    clearTimeout(decideTimer);
+    if (!ws) return; // disconnected: the presence loop will reconnect us
+    decideTimer = setTimeout(decide, cfg.loopMs);
+  };
 
   const decide = async () => {
-    if (!joined) return schedule();
+    if (!joined || !ws) return;
     if (turns >= cfg.maxTurns) {
       log(`done (${turns} turns)`);
       stopping = true;
@@ -317,39 +283,51 @@ async function main() {
     }
     turns++;
     const digestText = digest();
-    history.push({ role: 'user', content: `World state:\n${digestText}\n\nWhat do you do? One JSON action.` });
+    history.push({
+      role: 'user',
+      content: `World state:\n${digestText}\n\nWhat do you do? One JSON action.`,
+    });
     // Keep history short: system + last 3 exchanges.
     while (history.length > 6) history.shift();
+    const sock = ws;
     try {
       const reply = await askLLM(history);
       history.push({ role: 'assistant', content: reply });
       let action = validate(parseAction(reply));
       if (action.action === 'market') {
-        const { marketAction, action: _action, ...rest } = action;
+        const { marketAction, action: _dropAction, ...rest } = action;
         action = { t: 'market', action: marketAction, ...rest };
       }
       log(`turn ${turns}: ${JSON.stringify(action).slice(0, 160)}`);
+      if (sock.readyState !== WebSocket.OPEN) return;
       if (action.action === 'wait') return schedule();
       if (action.action === 'chat') {
-        ws.send(JSON.stringify({ t: 'chat', text: action.text }));
+        sock.send(JSON.stringify({ t: 'chat', text: action.text }));
         state.chat.push({ nickname: cfg.nickname, text: action.text });
         return schedule();
       }
       if (action.action === 'emote') {
-        ws.send(JSON.stringify({ t: 'emote', kind: action.kind }));
+        sock.send(JSON.stringify({ t: 'emote', kind: action.kind }));
         return schedule();
       }
       if (action.action === 'move') {
-        ws.send(JSON.stringify({ t: 'move', dx: action.dx, dz: action.dz }));
+        sock.send(JSON.stringify({ t: 'move', dx: action.dx, dz: action.dz }));
         return schedule();
       }
       if (action.action === 'interact') {
-        ws.send(JSON.stringify({ t: 'interact', kind: action.kind, target: action.target, payload: action.payload }));
+        sock.send(
+          JSON.stringify({
+            t: 'interact',
+            kind: action.kind,
+            target: action.target,
+            payload: action.payload,
+          })
+        );
         return schedule();
       }
       if (action.action === 'market') {
-        const { t, ...rest } = action;
-        ws.send(JSON.stringify(rest));
+        const { t: _dropType, ...rest } = action;
+        sock.send(JSON.stringify(rest));
         return schedule();
       }
     } catch (err) {
@@ -358,13 +336,116 @@ async function main() {
     schedule();
   };
 
-  const schedule = () => setTimeout(decide, cfg.loopMs);
-  // First decision shortly after joining.
-  const waitAndStart = () => {
-    if (joined) schedule();
-    else setTimeout(waitAndStart, 1000);
+  const connect = () => {
+    if (ws) return;
+    intentionalClose = false;
+    ws = new WebSocket(wsUrl);
+    ws.on('error', () => {}); // the close handler deals with it
+    ws.on('open', () => {
+      ws.send(JSON.stringify({ t: 'join', nickname: cfg.nickname, token, agent: true }));
+    });
+    ws.on('message', (raw) => {
+      const msg = JSON.parse(raw);
+      switch (msg.t) {
+        case 'welcome':
+          state.me = msg.you;
+          state.growthScale = msg.growthScale || 1;
+          state.market = msg.market || null;
+          state.recipes = msg.world?.recipes || [];
+          state.chat = [];
+          state.notices = [];
+          for (const p of msg.plots || []) state.plots.set(p.ownerId, p);
+          for (const p of msg.players || [])
+            state.players.set(p.id, { nickname: p.nickname, x: p.x, z: p.z });
+          joined = true;
+          log(
+            `joined as ${msg.you.nickname} (#${msg.you.id}) — bushels ${state.market?.you?.bushels}`
+          );
+          schedule();
+          break;
+        case 'marketState':
+          state.market = msg;
+          break;
+        case 'plotChanged':
+          state.plots.set(msg.plot.ownerId, msg.plot);
+          break;
+        case 'playerStates':
+          for (const s of msg.states || []) {
+            const known = state.players.get(s.id);
+            state.players.set(s.id, { nickname: known?.nickname || '?', x: s.x, z: s.z });
+          }
+          break;
+        case 'playerJoined':
+          state.players.set(msg.player.id, {
+            nickname: msg.player.nickname,
+            x: msg.player.x,
+            z: msg.player.z,
+          });
+          state.notices.push(`${msg.player.nickname} arrived`);
+          break;
+        case 'playerLeft': {
+          const p = state.players.get(msg.id);
+          if (p) state.notices.push(`${p.nickname} left`);
+          state.players.delete(msg.id);
+          break;
+        }
+        case 'chat':
+          state.chat.push({ nickname: msg.nickname, text: msg.text });
+          if (state.chat.length > 8) state.chat.shift();
+          break;
+        case 'notice':
+          state.notices.push(msg.text);
+          if (state.notices.length > 6) state.notices.shift();
+          break;
+        case 'inventory':
+        case 'itemsChanged':
+          if (state.me && msg.playerId === state.me.id) {
+            if (msg.inventory) state.me.inventory = msg.inventory;
+            if (msg.items) state.me.items = msg.items;
+          }
+          break;
+        case 'recipesChanged':
+          state.recipes = msg.recipes || [];
+          break;
+        default:
+          break;
+      }
+    });
+    ws.on('close', () => {
+      joined = false;
+      ws = null;
+      clearTimeout(decideTimer);
+      if (!stopping && !intentionalClose) log('disconnected — presence loop will reconnect');
+    });
   };
-  waitAndStart();
+
+  const disconnect = () => {
+    if (!ws) return;
+    intentionalClose = true;
+    const sock = ws;
+    ws = null;
+    clearTimeout(decideTimer);
+    log('world empty — neighbor rests (no LLM spend)');
+    sock.close();
+  };
+
+  const presenceLoop = async () => {
+    while (!stopping) {
+      const humans = await fetchHumanCount();
+      if (humans > 0) {
+        if (!ws) {
+          log('humans online — neighbor wakes');
+          connect();
+        }
+      } else if (humans === 0 && ws) {
+        disconnect();
+      }
+      // humans === -1 (poll failed): keep the current state, retry next tick.
+      await new Promise((r) => setTimeout(r, PRESENCE_MS));
+    }
+  };
+
+  presenceLoop();
 }
 
 main().catch((err) => {

@@ -17,7 +17,7 @@ REGISTRY="${REGION}-docker.pkg.dev/${PROJECT}/${REPO}"
 TAG="${TAG:-$(git rev-parse --short HEAD)}"
 GAME_URL="${GAME_URL:-https://dome-gardens-746892433042.us-west1.run.app}"
 LLM_URL="${LLM_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions}"
-LLM_MODEL="${LLM_MODEL:-qwen-plus}"
+LLM_MODEL="${LLM_MODEL:-qwen-turbo}" # Alibaba's lowest tier; qwen-plus/qwen-max if you want more brain
 NICKNAME="${NICKNAME:-Willow}"
 
 : "${LLM_API_KEY:?set LLM_API_KEY to your Alibaba/DashScope API token}"

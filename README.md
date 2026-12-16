@@ -22,6 +22,11 @@ Open it on desktop or your phone (same network, or port-forward). Pick a
 nickname, wander in, and tend your plot. Bot neighbors keep the world alive
 even when you're solo.
 
+**Neighbors rest when you're away.** The world is only active while at
+least one human is connected: bots stop acting (their gardens keep growing —
+nothing withers), and the cloud LLM neighbor disconnects entirely so it
+spends no tokens. The moment someone wanders in, everyone wakes up.
+
 ### Configuration (env vars)
 
 | var            | default  | meaning                                      |

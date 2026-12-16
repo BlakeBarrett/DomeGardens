@@ -571,13 +571,31 @@ function friendlyError(code) {
 
 // --- sim tick ------------------------------------------------------------------
 let lastTick = Date.now();
+let botsDormant = false;
+
+/** True when at least one human player is connected (bots and agents don't count). */
+function humanOnline() {
+  for (const c of wss.clients) {
+    if (c.player && !c.player.isAgent) return true;
+  }
+  return false;
+}
+
 setInterval(() => {
   const now = Date.now();
   const dt = Math.min(0.5, (now - lastTick) / 1000);
   lastTick = now;
   try {
     world.tick(dt);
-    const botEvents = bots ? bots.update(now, dt) : [];
+    // Neighbors are only active while humans are in the game: an empty
+    // world means the bots rest (their gardens keep growing — nothing
+    // withers — they just stop acting until someone arrives).
+    const active = humanOnline();
+    if (bots && active !== !botsDormant) {
+      botsDormant = !active;
+      log.info(botsDormant ? 'bots resting (no humans online)' : 'bots awake (a human arrived)');
+    }
+    const botEvents = bots && active ? bots.update(now, dt) : [];
     // Batched player state at tick rate.
     const states = [...world.avatars.entries()].map(([id, av]) => ({
       id,
