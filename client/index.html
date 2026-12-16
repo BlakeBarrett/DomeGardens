@@ -109,7 +109,7 @@
     <script type="module" src="/main.js"></script>
     <script>
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/public/sw.js').catch(() => {});
+        navigator.serviceWorker.register('/public/sw.js', { scope: '/' }).catch(() => {});
       }
     </script>
   </body>

@@ -120,12 +120,18 @@ function serveStatic(req, res, urlPath) {
       return;
     }
     const ext = path.extname(resolved);
-    res.writeHead(200, {
+    const headers = {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Content-Length': data.length,
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300',
-    });
+    };
+    // The service worker lives in /public but must control the app root.
+    if (resolved.endsWith(path.join('public', 'sw.js'))) {
+      headers['Service-Worker-Allowed'] = '/';
+      headers['Cache-Control'] = 'no-cache';
+    }
+    res.writeHead(200, headers);
     res.end(data);
   });
 }
