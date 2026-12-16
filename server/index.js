@@ -427,7 +427,12 @@ wss.on('connection', (ws) => {
           t: MSG.PLAYER_JOINED,
           player: world.welcome(player).players.find((p) => p.id === player.id),
         });
-        broadcast(() => true, { t: MSG.NOTICE, text: `${player.nickname} wandered in. 🌱` });
+        // Everyone except the joiner: they don't need a notice about
+        // themselves (and it would clobber their welcome toast).
+        broadcast((c) => c !== ws, {
+          t: MSG.NOTICE,
+          text: `${player.nickname} wandered in. 🌱`,
+        });
       }
       return;
     }

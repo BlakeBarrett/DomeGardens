@@ -388,6 +388,7 @@ const state = {
   joined: false,
   feastActive: false,
   sentNickname: null, // what the player typed at the join screen
+  savedNickname: null, // what auto-rejoin will send (set at startup)
   market: null, // neighborhood market state
   bushels: 0,
 };
@@ -474,6 +475,18 @@ function handleMessage(msg) {
       state.commons = msg.world.commons;
       state.recipes = msg.world.recipes;
       localStorage.setItem('dg-token', msg.token);
+      // Keep the saved identity in sync with what the server actually gave
+      // us (the server may suffix a taken name: "Grace" -> "Grace 2").
+      localStorage.setItem('dg-nick', msg.you.nickname);
+      const wanted = state.sentNickname || state.savedNickname;
+      if (wanted && msg.you.nickname !== wanted) {
+        ui.toast(
+          `"${wanted}" was already a neighbor here — you're playing as "${msg.you.nickname}". ` +
+            `Look for your name on the domes to find your home. 💛`,
+          9000
+        );
+      }
+      state.sentNickname = null;
       for (const plot of msg.plots) addPlot(plot);
       for (const p of msg.players) {
         ui.playerNames.set(p.id, p.nickname);
@@ -767,6 +780,7 @@ setInterval(() => {
 
 // Auto-rejoin with the saved identity on load (returning neighbors).
 const saved = loadIdentity();
+state.savedNickname = saved.nickname;
 if (saved.token && saved.nickname) {
   net.connect(saved.nickname, saved.token);
 }
