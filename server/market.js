@@ -17,8 +17,16 @@ let nextListingId = 1;
 let nextOrderId = 1;
 
 export class Market extends EventEmitter {
-  constructor() {
+  /**
+   * @param {object} [opts]
+   * @param {(playerId: number) => Record<string, number>} [opts.inventoryOf]
+   *   Wiring for crop escrow: listings reserve crops from the producer's
+   *   basket, unlisting returns them. Without it, listings are unescrowed
+   *   (unit tests only — the real world always wires this).
+   */
+  constructor({ inventoryOf = null } = {}) {
     super();
+    this.inventoryOf = inventoryOf;
     /** listingId -> { id, producerId, crop, count, price, createdAt } */
     this.listings = new Map();
     /** orderId -> { id, buyerId, producerId, listingId, crop, count, price,
@@ -107,6 +115,14 @@ export class Market extends EventEmitter {
       return { ok: false, code: 'bad-count' };
     const mine = [...this.listings.values()].filter((l) => l.producerId === playerId);
     if (mine.length >= MARKET_CAPS.maxListingsPerProducer) return { ok: false, code: 'stall-full' };
+    // Escrow: the crops leave the producer's basket until delivered (or
+    // unlisted, which returns them). No food is ever created from nothing.
+    if (this.inventoryOf) {
+      const inv = this.inventoryOf(playerId);
+      if ((inv[crop] || 0) < count) return { ok: false, code: 'not-enough' };
+      inv[crop] -= count;
+      this.emit('inventory', { playerId, inventory: inv });
+    }
     const listing = {
       id: nextListingId++,
       producerId: playerId,
@@ -125,6 +141,12 @@ export class Market extends EventEmitter {
     if (!l) return { ok: false, code: 'no-listing' };
     if (l.producerId !== playerId) return { ok: false, code: 'not-yours' };
     this.listings.delete(l.id);
+    // Escrowed crops come home.
+    if (this.inventoryOf) {
+      const inv = this.inventoryOf(playerId);
+      inv[l.crop] = (inv[l.crop] || 0) + l.count;
+      this.emit('inventory', { playerId, inventory: inv });
+    }
     this.emit('changed', {});
     return { ok: true };
   }

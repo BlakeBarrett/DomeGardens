@@ -136,6 +136,22 @@ test('feast completion pays every contributor', () => {
   assert.equal(world.market.balance(b.id), beforeB + 5);
 });
 
+test('escrow: listings reserve crops; unlisting returns them', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  world.inventoryOf(a.id).tomato = 3;
+  world.market.pledge(a.id);
+
+  // Cannot list what you do not have.
+  assert.equal(world.market.list(a.id, 'tomato', 4).code, 'not-enough');
+  const { listing } = world.market.list(a.id, 'tomato', 2);
+  assert.equal(world.inventoryOf(a.id).tomato, 1, 'escrowed');
+
+  // Unlisting brings the crops home.
+  world.market.unlist(a.id, listing.id);
+  assert.equal(world.inventoryOf(a.id).tomato, 3);
+});
+
 test('market state persists through snapshot/load', () => {
   const saved = {};
   const persist = {
@@ -145,6 +161,7 @@ test('market state persists through snapshot/load', () => {
   };
   const w1 = new World({ persist });
   const a = w1.join({ nickname: 'Maple' }).player;
+  w1.inventoryOf(a.id).herb = 2;
   w1.market.pledge(a.id);
   w1.market.list(a.id, 'herb', 2);
   w1.market.earn(a.id, 'donate', 3);

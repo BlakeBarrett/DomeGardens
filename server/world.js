@@ -56,7 +56,10 @@ export class World extends EventEmitter {
     this.commons = new Commons();
     this.recipes = new RecipeBoard();
     /** Neighborhood market (Clean Food Network, cozy edition). */
-    this.market = new Market();
+    this.market = new Market({ inventoryOf: (id) => this.inventoryOf(id) });
+    this.market.on('inventory', ({ playerId, inventory }) =>
+      this.emit('inventory', { playerId, inventory })
+    );
     this.market.on('bushels', (e) => this.emit('bushels', e));
     this.market.on('changed', () => this.emit('marketChanged', {}));
     this.market.on('delivered', ({ order }) => this.onMarketDelivered(order));
