@@ -1,0 +1,430 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { World } from './world.js';
+import { Persist } from './persist.js';
+import { BotRoster } from './bots.js';
+import { log, newCorrelationId } from './log.js';
+import {
+  MSG,
+  validateJoin,
+  validateInteract,
+  sanitizeChatText,
+  EMOTE_KINDS,
+} from '../shared/protocol.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+
+import { setGrowthScale } from './garden.js';
+
+const PORT = Number(process.env.PORT || 8080);
+if (process.env.GROWTH_SCALE) setGrowthScale(process.env.GROWTH_SCALE);
+const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
+const TICK_HZ = 10;
+const SAVE_EVERY_MS = 30_000;
+const BOT_COUNT = process.env.BOTS === '0' ? 0 : Number(process.env.BOTS || 4);
+
+// --- rate limiting (CONSTITUTION §6) ---------------------------------------
+const MSG_BUDGET = 40; // messages per second per connection
+const MSG_REFILL = 40;
+const CHAT_BUDGET = 5; // chat messages per 10s window
+
+class Bucket {
+  constructor(capacity, refillPerSec) {
+    this.capacity = capacity;
+    this.tokens = capacity;
+    this.refillPerSec = refillPerSec;
+    this.last = Date.now();
+  }
+  take() {
+    const now = Date.now();
+    this.tokens = Math.min(
+      this.capacity,
+      this.tokens + ((now - this.last) / 1000) * this.refillPerSec
+    );
+    this.last = now;
+    if (this.tokens < 1) return false;
+    this.tokens -= 1;
+    return true;
+  }
+}
+
+// --- world ------------------------------------------------------------------
+const persist = new Persist(DATA_DIR);
+const world = new World({ persist });
+world.load();
+const bots = BOT_COUNT > 0 ? new BotRoster(world, BOT_COUNT) : null;
+
+// --- http --------------------------------------------------------------------
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+};
+
+const metrics = { requests: 0, wsConnections: 0, messagesIn: 0 };
+
+function sendJson(res, status, obj, correlationId) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'X-Content-Type-Options': 'nosniff',
+    'X-Correlation-Id': correlationId || '',
+  });
+  res.end(body);
+}
+
+function serveStatic(req, res, urlPath) {
+  // Only two roots: client/ and public/, plus the vendored three.js build.
+  let filePath;
+  if (urlPath.startsWith('/vendor/three/')) {
+    filePath = path.join(
+      ROOT,
+      'node_modules',
+      'three',
+      'build',
+      urlPath.slice('/vendor/three/'.length)
+    );
+  } else if (urlPath.startsWith('/public/')) {
+    filePath = path.join(ROOT, 'public', urlPath.slice('/public/'.length));
+  } else if (urlPath.startsWith('/shared/')) {
+    // The client imports the shared protocol/crops/recipes modules directly.
+    filePath = path.join(ROOT, 'shared', urlPath.slice('/shared/'.length));
+  } else {
+    filePath = path.join(ROOT, 'client', urlPath === '/' ? 'index.html' : urlPath);
+  }
+  // Path traversal guard.
+  const resolved = path.resolve(filePath);
+  if (
+    !resolved.startsWith(path.join(ROOT, 'client')) &&
+    !resolved.startsWith(path.join(ROOT, 'public')) &&
+    !resolved.startsWith(path.join(ROOT, 'shared')) &&
+    !resolved.startsWith(path.join(ROOT, 'node_modules', 'three'))
+  ) {
+    sendJson(res, 403, { error: 'forbidden' }, req.correlationId);
+    return;
+  }
+  fs.readFile(resolved, (err, data) => {
+    if (err) {
+      sendJson(res, 404, { error: 'not found' }, req.correlationId);
+      return;
+    }
+    const ext = path.extname(resolved);
+    res.writeHead(200, {
+      'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Content-Length': data.length,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300',
+    });
+    res.end(data);
+  });
+}
+
+const server = http.createServer((req, res) => {
+  req.correlationId = newCorrelationId();
+  metrics.requests++;
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+
+  if (url.pathname === '/health') {
+    sendJson(res, 200, { status: 'ok', players: world.avatars.size }, req.correlationId);
+    return;
+  }
+  if (url.pathname === '/metrics') {
+    sendJson(
+      res,
+      200,
+      { ...metrics, commons: world.commons.total(), cookbook: world.recipes.cookbook.length },
+      req.correlationId
+    );
+    return;
+  }
+  if (req.method === 'POST' && url.pathname === '/api/agents/register') {
+    // Agent registration (M6): issue a token an external AI agent can use.
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 4096) req.destroy();
+    });
+    req.on('end', () => {
+      try {
+        const { nickname, agent } = JSON.parse(body || '{}');
+        if (typeof nickname !== 'string' || !nickname.trim()) {
+          sendJson(res, 400, { error: 'nickname required' }, req.correlationId);
+          return;
+        }
+        const { player, created } = world.join({ nickname, isAgent: !!agent });
+        if (!player) {
+          sendJson(res, 400, { error: 'invalid nickname' }, req.correlationId);
+          return;
+        }
+        sendJson(
+          res,
+          created ? 201 : 200,
+          { token: player.token, nickname: player.nickname, wsUrl: `ws://${req.headers.host}/ws` },
+          req.correlationId
+        );
+      } catch {
+        sendJson(res, 400, { error: 'bad json' }, req.correlationId);
+      }
+    });
+    return;
+  }
+  // Data portability: a player can export their own record with their token.
+  if (req.method === 'GET' && url.pathname === '/api/me/export') {
+    const token = url.searchParams.get('token');
+    const data = token ? world.players.exportData(token) : null;
+    if (!data) sendJson(res, 404, { error: 'unknown token' }, req.correlationId);
+    else sendJson(res, 200, data, req.correlationId);
+    return;
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    sendJson(res, 405, { error: 'method not allowed' }, req.correlationId);
+    return;
+  }
+  serveStatic(req, res, url.pathname);
+});
+
+// --- websocket ----------------------------------------------------------------
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+
+function broadcast(filter, msg) {
+  const data = JSON.stringify(msg);
+  for (const client of wss.clients) {
+    if (client.readyState === 1 && filter(client)) client.send(data);
+  }
+}
+
+wss.on('connection', (ws) => {
+  metrics.wsConnections++;
+  const bucket = new Bucket(MSG_BUDGET, MSG_REFILL);
+  const chatTimes = [];
+  /** @type {import('./players.js').player|null} */
+  let player = null;
+  ws.isAlive = true;
+
+  const send = (msg) => {
+    if (ws.readyState === 1) ws.send(JSON.stringify(msg));
+  };
+
+  ws.on('message', (raw) => {
+    if (!bucket.take()) return; // silently drop floods; cozy, not adversarial
+    metrics.messagesIn++;
+    let msg;
+    try {
+      msg = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg.t !== 'string') return;
+
+    if (msg.t === MSG.JOIN) {
+      const err = validateJoin(msg);
+      if (err) return send({ t: MSG.ERROR, code: err, message: 'Please send a nickname to join.' });
+      const res = world.join({
+        token: typeof msg.token === 'string' ? msg.token : null,
+        nickname: msg.nickname,
+        isAgent: msg.agent === true,
+      });
+      if (res.error) return send({ t: MSG.ERROR, code: res.error, message: 'Nickname required.' });
+      player = res.player;
+      ws.player = player;
+      send({ t: MSG.WELCOME, ...world.welcome(player), token: player.token });
+      if (res.created) {
+        broadcast((c) => c !== ws, {
+          t: MSG.PLAYER_JOINED,
+          player: world.welcome(player).players.find((p) => p.id === player.id),
+        });
+        broadcast(() => true, { t: MSG.NOTICE, text: `${player.nickname} wandered in. 🌱` });
+      }
+      return;
+    }
+
+    if (!player) return; // must join first
+    world.players.touch(player);
+
+    switch (msg.t) {
+      case MSG.MOVE: {
+        const dx = Number(msg.dx) || 0;
+        const dz = Number(msg.dz) || 0;
+        world.setDirection(player.id, dx, dz);
+        break;
+      }
+      case MSG.INTERACT: {
+        const err = validateInteract(msg);
+        if (err) return send({ t: MSG.ERROR, code: err, message: 'Hmm, not sure about that.' });
+        const res = world.interact(player, msg.kind, msg.target, msg.payload || {});
+        if (!res.ok && res.code) {
+          send({ t: MSG.ERROR, code: res.code, message: friendlyError(res.code) });
+        }
+        break;
+      }
+      case MSG.CHAT: {
+        const now = Date.now();
+        while (chatTimes.length && now - chatTimes[0] > 10_000) chatTimes.shift();
+        if (chatTimes.length >= CHAT_BUDGET) {
+          return send({
+            t: MSG.ERROR,
+            code: 'chat-slow',
+            message: 'Take a breath — try again in a moment.',
+          });
+        }
+        chatTimes.push(now);
+        const text = sanitizeChatText(msg.text);
+        if (!text) return;
+        persist.appendAction({ type: 'chat', playerId: player.id, text });
+        broadcast(() => true, {
+          t: MSG.CHAT,
+          id: player.id,
+          nickname: player.nickname,
+          text,
+          at: now,
+        });
+        break;
+      }
+      case MSG.EMOTE: {
+        if (!EMOTE_KINDS.includes(msg.kind)) return;
+        broadcast(() => true, { t: MSG.EMOTE, id: player.id, kind: msg.kind });
+        break;
+      }
+      default:
+        break;
+    }
+  });
+
+  ws.on('close', () => {
+    metrics.wsConnections--;
+    if (player) {
+      world.detach(player.id);
+      broadcast(() => true, { t: MSG.PLAYER_LEFT, id: player.id });
+    }
+  });
+});
+
+// heartbeat: drop dead connections
+const heartbeat = setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.isAlive) ws.terminate();
+    else {
+      ws.isAlive = false;
+      ws.ping();
+    }
+  }
+}, 30_000);
+wss.on('connection', (ws) => ws.on('pong', () => (ws.isAlive = true)));
+
+function friendlyError(code) {
+  const table = {
+    'cell-busy': 'Something is already growing there.',
+    'empty-cell': 'Nothing planted in that spot yet.',
+    'not-ready': 'Not ready yet — it will get there. 🌱',
+    'already-watered': 'Already watered today.',
+    'bad-crop': 'Unknown crop.',
+    'bad-cell': 'Pick one of the plot squares.',
+    'not-enough': 'Not enough in your basket for that.',
+    'no-neighbor': 'That neighbor is not around.',
+    'unknown-recipe': 'Unknown recipe.',
+    'not-cookable': 'Not enough contributions yet — neighbors are on it.',
+    'already-cooking': 'That meal is already on the stove.',
+    'too-much': 'That is more than the recipe needs.',
+    'crop-not-needed': 'That crop is not part of this recipe.',
+    'bad-count': 'How many? A number, please.',
+    'nickname-required': 'A nickname, first!',
+  };
+  return table[code] || 'Something nudged that aside.';
+}
+
+// --- sim tick ------------------------------------------------------------------
+let lastTick = Date.now();
+setInterval(() => {
+  const now = Date.now();
+  const dt = Math.min(0.5, (now - lastTick) / 1000);
+  lastTick = now;
+  try {
+    world.tick(dt);
+    const botEvents = bots ? bots.update(now, dt) : [];
+    // Batched player state at tick rate.
+    const states = [...world.avatars.entries()].map(([id, av]) => ({
+      id,
+      x: +av.x.toFixed(2),
+      z: +av.z.toFixed(2),
+      rot: +av.rot.toFixed(2),
+    }));
+    broadcast(() => true, { t: MSG.PLAYER_STATES, states });
+    for (const ev of botEvents) {
+      if (ev.type === 'emote') broadcast(() => true, { t: MSG.EMOTE, id: ev.id, kind: ev.kind });
+      else if (ev.type === 'botAction') {
+        // Gentle visibility: bots' helpful acts are noticed, never ranked.
+        if (ev.action === 'donate' || ev.action === 'contribute') {
+          broadcast(() => true, {
+            t: MSG.NOTICE,
+            text: `${ev.nickname} is helping at the commons. 💛`,
+          });
+        }
+      }
+    }
+  } catch (err) {
+    log.error('tick failed', { error: String(err) });
+  }
+}, 1000 / TICK_HZ);
+
+// --- world events -> broadcasts -------------------------------------------------
+world.on('plotChanged', ({ plot }) => broadcast(() => true, { t: MSG.PLOT_CHANGED, plot }));
+world.on('commonsChanged', ({ commons }) =>
+  broadcast(() => true, { t: MSG.COMMONS_CHANGED, commons })
+);
+world.on('recipesChanged', ({ recipes }) =>
+  broadcast(() => true, { t: MSG.RECIPES_CHANGED, recipes, cookbook: world.recipes.cookbook })
+);
+world.on('inventory', ({ playerId, inventory }) =>
+  broadcast((c) => c.player?.id === playerId, { t: MSG.INVENTORY, inventory })
+);
+world.on('inventoryFor', ({ playerId, inventory }) =>
+  broadcast((c) => c.player?.id === playerId, { t: MSG.INVENTORY, inventory })
+);
+world.on('feastStarted', (e) => broadcast(() => true, { t: MSG.FEAST_STARTED, ...e }));
+world.on('feastEnded', ({ recipeId }) =>
+  broadcast(() => true, {
+    t: MSG.FEAST_ENDED,
+    recipeId,
+    cookbook: world.recipes.cookbook,
+  })
+);
+world.on('notice', ({ text }) => broadcast(() => true, { t: MSG.NOTICE, text }));
+
+// --- lifecycle ---------------------------------------------------------------------
+const saveTimer = setInterval(() => {
+  try {
+    world.save();
+  } catch (err) {
+    log.error('save failed', { error: String(err) });
+  }
+}, SAVE_EVERY_MS);
+
+function shutdown(signal) {
+  log.info('shutting down', { signal });
+  try {
+    world.save();
+  } catch (err) {
+    log.error('final save failed', { error: String(err) });
+  }
+  clearInterval(saveTimer);
+  clearInterval(heartbeat);
+  server.close();
+  process.exit(0);
+}
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+server.listen(PORT, () => {
+  log.info('dome gardens online', { port: PORT, bots: BOT_COUNT, dataDir: DATA_DIR });
+});
