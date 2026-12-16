@@ -10,6 +10,9 @@ import {
   createPicnicTable,
   CommonsShelf,
   createStringLights,
+  createShed,
+  floatingMarker,
+  applyDomeStyle,
 } from './kitchen.js';
 import { cellStage as clientStage } from './growth.js';
 import { MSG } from '../shared/protocol.js';
@@ -112,6 +115,40 @@ const feastLights = createStringLights(7);
 feastLights.position.set(0, 0, 1);
 scene.add(feastLights);
 
+// The shared shed — seeds, borrowed tools, daily rations.
+const shed = createShed();
+shed.position.set(5.5, 0, 3.8);
+shed.rotation.y = -2.2; // door faces the plaza
+shed.userData.isTarget = 'shed';
+scene.add(shed);
+
+// Floating discoverability markers over the communal buildings.
+const shedMarker = floatingMarker('🛖');
+shedMarker.position.set(5.5, 3.6, 3.8);
+scene.add(shedMarker);
+const kitchenMarker = floatingMarker('🍲');
+kitchenMarker.position.set(0, 4.6, -4.5);
+scene.add(kitchenMarker);
+kitchen.userData.isTarget = 'kitchen';
+picnic.userData.isTarget = 'table';
+
+// --- proximity highlight: a pulsing ring + hint for the nearest thing -------
+const highlightRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.7, 0.95, 24),
+  new THREE.MeshBasicMaterial({
+    color: 0xe9c46a,
+    transparent: true,
+    opacity: 0.85,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  })
+);
+highlightRing.rotation.x = -Math.PI / 2;
+highlightRing.position.y = 0.06;
+highlightRing.visible = false;
+scene.add(highlightRing);
+const hintEl = document.getElementById('interact-hint');
+
 // --- avatars --------------------------------------------------------------------
 const avatars = new Map(); // id -> { group, target, nickname, emote, emoteUntil }
 
@@ -192,6 +229,9 @@ function createAvatar(id, nickname, x, z, rot) {
   group.add(nameSprite(nickname));
   group.position.set(x, 0, z);
   group.rotation.y = rot || 0;
+  group.userData.playerId = id; // tap target: share with this neighbor
+  body.userData.playerId = id;
+  head.userData.playerId = id;
   scene.add(group);
   const av = { group, target: { x, z, rot: rot || 0 }, nickname, emote: null, emoteUntil: 0 };
   avatars.set(id, av);
@@ -216,6 +256,7 @@ function addPlot(plot) {
   plots.set(plot.ownerId, plot);
   if (plotGroups.has(plot.ownerId)) {
     updatePlotVisuals(plotGroups.get(plot.ownerId), plot, Date.now(), state.growthScale);
+    applyDomeStyleFor(plot);
     return;
   }
   const g = createPlotGroup(plot);
@@ -230,23 +271,128 @@ function addPlot(plot) {
     scene.add(dome);
     domes.set(plot.ownerId, dome);
   }
+  applyDomeStyleFor(plot);
   updatePlotVisuals(g, plot, Date.now(), state.growthScale);
+  markMyDome();
+}
+
+function applyDomeStyleFor(plot) {
+  const dome = domes.get(plot.ownerId);
+  if (!dome) return;
+  applyDomeStyle(dome, plot.dome || {});
+}
+
+/** Gold flag + name over my dome, and a sign at my plot, so "which dome is
+ *  mine?" has an obvious answer. */
+function markMyDome() {
+  if (!state.me) return;
+  const dome = domes.get(state.me.id);
+  const plot = plots.get(state.me.id);
+  if (!dome || dome.userData.marked || !plot) return;
+  dome.userData.marked = true;
+
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05, 0.05, 2.2, 5),
+    new THREE.MeshLambertMaterial({ color: 0xa9744f })
+  );
+  pole.position.y = 3.4;
+  dome.add(pole);
+  const flag = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.1, 0.6),
+    new THREE.MeshBasicMaterial({ color: 0xe9c46a, side: THREE.DoubleSide })
+  );
+  flag.position.set(0.58, 4.2, 0);
+  dome.add(flag);
+  dome.userData.flag = flag;
+
+  const tag = nameSprite(`${state.me.nickname} (you)`);
+  tag.position.y = 5.3;
+  tag.scale.set(3.6, 0.9, 1);
+  dome.add(tag);
+
+  // Small wooden sign at the plot edge.
+  const signPost = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05, 0.05, 0.9, 5),
+    new THREE.MeshLambertMaterial({ color: 0xa9744f })
+  );
+  const plotGroup = plotGroups.get(state.me.id);
+  if (plotGroup) {
+    signPost.position.set(0, 0.45, 2.3);
+    plotGroup.add(signPost);
+    const sign = nameSprite(state.me.nickname);
+    sign.position.set(0, 1.3, 2.3);
+    sign.scale.set(2.2, 0.55, 1);
+    plotGroup.add(sign);
+  }
 }
 
 // --- client state ------------------------------------------------------------------
 const state = {
-  me: null, // { id, nickname, token, inventory, plot }
+  me: null, // { id, nickname, token, inventory, items, plot }
   commons: {},
   recipes: [],
   growthScale: 1,
   joined: false,
+  feastActive: false,
 };
 
 const ui = new UI({
   onJoin: (nickname, token) => net.connect(nickname, token),
   onInteract: (kind, payload) => net.send({ t: MSG.INTERACT, kind, payload }),
   onEmote: (kind) => net.send({ t: MSG.EMOTE, kind }),
+  onRecenter: () => input.recenter(),
+  onPaintDome: (color) => net.send({ t: MSG.INTERACT, kind: 'paintDome', payload: { color } }),
+  onPhotoDome: uploadDomePhoto,
+  onClearDomeTexture: () => postDomeTexture(null),
 });
+
+/** Downscale a photo to a dome-friendly JPEG data URL, then upload it. */
+async function uploadDomePhoto(file) {
+  if (!file) return;
+  const bitmap = await createImageBitmap(file);
+  const size = 512;
+  const cv = document.createElement('canvas');
+  cv.width = size;
+  cv.height = size;
+  const ctx = cv.getContext('2d');
+  // Cover-crop to square.
+  const side = Math.min(bitmap.width, bitmap.height);
+  ctx.drawImage(
+    bitmap,
+    (bitmap.width - side) / 2,
+    (bitmap.height - side) / 2,
+    side,
+    side,
+    0,
+    0,
+    size,
+    size
+  );
+  bitmap.close?.();
+  const dataUrl = cv.toDataURL('image/jpeg', 0.75);
+  const res = await postDomeTexture(dataUrl);
+  if (res.ok) ui.toast('Your dome sparkles with your photo! 🎨');
+  else
+    ui.toast(
+      res.error === 'image-too-large'
+        ? 'That photo is too big — try a smaller one.'
+        : 'Hmm, the photo did not stick.'
+    );
+}
+
+async function postDomeTexture(imageData) {
+  try {
+    const token = localStorage.getItem('dg-token');
+    const r = await fetch('/api/dome/texture', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, imageData }),
+    });
+    return r.ok ? { ok: true } : { ok: false, error: String(r.status) };
+  } catch {
+    return { ok: false, error: 'network' };
+  }
+}
 
 const chat = new Chat({
   onSend: (text) => net.send({ t: MSG.CHAT, text }),
@@ -274,6 +420,7 @@ function handleMessage(msg) {
         if (!avatars.has(p.id)) createAvatar(p.id, p.nickname, p.x, p.z, p.rot);
       }
       ui.setInventory(state.me.inventory);
+      ui.setItems(state.me.items);
       ui.setCommons(state.commons);
       ui.setRecipes(state.recipes);
       ui.setCookbook(msg.world.cookbook);
@@ -320,6 +467,13 @@ function handleMessage(msg) {
       }
       break;
     }
+    case MSG.ITEMS_CHANGED: {
+      if (state.me && msg.items) {
+        state.me.items = msg.items;
+        ui.setItems(msg.items);
+      }
+      break;
+    }
     case MSG.PLOT_CHANGED: {
       addPlot(msg.plot);
       break;
@@ -337,6 +491,7 @@ function handleMessage(msg) {
       break;
     }
     case MSG.FEAST_STARTED: {
+      state.feastActive = true;
       feastLights.visible = true;
       ui.feastStarted(msg.recipeId, msg.endsAt, msg.startedBy);
       chat.addLine(null, `🍲 ${msg.startedBy} started a feast — gather at the table!`, {
@@ -345,6 +500,7 @@ function handleMessage(msg) {
       break;
     }
     case MSG.FEAST_ENDED: {
+      state.feastActive = false;
       ui.feastEnded(msg.recipeId);
       if (msg.cookbook) ui.setCookbook(msg.cookbook);
       feastLights.visible = false;
@@ -375,27 +531,72 @@ const input = new Input(canvas);
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
+function distToMyAvatar(pos) {
+  const av = avatars.get(state.me?.id);
+  if (!av) return Infinity;
+  return Math.hypot(pos.x - av.group.position.x, pos.z - av.group.position.z);
+}
+
 input.onTap = (clientX, clientY) => {
   if (!state.joined || !state.me) return;
   pointer.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
+
+  // 1) Neighbors: tap a person to gift them.
+  const avatarHits = raycaster.intersectObjects(
+    [...avatars.values()].map((a) => a.group),
+    true
+  );
+  const personHit = avatarHits.find((h) => h.object.userData.playerId);
+  if (personHit) {
+    const id = personHit.object.userData.playerId;
+    if (id === state.me.id) return;
+    if (distToMyAvatar(personHit.point) > 5) {
+      ui.toast('Walk up to your neighbor to share. 💛');
+      return;
+    }
+    ui.openGift(id, ui.playerNames.get(id) || 'neighbor');
+    return;
+  }
+
+  // 2) Communal buildings: shed, kitchen, picnic table.
+  const buildingHits = raycaster.intersectObjects([shed, kitchen, picnic], true);
+  const buildingHit = buildingHits[0];
+  if (buildingHit) {
+    let obj = buildingHit.object;
+    while (obj && !obj.userData.isTarget) obj = obj.parent;
+    const kind = obj?.userData.isTarget;
+    if (distToMyAvatar(buildingHit.point) > 6) {
+      ui.toast('Walk a little closer. 🚶');
+      return;
+    }
+    if (kind === 'shed') ui.openSheetSafe('shed-panel', () => ui.renderShed());
+    else if (kind === 'kitchen') ui.openSheetSafe('recipe-panel', () => ui.renderRecipes());
+    else if (kind === 'table') {
+      ui.toast(
+        state.feastActive
+          ? 'Gather close — the feast is almost ready! 🍲'
+          : 'The picnic table — feasts happen here when a recipe is complete. 🎉'
+      );
+    }
+    return;
+  }
+
+  // 3) Garden cells.
   const hits = raycaster.intersectObjects([...plotGroups.values()], true);
   const hit = hits.find((h) => h.object.userData.isCell);
   if (!hit) return;
   const cellGroup = hit.object.parent;
   const ownerId = cellGroup.userData.plotOwnerId;
   const cellIndex = hit.object.userData.cellIndex;
-  const av = avatars.get(state.me.id);
-  if (!av) return;
   const worldPos = new THREE.Vector3();
   cellGroup.getWorldPosition(worldPos);
-  const dist = Math.hypot(worldPos.x - av.group.position.x, worldPos.z - av.group.position.z);
-  if (dist > 5) {
+  if (distToMyAvatar(worldPos) > 5) {
     ui.toast('Walk a little closer to tend that plot. 🌱');
     return;
   }
   if (ownerId !== state.me.id) {
-    ui.toast("That's a neighbor's garden — share at the commons instead! 💛");
+    ui.toast("That's a neighbor's garden — tap the neighbor themself to share! 💛");
     return;
   }
   const plot = plots.get(state.me.id);
@@ -409,6 +610,11 @@ input.onTap = (clientX, clientY) => {
   if (stage === 3) {
     net.send({ t: MSG.INTERACT, kind: 'harvest', target: { cell: cellIndex } });
   } else if (!liveCell.watered) {
+    const items = state.me.items || {};
+    if (!(items.tools?.can > 0)) {
+      ui.toast('You need a watering can — the shed lends one! 🛖');
+      return;
+    }
     net.send({ t: MSG.INTERACT, kind: 'water', target: { cell: cellIndex } });
   } else {
     ui.toast('Still growing — it will get there. 🌱');
@@ -455,19 +661,27 @@ function animate() {
     }
   }
 
-  // Camera follows me from a fixed 3/4 angle (cozy; no orbit needed).
+  // Camera: orbit/zoom controlled, eased toward the player. The default
+  // yaw/pitch/dist *is* the classic 3/4 view; 🧭 recenter eases back to it.
+  input.updateCamera(dt);
   const me = avatars.get(state.me?.id);
   if (me) {
     const camTarget = new THREE.Vector3(me.group.position.x, 1.2, me.group.position.z);
-    const offset = new THREE.Vector3(0, 13, 11);
-    camera.position.lerp(camTarget.clone().add(offset), Math.min(1, dt * 4));
+    const { yaw, pitch, dist } = input.camera;
+    const horiz = Math.cos(pitch) * dist;
+    const offset = new THREE.Vector3(
+      Math.sin(yaw) * horiz,
+      Math.sin(pitch) * dist,
+      Math.cos(yaw) * horiz
+    );
+    camera.position.lerp(camTarget.clone().add(offset), Math.min(1, dt * 6));
     camera.lookAt(camTarget);
   } else {
     camera.position.set(0, 18, 24);
     camera.lookAt(0, 0, 0);
   }
 
-  // Refresh crop visuals ~4 Hz.
+  // Refresh crop visuals + proximity highlight ~4 Hz.
   visualAccum += dt;
   if (visualAccum > 0.25) {
     visualAccum = 0;
@@ -477,9 +691,93 @@ function animate() {
       if (plot) updatePlotVisuals(g, plot, now, state.growthScale);
     }
     animatePlots(plotGroups.values(), t);
+    updateHighlight();
   }
 
+  // Gentle pulse on the highlight ring.
+  if (highlightRing.visible) {
+    const pulse = 1 + Math.sin(t * 4) * 0.12;
+    highlightRing.scale.setScalar(pulse);
+  }
+  // Floating markers bob so they catch the eye.
+  shedMarker.position.y = 3.6 + Math.sin(t * 1.6) * 0.15;
+  kitchenMarker.position.y = 4.6 + Math.sin(t * 1.6 + 1.3) * 0.15;
+
   renderer.render(scene, camera);
+}
+
+/** Find the nearest interactable thing and light it up with a ring + hint. */
+function updateHighlight() {
+  if (!state.joined || !state.me) {
+    highlightRing.visible = false;
+    hintEl.hidden = true;
+    return;
+  }
+  const me = avatars.get(state.me.id);
+  if (!me) return;
+  const mx = me.group.position.x;
+  const mz = me.group.position.z;
+
+  const candidates = [];
+  // My garden cells.
+  const myGroup = plotGroups.get(state.me.id);
+  if (myGroup) {
+    for (const cellGroup of myGroup.userData.cells) {
+      const p = new THREE.Vector3();
+      cellGroup.getWorldPosition(p);
+      candidates.push({ x: p.x, z: p.z, range: 3.2, hint: '🌱 tap to tend this square' });
+    }
+  }
+  // Communal buildings.
+  candidates.push({
+    x: shed.position.x,
+    z: shed.position.z,
+    range: 4.5,
+    hint: '🛖 tap the shed — seeds & tools',
+  });
+  candidates.push({
+    x: kitchen.position.x,
+    z: kitchen.position.z,
+    range: 5,
+    hint: '🍲 tap the kitchen — recipe book',
+  });
+  candidates.push({
+    x: picnic.position.x,
+    z: picnic.position.z,
+    range: 3.5,
+    hint: state.feastActive
+      ? '🍲 the feast is cooking — gather!'
+      : '🎉 feasts happen at this table',
+  });
+  // Neighbors.
+  for (const [id, av] of avatars) {
+    if (id === state.me.id) continue;
+    candidates.push({
+      x: av.group.position.x,
+      z: av.group.position.z,
+      range: 4,
+      hint: `💛 tap ${av.nickname} to share`,
+    });
+  }
+
+  let best = null;
+  let bestDist = Infinity;
+  for (const c of candidates) {
+    const d = Math.hypot(c.x - mx, c.z - mz);
+    if (d < c.range && d < bestDist) {
+      bestDist = d;
+      best = c;
+    }
+  }
+  if (best) {
+    highlightRing.visible = true;
+    highlightRing.position.set(best.x, 0.06, best.z);
+    hintEl.textContent = best.hint;
+    hintEl.hidden = false;
+  } else {
+    highlightRing.visible = false;
+    hintEl.hidden = true;
+  }
 }
 
 animate();

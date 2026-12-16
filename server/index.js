@@ -13,6 +13,7 @@ import {
   validateInteract,
   sanitizeChatText,
   EMOTE_KINDS,
+  MAX_DOME_TEXTURE_BYTES,
 } from '../shared/protocol.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -193,6 +194,38 @@ const server = http.createServer((req, res) => {
     else sendJson(res, 200, data, req.correlationId);
     return;
   }
+  // Dome photo texture: a neighbor uploads a small (client-downscaled) image.
+  if (req.method === 'POST' && url.pathname === '/api/dome/texture') {
+    let body = '';
+    let tooBig = false;
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > MAX_DOME_TEXTURE_BYTES + 4096) {
+        tooBig = true;
+        req.destroy();
+      }
+    });
+    req.on('end', () => {
+      if (tooBig) return;
+      try {
+        const { token, imageData } = JSON.parse(body || '{}');
+        const player = token ? world.players.byToken.get(token) : null;
+        if (!player) {
+          sendJson(res, 401, { error: 'unknown token' }, req.correlationId);
+          return;
+        }
+        const res2 =
+          imageData === null
+            ? world.clearDomeTexture(player)
+            : world.setDomeTexture(player, imageData);
+        if (!res2.ok) sendJson(res, 400, { error: res2.code }, req.correlationId);
+        else sendJson(res, 200, { ok: true }, req.correlationId);
+      } catch {
+        sendJson(res, 400, { error: 'bad json' }, req.correlationId);
+      }
+    });
+    return;
+  }
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     sendJson(res, 405, { error: 'method not allowed' }, req.correlationId);
     return;
@@ -345,6 +378,15 @@ function friendlyError(code) {
     'crop-not-needed': 'That crop is not part of this recipe.',
     'bad-count': 'How many? A number, please.',
     'nickname-required': 'A nickname, first!',
+    'no-seeds': 'No seeds for that — the shared shed has a daily ration! 🛖',
+    'no-can': 'You need a watering can — borrow one at the shed. 🛖',
+    'no-shovel': 'You need a shovel — the shed lends one. 🛖',
+    'ration-empty': 'That ration is empty until tomorrow — the shed restocks daily.',
+    'already-have': 'You are already carrying one of those.',
+    'bad-item': 'The shed did not recognize that.',
+    'bad-gift': 'That is not a gift-able thing.',
+    'bad-tool': 'The shed did not recognize that tool.',
+    'bad-color': 'Pick a color from the palette.',
   };
   return table[code] || 'Something nudged that aside.';
 }
@@ -396,6 +438,12 @@ world.on('inventory', ({ playerId, inventory }) =>
 );
 world.on('inventoryFor', ({ playerId, inventory }) =>
   broadcast((c) => c.player?.id === playerId, { t: MSG.INVENTORY, inventory })
+);
+world.on('itemsChanged', ({ playerId, items }) =>
+  broadcast((c) => c.player?.id === playerId, { t: MSG.ITEMS_CHANGED, items })
+);
+world.on('itemsFor', ({ playerId, items }) =>
+  broadcast((c) => c.player?.id === playerId, { t: MSG.ITEMS_CHANGED, items })
 );
 world.on('feastStarted', (e) => broadcast(() => true, { t: MSG.FEAST_STARTED, ...e }));
 world.on('feastEnded', ({ recipeId }) =>

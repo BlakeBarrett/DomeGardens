@@ -15,6 +15,7 @@ export const MSG = {
   PLAYER_LEFT: 'playerLeft', // { id }
   PLAYER_STATES: 'playerStates', // { states: [{id, x, z, rot}] } batched ~10 Hz
   INVENTORY: 'inventory', // { inventory } for you
+  ITEMS_CHANGED: 'itemsChanged', // { items } shed items for you (seeds, tools, rations)
   PLOT_CHANGED: 'plotChanged', // { plot }
   COMMONS_CHANGED: 'commonsChanged', // { commons }
   RECIPES_CHANGED: 'recipesChanged', // { recipes, cookbook }
@@ -33,9 +34,26 @@ export const INTERACT_KINDS = [
   'contribute', // { recipeId, crop, count } -> recipe board
   'cook', // { recipeId } start the cook when board is complete
   'gather', // join the feast at the table
+  'paintDome', // { color } repaint your own dome (palette color hex)
+  'shed', // { item: 'seed:<crop>' | 'tool:<can|shovel>' } daily shed ration / tool borrow
 ];
 
 export const EMOTE_KINDS = ['wave', 'heart', 'dish'];
+
+// Cozy dome palette — warm and bright, no purple/black per the art direction.
+export const DOME_COLORS = [
+  { id: 'cream', hex: '#f7ead0', name: 'Cream' },
+  { id: 'turquoise', hex: '#2a9d8f', name: 'Turquoise' },
+  { id: 'seafoam', hex: '#69c9a8', name: 'Seafoam' },
+  { id: 'gold', hex: '#e9c46a', name: 'Gold' },
+  { id: 'peach', hex: '#f4a259', name: 'Peach' },
+  { id: 'coral', hex: '#e76f51', name: 'Coral' },
+  { id: 'sky', hex: '#8ecae6', name: 'Sky' },
+  { id: 'sage', hex: '#a7c4a0', name: 'Sage' },
+];
+
+export const MAX_DOME_TEXTURE_BYTES = 400 * 1024; // base64 data URL budget
+export const DAILY_SEED_RATION = 2; // shed seeds per crop, per neighbor, per day
 
 export const MAX_CHAT_LENGTH = 140;
 export const WORLD_RADIUS = 46; // soft boundary for movement

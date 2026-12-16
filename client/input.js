@@ -1,13 +1,39 @@
-// Keyboard (WASD/arrows) + touch virtual joystick. Produces a direction
-// vector in camera space; main.js forwards it to the server at ~10 Hz.
+// Keyboard (WASD/arrows) + touch virtual joystick + camera orbit/zoom.
+// Movement is a direction vector; main.js forwards it to the server at ~10 Hz.
+//
+// Pointer zones (touch): left ~35% of the screen drives the joystick;
+// elsewhere drives the camera. Pinch zooms. Mouse: drag orbits, wheel zooms,
+// a click without dragging is a tap.
+
+const JOYSTICK_ZONE = 0.35; // fraction of screen width
+const ORBIT_SPEED = 0.006; // radians per pixel
+const PITCH_SPEED = 0.004;
+const MIN_PITCH = 0.25; // don't go under the ground
+const MAX_PITCH = 1.35;
+const MIN_DIST = 7;
+const MAX_DIST = 34;
 
 export class Input {
   constructor(canvas) {
-    this.dir = { x: 0, z: 0 }; // world-space desired direction (camera-relative set by caller)
     this.keys = new Set();
-    this.joystick = null; // { baseEl, knobEl, id, cx, cy }
-    this.onTap = null; // (clientX, clientY) => void — set by main.js
+    this.joystick = null; // { id, cx, cy }
+    this.joyVec = null;
+    this.orbit = null; // { id, lastX, lastY }
+    this.pinch = null; // { idA, idB, lastDist }
+    this.pointers = new Map(); // id -> {x, y}
     this.tapMoved = false;
+
+    // Camera state lives here; main.js reads it every frame.
+    this.camera = {
+      yaw: 0, // 0 = behind the player, looking toward -z... see main.js
+      pitch: 0.9,
+      dist: 17,
+    };
+    // Eased targets, set by recenter() or by dragging.
+    this.target = { ...this.camera };
+
+    this.onTap = null; // (clientX, clientY) => void — set by main.js
+    this.onInteractHint = null; // reserved
 
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement) return;
@@ -19,34 +45,128 @@ export class Input {
     canvas.addEventListener('pointerdown', (e) => this.pointerDown(e));
     canvas.addEventListener('pointermove', (e) => this.pointerMove(e));
     canvas.addEventListener('pointerup', (e) => this.pointerUp(e));
-    canvas.addEventListener('pointercancel', () => (this.joystick = null));
+    canvas.addEventListener('pointercancel', (e) => this.pointerCancel(e));
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        this.zoomBy(Math.exp(e.deltaY * 0.001));
+      },
+      { passive: false }
+    );
   }
 
   pointerDown(e) {
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     this.tapMoved = false;
-    // Left half of screen = joystick zone on touch; anywhere = tap candidate.
-    if (e.pointerType === 'touch') {
+
+    if (this.pointers.size === 2) {
+      // Pinch begins: cancel any single-pointer gesture.
+      const [a, b] = [...this.pointers.values()];
+      this.pinch = {
+        idA: [...this.pointers.keys()][0],
+        idB: [...this.pointers.keys()][1],
+        lastDist: Math.hypot(a.x - b.x, a.y - b.y),
+      };
+      if (this.joystick) {
+        this.hideStick();
+        this.joystick = null;
+      }
+      this.orbit = null;
+      return;
+    }
+
+    const isTouch = e.pointerType === 'touch';
+    const inJoystickZone = isTouch && e.clientX < window.innerWidth * JOYSTICK_ZONE;
+    if (inJoystickZone && !this.joystick) {
       this.joystick = { id: e.pointerId, cx: e.clientX, cy: e.clientY };
       this.showStick(e.clientX, e.clientY);
+    } else {
+      this.orbit = { id: e.pointerId, lastX: e.clientX, lastY: e.clientY };
     }
   }
 
   pointerMove(e) {
+    if (!this.pointers.has(e.pointerId)) return;
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (this.pinch && this.pointers.size >= 2) {
+      const a = this.pointers.get(this.pinch.idA);
+      const b = this.pointers.get(this.pinch.idB);
+      if (a && b) {
+        const dist = Math.hypot(a.x - b.x, a.y - b.y);
+        if (this.pinch.lastDist > 0) {
+          this.zoomBy(this.pinch.lastDist / Math.max(1, dist));
+        }
+        this.pinch.lastDist = dist;
+        this.tapMoved = true;
+      }
+      return;
+    }
+
     if (this.joystick && e.pointerId === this.joystick.id) {
       const dx = e.clientX - this.joystick.cx;
       const dy = e.clientY - this.joystick.cy;
       const dist = Math.hypot(dx, dy);
       if (dist > 10) this.tapMoved = true;
       this.moveStick(dx, dy, dist);
+      return;
+    }
+
+    if (this.orbit && e.pointerId === this.orbit.id) {
+      const dx = e.clientX - this.orbit.lastX;
+      const dy = e.clientY - this.orbit.lastY;
+      this.orbit.lastX = e.clientX;
+      this.orbit.lastY = e.clientY;
+      if (Math.abs(dx) + Math.abs(dy) > 2) this.tapMoved = true;
+      this.target.yaw -= dx * ORBIT_SPEED;
+      this.target.pitch = clamp(this.target.pitch + dy * PITCH_SPEED, MIN_PITCH, MAX_PITCH);
     }
   }
 
   pointerUp(e) {
+    this.pointers.delete(e.pointerId);
+    if (this.pinch && (e.pointerId === this.pinch.idA || e.pointerId === this.pinch.idB)) {
+      this.pinch = null;
+    }
     if (this.joystick && e.pointerId === this.joystick.id) {
       this.hideStick();
       this.joystick = null;
     }
+    if (this.orbit && e.pointerId === this.orbit.id) {
+      this.orbit = null;
+    }
     if (!this.tapMoved && this.onTap) this.onTap(e.clientX, e.clientY);
+  }
+
+  pointerCancel(e) {
+    this.pointers.delete(e.pointerId);
+    this.pinch = null;
+    this.orbit = null;
+    if (this.joystick) {
+      this.hideStick();
+      this.joystick = null;
+    }
+  }
+
+  zoomBy(factor) {
+    this.target.dist = clamp(this.target.dist * factor, MIN_DIST, MAX_DIST);
+  }
+
+  /** Ease the camera back to the classic 3/4 view (shortest yaw arc). */
+  recenter() {
+    const turns = Math.round(this.target.yaw / (Math.PI * 2));
+    this.target.yaw = turns * Math.PI * 2; // nearest full turn to "behind"
+    this.target.pitch = 0.9;
+    this.target.dist = 17;
+  }
+
+  /** Called each frame by main.js: ease camera toward targets. */
+  updateCamera(dt) {
+    const k = Math.min(1, dt * 8);
+    this.camera.yaw += (this.target.yaw - this.camera.yaw) * k;
+    this.camera.pitch += (this.target.pitch - this.camera.pitch) * k;
+    this.camera.dist += (this.target.dist - this.camera.dist) * k;
   }
 
   showStick(x, y) {
@@ -85,23 +205,35 @@ export class Input {
     this.joyVec = null;
   }
 
-  /** Camera-relative direction from keys + joystick. Forward = -z screen. */
+  /**
+   * Movement direction from keys + joystick, in *screen* space, rotated into
+   * world space by the camera yaw so "up" always means "up on screen".
+   * Screen: +x right, +z toward the camera (down-screen).
+   */
   getDirection() {
-    let x = 0;
-    let z = 0;
-    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) z -= 1;
-    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) z += 1;
-    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) x -= 1;
-    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) x += 1;
+    let sx = 0;
+    let sz = 0;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) sz -= 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) sz += 1;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) sx -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) sx += 1;
     if (this.joyVec) {
-      x += this.joyVec.x * this.joyVec.mag;
-      z += this.joyVec.y * this.joyVec.mag;
+      sx += this.joyVec.x * this.joyVec.mag;
+      sz += this.joyVec.y * this.joyVec.mag;
     }
-    const mag = Math.hypot(x, z);
+    const mag = Math.hypot(sx, sz);
     if (mag > 1) {
-      x /= mag;
-      z /= mag;
+      sx /= mag;
+      sz /= mag;
     }
-    return { x, z };
+    const yaw = this.camera.yaw;
+    return {
+      x: sx * Math.cos(yaw) + sz * Math.sin(yaw),
+      z: -sx * Math.sin(yaw) + sz * Math.cos(yaw),
+    };
   }
+}
+
+function clamp(v, lo, hi) {
+  return Math.min(hi, Math.max(lo, v));
 }

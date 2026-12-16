@@ -31,6 +31,14 @@ export class Bot {
     player.isAgent = false;
     player.isBot = true;
     this.player = player;
+    // Bots keep a generous shed stash so their gardens stay busy.
+    const items = world.itemsOf(player.id);
+    for (const c of CROP_IDS) {
+      items.seeds[c] += 8;
+      items.rationTaken[c] = 0;
+    }
+    items.tools.can = Math.max(items.tools.can, 1);
+    items.tools.shovel = Math.max(items.tools.shovel, 1);
     this.pos = { x: x * 0.8, z: z * 0.8 };
     this.goal = null;
     this.nextThinkAt = Date.now() + 2000 + Math.random() * 4000;

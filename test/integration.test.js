@@ -157,6 +157,69 @@ test('two players join, move, chat, and emote in real time', async () => {
   }
 });
 
+test('dome texture endpoint: auth + validation', async () => {
+  // Unknown token is rejected.
+  let res = await fetch(`${BASE}/api/dome/texture`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: 'nope', imageData: 'data:image/jpeg;base64,AAAA' }),
+  });
+  assert.equal(res.status, 401);
+
+  // Register, then upload a tiny valid image and clear it again.
+  const reg = await fetch(`${BASE}/api/agents/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nickname: 'Texture-Tester', agent: true }),
+  });
+  const { token } = await reg.json();
+  const good = 'data:image/jpeg;base64,AAAA' + 'B'.repeat(32);
+  res = await fetch(`${BASE}/api/dome/texture`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, imageData: good }),
+  });
+  assert.equal(res.status, 200);
+  res = await fetch(`${BASE}/api/dome/texture`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, imageData: 'evil <script>' }),
+  });
+  assert.equal(res.status, 400);
+  res = await fetch(`${BASE}/api/dome/texture`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, imageData: null }),
+  });
+  assert.equal(res.status, 200);
+});
+
+test('paintDome over websocket reaches other clients', async () => {
+  const a = await connect();
+  const b = await connect();
+  try {
+    send(a, { t: 'join', nickname: 'Painter' });
+    const wa = await waitFor(a, (m) => m.t === 'welcome');
+    send(b, { t: 'join', nickname: 'Viewer' });
+    await waitFor(b, (m) => m.t === 'welcome');
+
+    send(a, { t: 'interact', kind: 'paintDome', payload: { color: '#e76f51' } });
+    const changed = await waitFor(
+      b,
+      (m) => m.t === 'plotChanged' && m.plot?.dome?.color === '#e76f51'
+    );
+    assert.ok(changed);
+
+    send(a, { t: 'interact', kind: 'paintDome', payload: { color: '#000000' } });
+    const err = await waitFor(a, (m) => m.t === 'error' && m.code === 'bad-color');
+    assert.ok(err);
+    void wa;
+  } finally {
+    a.close();
+    b.close();
+  }
+});
+
 test('agent register + full agent loop: plant -> harvest -> donate -> contribute', async () => {
   // Register an agent over HTTP.
   const reg = await fetch(`${BASE}/api/agents/register`, {

@@ -11,8 +11,26 @@ import {
   emptyInventory,
   cellRemaining,
 } from './garden.js';
-import { MAX_SPEED, WORLD_RADIUS } from '../shared/protocol.js';
+import {
+  MAX_SPEED,
+  WORLD_RADIUS,
+  DOME_COLORS,
+  MAX_DOME_TEXTURE_BYTES,
+} from '../shared/protocol.js';
 import { getGrowthScale } from './garden.js';
+import {
+  starterKit,
+  takeRationSeed,
+  borrowTool,
+  consumeSeed,
+  hasTool,
+  gainSeed,
+  gainTool,
+  refreshRation,
+  makeItems,
+  itemsLoad,
+  itemsSnapshot,
+} from './items.js';
 
 const PLOT_RING_RADIUS = 15;
 const PLOT_RING_TWO = 23;
@@ -35,6 +53,8 @@ export class World extends EventEmitter {
     this.avatars = new Map();
     /** playerId -> inventory {crop: count} */
     this.inventories = new Map();
+    /** playerId -> shed items {seeds, tools, rationDay, rationTaken} */
+    this.items = new Map();
     /** playerId -> plot */
     this.plots = new Map();
     this.joinedOrder = [];
@@ -48,7 +68,9 @@ export class World extends EventEmitter {
     this.recipes.load(snap.recipes);
     for (const p of snap.plots || []) this.plots.set(p.ownerId, p);
     for (const [id, inv] of snap.inventories || []) this.inventories.set(Number(id), inv);
-    for (const [id, av] of snap.avatars || []) this.avatars.set(Number(id), av);
+    for (const [id, it] of snap.items || []) this.items.set(Number(id), itemsLoad(it));
+    // Avatars are intentionally NOT restored: they represent live connections.
+    // Players get a fresh avatar when they join (see join()).
     this.joinedOrder = snap.joinedOrder || [];
   }
 
@@ -59,7 +81,7 @@ export class World extends EventEmitter {
       recipes: this.recipes.snapshot(),
       plots: [...this.plots.values()],
       inventories: [...this.inventories.entries()],
-      avatars: [...this.avatars.entries()],
+      items: [...this.items.entries()],
       joinedOrder: this.joinedOrder,
     });
   }
@@ -81,7 +103,11 @@ export class World extends EventEmitter {
       this.joinedOrder.push(player.id);
       this.plots.set(player.id, makePlot(player.id, x, z));
       this.inventories.set(player.id, emptyInventory());
+      // The shed welcomes every new neighbor with a starter kit.
+      this.items.set(player.id, starterKit(makeItems()));
     }
+    if (!this.items.has(player.id)) this.items.set(player.id, makeItems());
+    refreshRation(this.items.get(player.id), this.now());
     // Ensure an avatar exists: new players spawn in front of their dome facing
     // the commons; returning players reappear where their plot is.
     if (!this.avatars.has(player.id)) {
@@ -150,24 +176,104 @@ export class World extends EventEmitter {
     return this.inventories.get(playerId);
   }
 
+  itemsOf(playerId) {
+    if (!this.items.has(playerId)) this.items.set(playerId, makeItems());
+    return this.items.get(playerId);
+  }
+
   plotOf(playerId) {
     return this.plots.get(playerId) || null;
+  }
+
+  /** The shared shed: daily seed rations + free tool borrowing. */
+  shedTake(player, item) {
+    const items = this.itemsOf(player.id);
+    let res;
+    if (typeof item === 'string' && item.startsWith('seed:')) {
+      res = takeRationSeed(items, item.slice(5), this.now());
+    } else if (typeof item === 'string' && item.startsWith('tool:')) {
+      res = borrowTool(items, item.slice(5));
+    } else {
+      return { ok: false, code: 'bad-item' };
+    }
+    if (res.ok) {
+      this.emit('itemsChanged', { playerId: player.id, items: itemsSnapshot(items) });
+      this.persist?.appendAction({ type: 'shedTake', playerId: player.id, item });
+    }
+    return res;
+  }
+
+  /** Gift an item (crop, seed, or tool) to a neighbor. */
+  giftItem(player, toId, gift, count = 1) {
+    if (!this.plots.has(Number(toId))) return { ok: false, code: 'no-neighbor' };
+    if (!Number.isInteger(count) || count < 1 || count > 10)
+      return { ok: false, code: 'bad-count' };
+    const mine = this.itemsOf(player.id);
+    const inv = this.inventoryOf(player.id);
+    const theirsItems = this.itemsOf(Number(toId));
+    const theirsInv = this.inventoryOf(Number(toId));
+    let label;
+    if (gift.type === 'crop') {
+      if ((inv[gift.crop] || 0) < count) return { ok: false, code: 'not-enough' };
+      inv[gift.crop] -= count;
+      theirsInv[gift.crop] = (theirsInv[gift.crop] || 0) + count;
+      label = `${count} ${gift.crop}`;
+      this.emit('inventory', { playerId: player.id, inventory: inv });
+      this.emit('inventoryFor', { playerId: Number(toId), inventory: theirsInv });
+    } else if (gift.type === 'seed') {
+      if ((mine.seeds[gift.crop] || 0) < count) return { ok: false, code: 'not-enough' };
+      mine.seeds[gift.crop] -= count;
+      gainSeed(theirsItems, gift.crop, count);
+      label = `${count} ${gift.crop} seed${count > 1 ? 's' : ''}`;
+      this.emit('itemsChanged', { playerId: player.id, items: itemsSnapshot(mine) });
+      this.emit('itemsFor', { playerId: Number(toId), items: itemsSnapshot(theirsItems) });
+    } else if (gift.type === 'tool') {
+      if ((mine.tools[gift.tool] || 0) < count) return { ok: false, code: 'not-enough' };
+      mine.tools[gift.tool] -= count;
+      for (let i = 0; i < count; i++) gainTool(theirsItems, gift.tool);
+      label = `${count} ${gift.tool === 'can' ? 'watering can' : 'shovel'}`;
+      this.emit('itemsChanged', { playerId: player.id, items: itemsSnapshot(mine) });
+      this.emit('itemsFor', { playerId: Number(toId), items: itemsSnapshot(theirsItems) });
+    } else {
+      return { ok: false, code: 'bad-gift' };
+    }
+    this.emit('notice', { text: `${player.nickname} gifted ${label} to a neighbor. 💛` });
+    this.persist?.appendAction({
+      type: 'gift',
+      playerId: player.id,
+      toId: Number(toId),
+      gift,
+      count,
+    });
+    return { ok: true };
   }
 
   /** Dispatch an interact message. Returns { ok, code?, ...extra } and emits events. */
   interact(player, kind, target, payload = {}) {
     const now = this.now();
+    const items = this.itemsOf(player.id);
     switch (kind) {
       case 'plant': {
         const plot = this.plotOf(player.id);
         if (!plot) return { ok: false, code: 'no-plot' };
-        const res = plant(plot, target?.cell ?? payload.cell, payload.crop ?? target?.crop, now);
-        if (res.ok) this.emit('plotChanged', { plot });
+        const crop = payload.crop ?? target?.crop;
+        // Planting spends one seed — the shed's daily ration keeps them flowing.
+        if (!consumeSeed(items, crop)) {
+          return { ok: false, code: 'no-seeds' };
+        }
+        const res = plant(plot, target?.cell ?? payload.cell, crop, now);
+        if (res.ok) {
+          this.emit('plotChanged', { plot });
+          this.emit('itemsChanged', { playerId: player.id, items: itemsSnapshot(items) });
+        } else {
+          gainSeed(items, crop); // planting failed: give the seed back
+        }
         return res;
       }
       case 'water': {
         const plot = this.plotOf(player.id);
         if (!plot) return { ok: false, code: 'no-plot' };
+        if (!hasTool(items, 'can')) return { ok: false, code: 'no-can' };
         const res = water(plot, target?.cell ?? payload.cell, now);
         if (res.ok) this.emit('plotChanged', { plot });
         return res;
@@ -175,6 +281,7 @@ export class World extends EventEmitter {
       case 'harvest': {
         const plot = this.plotOf(player.id);
         if (!plot) return { ok: false, code: 'no-plot' };
+        if (!hasTool(items, 'shovel')) return { ok: false, code: 'no-shovel' };
         const res = harvest(plot, target?.cell ?? payload.cell, now);
         if (res.ok) {
           const inv = this.inventoryOf(player.id);
@@ -183,7 +290,10 @@ export class World extends EventEmitter {
             this.commons.donate(res.crop, split.toCommons);
             this.emit('commonsChanged', { commons: this.commons.snapshot() });
           }
+          // Every harvest returns a seed: gardens self-seed over time.
+          gainSeed(items, res.crop);
           this.emit('inventory', { playerId: player.id, inventory: inv });
+          this.emit('itemsChanged', { playerId: player.id, items: itemsSnapshot(items) });
           this.emit('plotChanged', { plot });
           this.persist?.appendAction({
             type: 'harvest',
@@ -194,6 +304,9 @@ export class World extends EventEmitter {
           return { ...res, ...split };
         }
         return res;
+      }
+      case 'shed': {
+        return this.shedTake(player, payload.item);
       }
       case 'donate': {
         const inv = this.inventoryOf(player.id);
@@ -207,19 +320,10 @@ export class World extends EventEmitter {
         return { ok: true };
       }
       case 'gift': {
-        const { toId, crop, count } = payload;
-        const inv = this.inventoryOf(player.id);
-        if ((inv[crop] || 0) < count) return { ok: false, code: 'not-enough' };
-        if (!this.plots.has(Number(toId))) return { ok: false, code: 'no-neighbor' };
-        inv[crop] -= count;
-        const theirs = this.inventoryOf(Number(toId));
-        theirs[crop] = (theirs[crop] || 0) + count;
-        this.emit('inventory', { playerId: player.id, inventory: inv });
-        this.emit('inventoryFor', { playerId: Number(toId), inventory: theirs });
-        this.emit('notice', {
-          text: `${player.nickname} shared ${count} ${crop} with a neighbor. 💛`,
-        });
-        return { ok: true };
+        const { toId, crop, count = 1, gift } = payload;
+        // Legacy shape {toId, crop, count} gifts a crop; new shape passes an
+        // explicit {type, crop?, tool?} gift descriptor.
+        return this.giftItem(player, toId, gift || { type: 'crop', crop }, count);
       }
       case 'contribute': {
         const { recipeId, crop, count } = payload;
@@ -256,9 +360,51 @@ export class World extends EventEmitter {
         }
         return res;
       }
+      case 'paintDome': {
+        const plot = this.plotOf(player.id);
+        if (!plot) return { ok: false, code: 'no-plot' };
+        const { color } = payload;
+        // null clears the paint; otherwise it must be a palette hex.
+        if (color !== null && !DOME_COLORS.some((c) => c.hex === color)) {
+          return { ok: false, code: 'bad-color' };
+        }
+        plot.dome = plot.dome || {};
+        plot.dome.color = color;
+        this.emit('plotChanged', { plot });
+        this.persist?.appendAction({ type: 'paintDome', playerId: player.id, color });
+        return { ok: true };
+      }
       default:
         return { ok: false, code: 'unknown-kind' };
     }
+  }
+
+  /**
+   * Attach a photo texture to the player's dome. `dataUrl` must be a small
+   * JPEG/PNG data URL (client downscales before upload). Stored on the plot
+   * so every neighbor sees it.
+   */
+  setDomeTexture(player, dataUrl) {
+    const plot = this.plotOf(player.id);
+    if (!plot) return { ok: false, code: 'no-plot' };
+    if (typeof dataUrl !== 'string') return { ok: false, code: 'bad-image' };
+    if (!/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(dataUrl))
+      return { ok: false, code: 'bad-image' };
+    if (dataUrl.length > MAX_DOME_TEXTURE_BYTES) return { ok: false, code: 'image-too-large' };
+    plot.dome = plot.dome || {};
+    plot.dome.texture = dataUrl;
+    this.emit('plotChanged', { plot });
+    this.persist?.appendAction({ type: 'domeTexture', playerId: player.id });
+    return { ok: true };
+  }
+
+  clearDomeTexture(player) {
+    const plot = this.plotOf(player.id);
+    if (!plot) return { ok: false, code: 'no-plot' };
+    plot.dome = plot.dome || {};
+    plot.dome.texture = null;
+    this.emit('plotChanged', { plot });
+    return { ok: true };
   }
 
   /** Full state for a newly joined client. */
@@ -271,6 +417,7 @@ export class World extends EventEmitter {
         isAgent: player.isAgent,
         inventory: this.inventoryOf(player.id),
         plot: this.plotOf(player.id),
+        items: itemsSnapshot(this.itemsOf(player.id)),
       },
       world: {
         commons: this.commons.snapshot(),

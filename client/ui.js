@@ -3,23 +3,28 @@
 
 import { CROPS, CROP_IDS } from '../shared/crops.js';
 import { RECIPES } from '../shared/recipes.js';
+import { DOME_COLORS, DAILY_SEED_RATION } from '../shared/protocol.js';
 import { loadIdentity, saveIdentity } from './net.js';
 
 const $ = (id) => document.getElementById(id);
 
 export class UI {
   constructor(handlers) {
-    this.h = handlers; // { onJoin, onInteract, onEmote }
+    this.h = handlers; // { onJoin, onInteract, onEmote, onRecenter, onPaintDome, onPhotoDome, onClearDomeTexture }
     this.inventory = {};
+    this.items = { seeds: {}, tools: {}, rationTaken: {} };
     this.recipes = [];
     this.commons = {};
     this.playerNames = new Map();
     this.toastTimer = null;
+    this.giftTargetId = null;
+    this.giftTargetName = '';
 
     this.bindJoin();
     this.bindSheets();
     this.bindActionBar();
     this.buildCropPicker();
+    this.buildPalette();
   }
 
   // --- join ---
@@ -40,6 +45,30 @@ export class UI {
   showGame() {
     $('join-screen').hidden = true;
     $('hud').hidden = false;
+    this.firstTimeOnboarding();
+  }
+
+  /** Gentle info prompts: the guide opens itself once, then a few short
+   *  hints drift by. Never blocks play, never repeats. */
+  firstTimeOnboarding() {
+    if (localStorage.getItem('dg-onboarded')) return;
+    localStorage.setItem('dg-onboarded', '1');
+    setTimeout(() => this.openSheet('help-panel'), 900);
+    const hints = [
+      'Drag to look around — 🧭 eases you home. 🎥',
+      'Tap a garden square to plant, water, or harvest. 🌱',
+      'Your dome flies the gold flag. Paint it with 🎨 Dome!',
+    ];
+    let i = 0;
+    const next = () => {
+      if (i >= hints.length) return;
+      const delay = i === 0 ? 12_000 : 9_000;
+      setTimeout(() => {
+        this.toast(hints[i++], 6000);
+        next();
+      }, delay);
+    };
+    next();
   }
 
   // --- sheets ---
@@ -52,6 +81,12 @@ export class UI {
   openSheet(id) {
     for (const s of document.querySelectorAll('.sheet')) s.hidden = true;
     $(id).hidden = false;
+  }
+
+  /** Open a sheet after refreshing its contents (tap-on-building path). */
+  openSheetSafe(id, render) {
+    render?.();
+    this.openSheet(id);
   }
 
   bindActionBar() {
@@ -67,18 +102,80 @@ export class UI {
       this.renderCookbook();
       this.openSheet('cookbook-panel');
     });
+    $('btn-shed').addEventListener('click', () => {
+      this.renderShed();
+      this.openSheet('shed-panel');
+    });
+    $('btn-paint').addEventListener('click', () => this.openSheet('paint-panel'));
+    $('btn-help').addEventListener('click', () => this.openSheet('help-panel'));
+    $('btn-recenter').addEventListener('click', () => this.h.onRecenter?.());
+    $('photo-input').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) this.h.onPhotoDome?.(file);
+      e.target.value = '';
+    });
+    $('btn-clear-texture').addEventListener('click', () => this.h.onClearDomeTexture?.());
     for (const btn of document.querySelectorAll('.emote')) {
       btn.addEventListener('click', () => this.h.onEmote(btn.dataset.emote));
     }
   }
 
+  // --- dome paint palette ---
+  buildPalette() {
+    const options = $('palette-options');
+    options.innerHTML = '';
+    for (const c of DOME_COLORS) {
+      const btn = document.createElement('button');
+      btn.className = 'crop-btn palette-btn';
+      btn.innerHTML = `<span class="swatch" style="background:${c.hex}"></span>${c.name}`;
+      btn.addEventListener('click', () => this.h.onPaintDome?.(c.hex));
+      options.appendChild(btn);
+    }
+  }
+
   // --- inventory ---
+  setItems(items) {
+    this.items = items || { seeds: {}, tools: {} };
+    this.renderInventoryBar();
+    if (!$('shed-panel').hidden) this.renderShed();
+  }
+
   setInventory(inv) {
     this.inventory = inv || {};
+    this.renderInventoryBar();
+    if (!$('shed-panel').hidden) this.renderShed();
+    if (!$('gift-panel').hidden && this.giftTargetId) {
+      this.renderGifts(this.giftTargetId, this.giftTargetName);
+    }
+  }
+
+  renderInventoryBar() {
     const bar = $('inventory-bar');
     bar.innerHTML = '';
+    const items = this.items || { seeds: {}, tools: {} };
     for (const crop of CROP_IDS) {
-      const n = this.inventory[crop] || 0;
+      const s = items.seeds?.[crop] || 0;
+      if (s > 0) {
+        const chip = document.createElement('span');
+        chip.className = 'inv-chip seed-chip';
+        chip.textContent = `🌰 ${CROPS[crop].name} seeds ×${s}`;
+        bar.appendChild(chip);
+      }
+    }
+    if ((items.tools?.can || 0) > 0) {
+      const chip = document.createElement('span');
+      chip.className = 'inv-chip';
+      chip.textContent = '🚿 can';
+      bar.appendChild(chip);
+    }
+    if ((items.tools?.shovel || 0) > 0) {
+      const chip = document.createElement('span');
+      chip.className = 'inv-chip';
+      chip.textContent = '⛏️ shovel';
+      bar.appendChild(chip);
+    }
+    for (const crop of CROP_IDS) {
+      const n = this.inventory?.[crop] || 0;
       if (n <= 0) continue;
       const chip = document.createElement('span');
       chip.className = 'inv-chip';
@@ -88,9 +185,123 @@ export class UI {
     if (!bar.children.length) {
       const chip = document.createElement('span');
       chip.className = 'inv-chip';
-      chip.textContent = '🧺 basket empty — harvest something!';
+      chip.textContent = '🧺 basket empty — the shed has seeds!';
       bar.appendChild(chip);
     }
+  }
+
+  // --- shared shed ---
+  renderShed() {
+    const items = this.items || { seeds: {}, tools: {}, rationTaken: {} };
+    const seedsEl = $('shed-seeds');
+    seedsEl.innerHTML = '';
+    for (const crop of CROP_IDS) {
+      const held = items.seeds?.[crop] || 0;
+      const taken = items.rationTaken?.[crop] || 0;
+      const left = Math.max(0, DAILY_SEED_RATION - taken);
+      const row = document.createElement('div');
+      row.className = 'commons-row';
+      row.innerHTML = `
+        <span class="swatch" style="background:#${CROPS[crop].color.toString(16).padStart(6, '0')}"></span>
+        ${CROPS[crop].name} seeds
+        <span class="count">you hold ${held}</span>`;
+      const btn = document.createElement('button');
+      btn.textContent = left > 0 ? `Take (${left} left today)` : 'Ration restocks tomorrow';
+      btn.disabled = left <= 0;
+      btn.addEventListener('click', () => this.h.onInteract('shed', { item: `seed:${crop}` }));
+      row.appendChild(btn);
+      seedsEl.appendChild(row);
+    }
+    const toolsEl = $('shed-tools');
+    toolsEl.innerHTML = '';
+    for (const [tool, label, icon] of [
+      ['can', 'Watering can', '🚿'],
+      ['shovel', 'Shovel', '⛏️'],
+    ]) {
+      const held = items.tools?.[tool] || 0;
+      const row = document.createElement('div');
+      row.className = 'commons-row';
+      row.innerHTML = `${icon} ${label} <span class="count">${held > 0 ? 'you have one 💛' : 'none yet'}</span>`;
+      const btn = document.createElement('button');
+      btn.textContent = held > 0 ? 'Borrow another' : 'Borrow (free, always)';
+      btn.addEventListener('click', () => this.h.onInteract('shed', { item: `tool:${tool}` }));
+      row.appendChild(btn);
+      toolsEl.appendChild(row);
+    }
+  }
+
+  // --- gifting a neighbor ---
+  openGift(targetId, targetName) {
+    this.giftTargetId = targetId;
+    this.giftTargetName = targetName;
+    $('gift-title').textContent = `Share with ${targetName}`;
+    this.renderGifts(targetId, targetName);
+    this.openSheet('gift-panel');
+  }
+
+  renderGifts(targetId, targetName) {
+    const list = $('gift-list');
+    list.innerHTML = '';
+    const items = this.items || { seeds: {}, tools: {} };
+    let any = false;
+    for (const crop of CROP_IDS) {
+      const n = this.inventory?.[crop] || 0;
+      if (n > 0) {
+        any = true;
+        const row = document.createElement('div');
+        row.className = 'commons-row';
+        row.innerHTML = `<span class="swatch" style="background:#${CROPS[crop].color.toString(16).padStart(6, '0')}"></span>${CROPS[crop].name} ×${n}`;
+        const btn = document.createElement('button');
+        btn.textContent = 'Gift 1';
+        btn.addEventListener('click', () =>
+          this.h.onInteract('gift', { toId: targetId, gift: { type: 'crop', crop }, count: 1 })
+        );
+        row.appendChild(btn);
+        list.appendChild(row);
+      }
+      const s = items.seeds?.[crop] || 0;
+      if (s > 0) {
+        any = true;
+        const row = document.createElement('div');
+        row.className = 'commons-row';
+        row.innerHTML = `🌰 ${CROPS[crop].name} seeds ×${s}`;
+        const btn = document.createElement('button');
+        btn.textContent = 'Gift 1 seed';
+        btn.addEventListener('click', () =>
+          this.h.onInteract('gift', {
+            toId: targetId,
+            gift: { type: 'seed', crop },
+            count: 1,
+          })
+        );
+        row.appendChild(btn);
+        list.appendChild(row);
+      }
+    }
+    for (const [tool, label, icon] of [
+      ['can', 'Watering can', '🚿'],
+      ['shovel', 'Shovel', '⛏️'],
+    ]) {
+      const n = items.tools?.[tool] || 0;
+      if (n > 0) {
+        any = true;
+        const row = document.createElement('div');
+        row.className = 'commons-row';
+        row.innerHTML = `${icon} ${label}`;
+        const btn = document.createElement('button');
+        btn.textContent = 'Gift it';
+        btn.addEventListener('click', () =>
+          this.h.onInteract('gift', { toId: targetId, gift: { type: 'tool', tool }, count: 1 })
+        );
+        row.appendChild(btn);
+        list.appendChild(row);
+      }
+    }
+    if (!any) {
+      list.innerHTML =
+        '<p class="hint">Your basket and shed are empty right now — garden a little, then come back with something to share. 💛</p>';
+    }
+    void targetName;
   }
 
   // --- crop picker ---

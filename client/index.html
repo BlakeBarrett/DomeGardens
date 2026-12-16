@@ -47,7 +47,11 @@
       <div id="action-bar">
         <button id="btn-recipes" title="Recipe book">📖 Recipes</button>
         <button id="btn-commons" title="Neighborhood commons">🧺 Commons</button>
+        <button id="btn-shed" title="Shared shed">🛖 Shed</button>
         <button id="btn-cookbook" title="Neighborhood cookbook">✨ Cookbook</button>
+        <button id="btn-paint" title="Paint your dome">🎨 Dome</button>
+        <button id="btn-recenter" title="Recenter camera">🧭</button>
+        <button id="btn-help" title="How to play">❓</button>
         <span id="emotes">
           <button class="emote" data-emote="wave" title="Wave">👋</button>
           <button class="emote" data-emote="heart" title="Heart">💛</button>
@@ -104,6 +108,114 @@
       <p class="hint">Meals this neighborhood cooked together.</p>
       <div id="cookbook-list"></div>
       <button class="close-sheet">Close</button>
+    </div>
+
+    <!-- Shared shed -->
+    <div id="shed-panel" class="sheet" hidden>
+      <h2>The shared shed 🛖</h2>
+      <p class="hint">
+        Take what you need — a daily ration of seeds per crop, and tools are always on loan.
+        Neighbors can gift seeds and tools too.
+      </p>
+      <h3 class="shed-heading">Today's seed ration</h3>
+      <div id="shed-seeds"></div>
+      <h3 class="shed-heading">Tools</h3>
+      <div id="shed-tools"></div>
+      <button class="close-sheet">Close</button>
+    </div>
+
+    <!-- Gift a neighbor -->
+    <div id="gift-panel" class="sheet" hidden>
+      <h2 id="gift-title">Share with a neighbor</h2>
+      <p class="hint">Gifts are optional and never expected — just joy.</p>
+      <div id="gift-list"></div>
+      <button class="close-sheet">Close</button>
+    </div>
+
+    <!-- Dome paint -->
+    <div id="paint-panel" class="sheet" hidden>
+      <h2>Paint your dome</h2>
+      <p class="hint">
+        Your dome flies the gold flag — that's home! Pick a color, or wrap it in a photo from your
+        camera roll.
+      </p>
+      <div id="palette-options"></div>
+      <div class="paint-actions">
+        <label id="photo-label" for="photo-input">📷 From a photo…</label>
+        <input id="photo-input" type="file" accept="image/*" hidden />
+        <button id="btn-clear-texture">Back to plain</button>
+      </div>
+      <button class="close-sheet">Close</button>
+    </div>
+
+    <!-- Help -->
+    <div id="help-panel" class="sheet sheet-wide" hidden>
+      <h2>Welcome to the neighborhood ❓</h2>
+      <div class="help-section">
+        <h3>🏡 Which dome is mine?</h3>
+        <p>
+          Yours flies a <b>gold flag</b> and has a little sign by the garden. Paint it however you
+          like with the 🎨 Dome button.
+        </p>
+      </div>
+      <div class="help-section">
+        <h3>🌱 Tending your garden</h3>
+        <p>
+          Walk up to your plot and <b>tap a square</b>: empty squares let you choose a crop, thirsty
+          ones get watered (growth goes 25% faster), and a <b>golden ring</b> means it's ready — tap
+          to harvest. Crops never wither; come back whenever.
+        </p>
+      </div>
+      <div class="help-section">
+        <h3>🛖 The shared shed</h3>
+        <p>
+          Planting uses <b>seeds</b>, tending uses a <b>watering can</b> and a <b>shovel</b> — all
+          from the shed by the plaza (or the 🛖 Shed button). Every neighbor starts with a starter
+          kit; the shed gives a <b>daily seed ration</b> per crop, and tools are always free to
+          borrow. Harvests give back a seed, so gardens keep themselves going.
+        </p>
+      </div>
+      <div class="help-section">
+        <h3>✨ Things to tap</h3>
+        <p>
+          Anything interactive gets a <b>pulsing golden ring</b> and a hint when you're near: your
+          garden squares, the shed, the kitchen, the picnic table — and <b>neighbors</b> (tap a
+          person to gift them crops, seeds, or a tool).
+        </p>
+      </div>
+      <div class="help-section">
+        <h3>🧺 The commons</h3>
+        <p>
+          Harvests past your basket's cap flow to the commons all by themselves. You can also donate
+          on purpose with 🧺 Commons. The shelf by the kitchen fills up as the pile grows — that's
+          everyone's abundance.
+        </p>
+      </div>
+      <div class="help-section">
+        <h3>📖 Cooking together</h3>
+        <p>
+          Big recipes need ingredients from <b>several different gardens</b> — no one can do it
+          alone. Contribute what you can in 📖 Recipes; when the board is complete, anyone can start
+          the feast. Gather at the picnic table while it cooks, then find it in the ✨ Cookbook with
+          everyone credited.
+        </p>
+      </div>
+      <div class="help-section">
+        <h3>💛 Neighbors</h3>
+        <p>
+          Say hi in 💬 chat, emote with 👋 💛 🍲, and gift crops straight to a neighbor's basket.
+          Bot neighbors tend gardens and help at the commons too — the world is never quiet.
+        </p>
+      </div>
+      <div class="help-section">
+        <h3>🎥 Camera</h3>
+        <p>
+          <b>Drag</b> (right side on touch, or with a mouse) to look around,
+          <b>pinch or scroll</b> to zoom, and 🧭 eases you back to the classic view. Movement always
+          follows the screen: up is up.
+        </p>
+      </div>
+      <button class="close-sheet">Let's garden!</button>
     </div>
 
     <script type="module" src="/main.js"></script>

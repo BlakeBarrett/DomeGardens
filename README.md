@@ -7,7 +7,7 @@ by neighbor — unlock increasingly elaborate communal recipes.
 The design is the message: **collaborative living works, and abundance is
 meant to be shared.** There is no competition here — no PvP, no leaderboards,
 no loss states, no timers that punish absence. Advanced recipes require
-ingredients from *multiple* neighbors' gardens, so cooperation is the only way
+ingredients from _multiple_ neighbors' gardens, so cooperation is the only way
 forward, and surplus food flows automatically into a neighborhood commons.
 
 ## Quick start
@@ -24,12 +24,12 @@ even when you're solo.
 
 ### Configuration (env vars)
 
-| var | default | meaning |
-|-----|---------|---------|
-| `PORT` | `8080` | HTTP + WebSocket port |
-| `DATA_DIR` | `./data` | world snapshots + action log (gitignored) |
-| `BOTS` | `4` | number of bot neighbors (`0` disables) |
-| `GROWTH_SCALE` | `1` | crop growth speed multiplier (dev/test only) |
+| var            | default  | meaning                                      |
+| -------------- | -------- | -------------------------------------------- |
+| `PORT`         | `8080`   | HTTP + WebSocket port                        |
+| `DATA_DIR`     | `./data` | world snapshots + action log (gitignored)    |
+| `BOTS`         | `4`      | number of bot neighbors (`0` disables)       |
+| `GROWTH_SCALE` | `1`      | crop growth speed multiplier (dev/test only) |
 
 ## Play
 
@@ -39,7 +39,7 @@ even when you're solo.
 - **Share:** the 🧺 Commons panel donates to the neighborhood pile; harvests
   past your basket's soft cap flow there automatically.
 - **Cook together:** the 📖 Recipes panel shows communal boards. When enough
-  *distinct gardens* contribute, anyone can start the feast — gather at the
+  _distinct gardens_ contribute, anyone can start the feast — gather at the
   picnic table while it cooks. Finished meals join the ✨ Cookbook with
   everyone credited (never ranked).
 - **Be neighborly:** 💬 chat, and emote — 👋 wave, 💛 heart, 🍲 share-a-dish.
@@ -106,7 +106,7 @@ shard by neighborhood, not by player.
 ## PWA
 
 Installable from the browser menu (Chrome/Edge/Safari "Add to Home Screen").
-The service worker caches the app shell so the game *loads* offline on slow
+The service worker caches the app shell so the game _loads_ offline on slow
 connections; playing naturally needs the connection.
 
 ## For AI agents

@@ -46,7 +46,37 @@ export function createDomeHouse(radius = 4) {
   const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 1.1, 6), woodMat);
   chimney.position.set(radius * 0.4, radius * 0.95, 0);
   group.add(chimney);
+
+  // Handles for painting (color / photo texture) from main.js.
+  group.userData.shell = shell;
+  group.userData.defaultColor = 0xf7ead0;
   return group;
+}
+
+/** Apply a paint color (hex string or null) and/or photo texture to a dome. */
+export function applyDomeStyle(domeGroup, { color = null, textureUrl = null } = {}) {
+  const shell = domeGroup.userData.shell;
+  if (!shell) return;
+  if (textureUrl) {
+    // Photo wins over flat color; cache loads by URL.
+    if (shell.userData.textureUrl !== textureUrl) {
+      shell.userData.textureUrl = textureUrl;
+      new THREE.TextureLoader().load(textureUrl, (tex) => {
+        if (shell.userData.textureUrl !== textureUrl) return; // stale load
+        tex.colorSpace = THREE.SRGBColorSpace;
+        shell.material.map = tex;
+        shell.material.color.set(0xffffff);
+        shell.material.needsUpdate = true;
+      });
+    }
+    return;
+  }
+  shell.userData.textureUrl = null;
+  if (shell.material.map) {
+    shell.material.map = null;
+    shell.material.needsUpdate = true;
+  }
+  shell.material.color.set(color ? parseInt(color.slice(1), 16) : domeGroup.userData.defaultColor);
 }
 
 export function createKitchen() {
@@ -147,4 +177,58 @@ export function createStringLights(radius = 6, count = 18) {
   }
   group.visible = false;
   return group;
+}
+
+/** The shared shed: seeds, borrowed tools, daily rations. */
+export function createShed() {
+  const group = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.8, 2.2), woodMat);
+  base.position.y = 0.9;
+  base.castShadow = true;
+  group.add(base);
+  // Pitched roof
+  const roof = new THREE.Mesh(
+    new THREE.ConeGeometry(2.1, 1.1, 4),
+    new THREE.MeshLambertMaterial({ color: 0x2a9d8f, flatShading: true })
+  );
+  roof.position.y = 2.35;
+  roof.rotation.y = Math.PI / 4;
+  group.add(roof);
+  // Door
+  const door = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.9, 1.2),
+    new THREE.MeshLambertMaterial({ color: 0x6b4a30 })
+  );
+  door.position.set(0, 0.65, 1.11);
+  group.add(door);
+  // A crate or two outside
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.45, 0.55), goldMat);
+  crate.position.set(1.6, 0.23, 0.6);
+  crate.rotation.y = 0.4;
+  group.add(crate);
+  const crate2 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.38, 0.45), woodMat);
+  crate2.position.set(1.75, 0.19, -0.2);
+  group.add(crate2);
+  return group;
+}
+
+/** Floating emoji marker so buildings are discoverable from afar. */
+export function floatingMarker(emoji, size = 1.0) {
+  const cv = document.createElement('canvas');
+  cv.width = 96;
+  cv.height = 96;
+  const ctx = cv.getContext('2d');
+  ctx.font = '60px system-ui';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(emoji, 48, 52);
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: new THREE.CanvasTexture(cv),
+      depthTest: false,
+      transparent: true,
+    })
+  );
+  sprite.scale.set(size, size, 1);
+  return sprite;
 }

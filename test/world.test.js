@@ -57,8 +57,12 @@ test('full solo loop: plant -> water -> harvest -> surplus flows to commons', ()
   assert.equal(world.inventoryOf(player.id).tomato, 2);
 
   // Harvest past the soft cap: surplus auto-flows to commons.
+  // (Starter kit holds 2 tomato seeds; the first harvest returned one, and
+  // the shed ration tops up the rest.)
   for (let i = 1; i <= 3; i++) {
-    world.interact(player, 'plant', null, { cell: i, crop: 'tomato' });
+    world.interact(player, 'shed', null, { item: 'seed:tomato' });
+    const planted = world.interact(player, 'plant', null, { cell: i, crop: 'tomato' });
+    assert.equal(planted.ok, true, `cell ${i} planted`);
   }
   advance(200_000);
   for (let i = 1; i <= 3; i++) world.interact(player, 'harvest', { cell: i }, {});
@@ -158,6 +162,93 @@ test('detach removes the avatar; rejoin restores it beside the plot', () => {
   const plot = world.plotOf(a.id);
   // Spawn sits between the plot and the commons (0.82 × plot radius).
   assert.ok(Math.hypot(av.x - plot.x, av.z - plot.z) < 6);
+});
+
+test('garden loop uses shed items: seeds gate planting, tools gate tending', () => {
+  const { world, advance } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  const items = world.itemsOf(a.id);
+  // Starter kit: 2 herb seeds, can, shovel.
+  assert.equal(world.interact(a, 'plant', null, { cell: 0, crop: 'herb' }).ok, true);
+  assert.equal(items.seeds.herb, 1);
+  assert.equal(world.interact(a, 'plant', null, { cell: 1, crop: 'herb' }).ok, true);
+  // Out of herb seeds -> friendly refusal.
+  assert.equal(world.interact(a, 'plant', null, { cell: 2, crop: 'herb' }).code, 'no-seeds');
+  // Shed ration refills.
+  assert.equal(world.interact(a, 'shed', null, { item: 'seed:herb' }).ok, true);
+  assert.equal(world.interact(a, 'plant', null, { cell: 2, crop: 'herb' }).ok, true);
+
+  // Watering needs the can; borrowing when missing is always possible.
+  assert.equal(world.interact(a, 'water', { cell: 0 }, {}).ok, true);
+  items.tools.can = 0;
+  assert.equal(world.interact(a, 'water', { cell: 1 }, {}).code, 'no-can');
+  assert.equal(world.interact(a, 'shed', null, { item: 'tool:can' }).ok, true);
+  assert.equal(world.interact(a, 'water', { cell: 1 }, {}).ok, true);
+
+  // Harvest returns a seed.
+  items.tools.shovel = 0;
+  advance(50_000);
+  assert.equal(world.interact(a, 'harvest', { cell: 0 }, {}).code, 'no-shovel');
+  assert.equal(world.interact(a, 'shed', null, { item: 'tool:shovel' }).ok, true);
+  advance(50_000);
+  const before = items.seeds.herb;
+  assert.equal(world.interact(a, 'harvest', { cell: 0 }, {}).ok, true);
+  assert.equal(items.seeds.herb, before + 1);
+});
+
+test('giftItem: crops, seeds, and tools travel between neighbors', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  const b = world.join({ nickname: 'Juniper' }).player;
+  const mine = world.itemsOf(a.id);
+  const theirs = world.itemsOf(b.id);
+
+  mine.seeds.tomato = 3;
+  assert.equal(world.giftItem(a, b.id, { type: 'seed', crop: 'tomato' }, 2).ok, true);
+  assert.equal(mine.seeds.tomato, 1);
+  assert.equal(theirs.seeds.tomato, 4); // Juniper's starter kit (2) + gift (2)
+
+  mine.tools.can = 1;
+  assert.equal(world.giftItem(a, b.id, { type: 'tool', tool: 'can' }, 1).ok, true);
+  assert.equal(mine.tools.can, 0);
+  assert.equal(theirs.tools.can, 2); // starter kit had one
+
+  assert.equal(world.giftItem(a, b.id, { type: 'crop', crop: 'wheat' }, 1).code, 'not-enough');
+  assert.equal(world.giftItem(a, 999, { type: 'seed', crop: 'tomato' }, 1).code, 'no-neighbor');
+  assert.equal(world.giftItem(a, b.id, { type: 'moon' }, 1).code, 'bad-gift');
+});
+
+test('paintDome: palette colors only, clearable', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  let changed = 0;
+  world.on('plotChanged', () => changed++);
+  assert.equal(world.interact(a, 'paintDome', null, { color: '#2a9d8f' }).ok, true);
+  assert.equal(world.plotOf(a.id).dome.color, '#2a9d8f');
+  assert.equal(world.interact(a, 'paintDome', null, { color: '#000000' }).code, 'bad-color');
+  assert.equal(
+    world.interact(a, 'paintDome', null, { color: 'javascript:alert(1)' }).code,
+    'bad-color'
+  );
+  assert.equal(world.interact(a, 'paintDome', null, { color: null }).ok, true);
+  assert.equal(world.plotOf(a.id).dome.color, null);
+  assert.ok(changed >= 2, 'neighbors see the repaint');
+});
+
+test('dome textures: validated data URLs, size-capped', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  const good = 'data:image/jpeg;base64,AAAA' + 'B'.repeat(64);
+  assert.equal(world.setDomeTexture(a, good).ok, true);
+  assert.equal(world.plotOf(a.id).dome.texture, good);
+  assert.equal(world.setDomeTexture(a, 'not an image').code, 'bad-image');
+  assert.equal(world.setDomeTexture(a, 'data:image/svg+xml;base64,AAAA').code, 'bad-image');
+  assert.equal(
+    world.setDomeTexture(a, 'data:image/jpeg;base64,' + 'A'.repeat(500 * 1024)).code,
+    'image-too-large'
+  );
+  assert.equal(world.clearDomeTexture(a).ok, true);
+  assert.equal(world.plotOf(a.id).dome.texture, null);
 });
 
 test('welcome payload is complete', () => {

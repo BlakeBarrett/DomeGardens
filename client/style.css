@@ -270,15 +270,26 @@ body {
 
 /* --- interact hint (tap targets) --- */
 #interact-hint {
-  position: absolute;
+  position: fixed;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px);
+  left: 50%;
+  transform: translateX(-50%);
   background: var(--cream);
   border: 2px solid var(--gold);
-  border-radius: 10px;
-  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  padding: 0.35rem 0.9rem;
   font-size: 0.85rem;
   pointer-events: none;
   box-shadow: var(--shadow);
   white-space: nowrap;
+  max-width: 92vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shed-heading {
+  margin: 0.8rem 0 0.3rem;
+  font-size: 0.9rem;
+  color: var(--turquoise-deep);
 }
 
 /* --- sheets (panels) --- */
@@ -467,4 +478,54 @@ body {
   #inventory-bar {
     max-width: 52vw;
   }
+}
+
+/* --- dome paint + help --- */
+.paint-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 0.7rem;
+  flex-wrap: wrap;
+}
+#photo-label {
+  border: 2px solid var(--turquoise);
+  background: #fff;
+  color: var(--turquoise-deep);
+  border-radius: 12px;
+  padding: 0.55rem 0.8rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+#btn-clear-texture {
+  border: none;
+  background: var(--turquoise-pale);
+  color: var(--turquoise-deep);
+  border-radius: 12px;
+  padding: 0.55rem 0.8rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.palette-btn .swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(39, 64, 59, 0.15);
+}
+
+.sheet-wide {
+  max-height: 72vh;
+}
+.help-section {
+  margin: 0.7rem 0;
+}
+.help-section h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.98rem;
+  color: var(--turquoise-deep);
+}
+.help-section p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--ink);
 }
