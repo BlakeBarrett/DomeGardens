@@ -860,3 +860,88 @@ body.compact #walkpad-label {
   bottom: auto;
   top: -26px; /* keep the label clear of the action bar row */
 }
+
+/* --- neighborhood market --- */
+.market-header {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0.4rem 0;
+}
+.bushel-balance {
+  background: var(--gold);
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.steward-badge {
+  background: var(--turquoise-pale);
+  color: var(--turquoise-deep);
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.85rem;
+}
+.market-bulletin {
+  margin: 0.4rem 0;
+}
+.bulletin-line {
+  font-size: 0.85rem;
+  color: var(--ink);
+  background: rgba(233, 196, 106, 0.18);
+  border-left: 3px solid var(--gold);
+  border-radius: 6px;
+  padding: 0.35rem 0.6rem;
+  margin: 0.3rem 0;
+}
+.market-pledge-btn {
+  width: 100%;
+  min-height: 48px;
+  border: 2px dashed var(--gold-deep);
+  background: transparent;
+  color: var(--turquoise-deep);
+  border-radius: 12px;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.pledge-lines {
+  margin: 0.6rem 0;
+}
+.pledge-line {
+  font-size: 0.9rem;
+  margin: 0.45rem 0;
+  line-height: 1.4;
+}
+#pledge-btn {
+  border: none;
+  background: var(--gold);
+  border-radius: 12px;
+  padding: 0.6rem 1rem;
+  cursor: pointer;
+  font-size: 1rem;
+}
+.market-list-form {
+  margin: 0.4rem 0;
+}
+.market-qty-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 0.5rem;
+  flex-wrap: wrap;
+}
+.market-qty-row button {
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  background: var(--turquoise-pale);
+  color: var(--turquoise-deep);
+  border-radius: 10px;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.bushel-chip {
+  border-color: var(--gold-deep) !important;
+  background: #fdf3d7 !important;
+}

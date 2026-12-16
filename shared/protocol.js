@@ -14,6 +14,8 @@ export const MSG = {
   PLAYER_JOINED: 'playerJoined', // { player }
   PLAYER_LEFT: 'playerLeft', // { id }
   PLAYER_PROFILE: 'playerProfile', // { id, nickname, pronouns, bodyColor, skinTone }
+  MARKET_STATE: 'marketState', // { you, public, bulletin, prices } — neighborhood market
+  BUSHELS: 'bushels', // { playerId, amount, act } — your market balance changed
   PLAYER_STATES: 'playerStates', // { states: [{id, x, z, rot}] } batched ~10 Hz
   INVENTORY: 'inventory', // { inventory } for you
   ITEMS_CHANGED: 'itemsChanged', // { items } shed items for you (seeds, tools, rations)
@@ -42,6 +44,16 @@ export const INTERACT_KINDS = [
 ];
 
 export const EMOTE_KINDS = ['wave', 'heart', 'dish'];
+
+// Neighborhood market actions (client -> server { t: 'market', action, ... }).
+export const MARKET_ACTIONS = [
+  'pledge', // take the honor code, become a producer
+  'list', // { crop, count } — escrow crops at your stall
+  'unlist', // { listingId }
+  'order', // { listingId, qty } — buy from a neighbor's stall
+  'deliver', // { orderId } — producer hands over the food
+  'cancelOrder', // { orderId } — producer refunds, no blame
+];
 
 // Cozy dome palette — warm and bright, no purple/black per the art direction.
 // Avatar customization palettes (cozy, warm — no purple/black per art direction).

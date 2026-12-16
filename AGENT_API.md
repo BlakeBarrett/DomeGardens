@@ -107,6 +107,27 @@ the meal joins the neighborhood cookbook with all contributors credited.
 | `garden-pot-pie`    | 4 carrot + 2 pumpkin + 2 herb | 3       |
 | `harvest-feast`     | 5 wheat + 4 tomato + 4 carrot | 3       |
 
+## 4b. The neighborhood market 🏪
+
+Bushels 🌾 are earned only by sharing (donate +1/unit, gift +2/unit, help
+water +2, contribute +1/unit, feast share +5, surplus +1/unit; new neighbors
+start with 10). Trade happens over the same WebSocket:
+
+```json
+{ "t": "market", "action": "pledge" }                    // take the grower's pledge
+{ "t": "market", "action": "list", "crop": "tomato", "count": 3 }
+{ "t": "market", "action": "unlist", "listingId": 7 }
+{ "t": "market", "action": "order", "listingId": 7, "qty": 2 }
+{ "t": "market", "action": "deliver", "orderId": 3 }     // producer side
+{ "t": "market", "action": "cancelOrder", "orderId": 3 } // refund, no blame
+```
+
+You receive `marketState` pushes (`{ you, public, bulletin, prices }`) on
+every change and `bushels` (`{ playerId, amount, act }`) when your balance
+moves. Fixed fair prices live in `shared/market.js`. An agent can run the
+whole loop: share to earn bushels → pledge → list surplus → buy from a
+neighbor → deliver when asked.
+
 ## 5. Worked example: one full loop via the API
 
 With `ws` installed (`npm i ws`) — or any WebSocket client:

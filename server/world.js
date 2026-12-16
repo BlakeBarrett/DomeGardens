@@ -2,6 +2,8 @@ import { EventEmitter } from 'node:events';
 import { PlayerStore } from './players.js';
 import { Commons } from './commons.js';
 import { RecipeBoard } from './recipes.js';
+import { Market } from './market.js';
+import { MARKET_PRICES } from '../shared/market.js';
 import {
   makePlot,
   plant,
@@ -53,6 +55,11 @@ export class World extends EventEmitter {
     this.players = new PlayerStore();
     this.commons = new Commons();
     this.recipes = new RecipeBoard();
+    /** Neighborhood market (Clean Food Network, cozy edition). */
+    this.market = new Market();
+    this.market.on('bushels', (e) => this.emit('bushels', e));
+    this.market.on('changed', () => this.emit('marketChanged', {}));
+    this.market.on('delivered', ({ order }) => this.onMarketDelivered(order));
     /** id -> { x, z, rot, dx, dz } */
     this.avatars = new Map();
     /** playerId -> inventory {crop: count} */
@@ -74,6 +81,7 @@ export class World extends EventEmitter {
     for (const p of snap.plots || []) this.plots.set(p.ownerId, p);
     for (const [id, inv] of snap.inventories || []) this.inventories.set(Number(id), inv);
     for (const [id, it] of snap.items || []) this.items.set(Number(id), itemsLoad(it));
+    this.market.load(snap.market);
     // Avatars are intentionally NOT restored: they represent live connections.
     // Players get a fresh avatar when they join (see join()).
     this.joinedOrder = snap.joinedOrder || [];
@@ -85,10 +93,34 @@ export class World extends EventEmitter {
       players: this.players.snapshot(),
       commons: this.commons.snapshot(),
       recipes: this.recipes.snapshot(),
+      market: this.market.snapshot(),
       plots: [...this.plots.values()],
       inventories: [...this.inventories.entries()],
       items: [...this.items.entries()],
       joinedOrder: this.joinedOrder,
+    });
+  }
+
+  /** Per-player market state: public listings + bulletin + your private view. */
+  marketStateFor(player) {
+    const nicknameFor = (id) => this.players.byId(id)?.nickname || 'a neighbor';
+    return {
+      you: this.market.yourView(player.id, nicknameFor),
+      public: this.market.publicView(nicknameFor),
+      bulletin: this.market.bulletin(this.recipes.allProgress(this.now()), this.commons.snapshot()),
+      prices: MARKET_PRICES,
+    };
+  }
+
+  /** A market order was delivered: the food lands in the buyer's basket. */
+  onMarketDelivered(order) {
+    const inv = this.inventoryOf(order.buyerId);
+    inv[order.crop] = (inv[order.crop] || 0) + order.count;
+    this.emit('inventoryFor', { playerId: order.buyerId, inventory: inv });
+    const buyer = this.players.byId(order.buyerId);
+    const producer = this.players.byId(order.producerId);
+    this.emit('notice', {
+      text: `🧺 ${producer?.nickname || 'A neighbor'} delivered ${order.count} ${order.crop} to ${buyer?.nickname || 'a neighbor'}.`,
     });
   }
 
@@ -109,8 +141,10 @@ export class World extends EventEmitter {
       this.joinedOrder.push(player.id);
       this.plots.set(player.id, makePlot(player.id, x, z));
       this.inventories.set(player.id, emptyInventory());
-      // The shed welcomes every new neighbor with a starter kit.
+      // The shed welcomes every new neighbor with a starter kit…
       this.items.set(player.id, starterKit(makeItems()));
+      // …and the market welcomes them with a few bushels to trade with.
+      this.market.grantWelcome(player.id);
     }
     if (!this.items.has(player.id)) this.items.set(player.id, makeItems());
     const items = this.items.get(player.id);
@@ -177,6 +211,11 @@ export class World extends EventEmitter {
       }
     }
     for (const recipeId of this.recipes.finishCooks(now)) {
+      // Every contributor to a completed feast shares in bushels.
+      const entry = this.recipes.cookbook.findLast((e) => e.recipeId === recipeId);
+      for (const contributorId of entry?.contributors || []) {
+        this.market.earn(contributorId, 'feastShare');
+      }
       this.emit('feastEnded', { recipeId });
     }
   }
@@ -248,6 +287,7 @@ export class World extends EventEmitter {
       return { ok: false, code: 'bad-gift' };
     }
     this.emit('notice', { text: `${player.nickname} gifted ${label} to a neighbor. 💛` });
+    this.market.earn(player.id, 'gift', count);
     this.persist?.appendAction({
       type: 'gift',
       playerId: player.id,
@@ -290,12 +330,14 @@ export class World extends EventEmitter {
         const res = water(plot, cellIndex, now);
         if (res.ok) {
           this.emit('plotChanged', { plot });
-          // …or helping a neighbor: it's a kindness, and they hear about it.
+          // …or helping a neighbor: it's a kindness, they hear about it,
+          // and the market says thank you in bushels.
           if (own !== player.id) {
             const owner = this.players.byId(own);
             this.emit('notice', {
               text: `💧 ${player.nickname} watered ${owner?.nickname || 'a neighbor'}'s garden. Thank you!`,
             });
+            this.market.earn(player.id, 'helpWater');
             this.persist?.appendAction({
               type: 'helpWater',
               playerId: player.id,
@@ -317,6 +359,7 @@ export class World extends EventEmitter {
           if (split.toCommons > 0) {
             this.commons.donate(res.crop, split.toCommons);
             this.emit('commonsChanged', { commons: this.commons.snapshot() });
+            this.market.earn(player.id, 'surplus', split.toCommons);
           }
           // Every harvest returns a seed: gardens self-seed over time.
           gainSeed(items, res.crop);
@@ -342,6 +385,7 @@ export class World extends EventEmitter {
         if ((inv[crop] || 0) < count) return { ok: false, code: 'not-enough' };
         inv[crop] -= count;
         this.commons.donate(crop, count);
+        this.market.earn(player.id, 'donate', count);
         this.emit('inventory', { playerId: player.id, inventory: inv });
         this.emit('commonsChanged', { commons: this.commons.snapshot() });
         this.persist?.appendAction({ type: 'donate', playerId: player.id, crop, count });
@@ -360,6 +404,7 @@ export class World extends EventEmitter {
         const res = this.recipes.contribute(player.id, player.nickname, recipeId, crop, count, now);
         if (res.ok) {
           inv[crop] -= count;
+          this.market.earn(player.id, 'contribute', count);
           this.emit('inventory', { playerId: player.id, inventory: inv });
           this.emit('recipesChanged', { recipes: this.recipes.allProgress(now) });
           this.persist?.appendAction({
@@ -513,6 +558,7 @@ export class World extends EventEmitter {
       },
       plots: [...this.plots.values()],
       growthScale: getGrowthScale(),
+      market: this.marketStateFor(player),
       players: [...this.avatars.entries()].map(([id, av]) => {
         const p = this.players.byId(id);
         return {

@@ -11,6 +11,7 @@ import {
   CommonsShelf,
   createStringLights,
   createShed,
+  createMarketStall,
   floatingMarker,
   applyDomeStyle,
 } from './kitchen.js';
@@ -105,6 +106,16 @@ scene.add(kitchen);
 const picnic = createPicnicTable();
 picnic.position.set(0, 0, 2.5);
 scene.add(picnic);
+
+// The neighborhood market stall (Clean Food Network, cozy edition).
+const stall = createMarketStall();
+stall.position.set(-5.5, 0, 3.5);
+stall.rotation.y = 2.2; // counter faces the plaza
+stall.userData.isTarget = 'market';
+scene.add(stall);
+const stallMarker = floatingMarker('🏪');
+stallMarker.position.set(-5.5, 3.4, 3.5);
+scene.add(stallMarker);
 
 const shelf = new CommonsShelf();
 shelf.group.position.set(4.2, 0, -2.5);
@@ -377,6 +388,8 @@ const state = {
   joined: false,
   feastActive: false,
   sentNickname: null, // what the player typed at the join screen
+  market: null, // neighborhood market state
+  bushels: 0,
 };
 
 const ui = new UI({
@@ -390,6 +403,7 @@ const ui = new UI({
   onPaintDome: (color) => net.send({ t: MSG.INTERACT, kind: 'paintDome', payload: { color } }),
   onPhotoDome: uploadDomePhoto,
   onClearDomeTexture: () => postDomeTexture(null),
+  onMarket: (msg) => net.send({ t: MSG.MARKET, ...msg }),
 });
 
 /** Downscale a photo to a dome-friendly JPEG data URL, then upload it. */
@@ -478,6 +492,12 @@ function handleMessage(msg) {
       ui.setRecipes(state.recipes);
       ui.setCookbook(msg.world.cookbook);
       shelf.update(state.commons);
+      if (msg.market) {
+        state.market = msg.market;
+        state.bushels = msg.market.you?.bushels ?? 0;
+        ui.setMarket(msg.market);
+        ui.setBushels(state.bushels);
+      }
       if (!state.joined) {
         state.joined = true;
         document.body.classList.add('playing'); // reveals the touch walk pad
@@ -522,6 +542,20 @@ function handleMessage(msg) {
         });
         ui.me = state.me;
       }
+      break;
+    }
+    case MSG.MARKET_STATE: {
+      state.market = msg;
+      state.bushels = msg.you?.bushels ?? state.bushels;
+      ui.setMarket(msg);
+      ui.setBushels(state.bushels);
+      break;
+    }
+    case MSG.BUSHELS: {
+      if (msg.playerId !== state.me?.id) break; // sent only to the earner
+      state.bushels = Math.max(0, state.bushels + msg.amount);
+      ui.setBushels(state.bushels);
+      if (msg.amount > 0) ui.toast(`+${msg.amount} 🌾 for sharing!`, 2500);
       break;
     }
     case MSG.PLAYER_LEFT: {
@@ -644,7 +678,7 @@ input.onTap = (clientX, clientY) => {
   }
 
   // 2) Communal buildings: shed, kitchen, picnic table.
-  const buildingHits = raycaster.intersectObjects([shed, kitchen, picnic], true);
+  const buildingHits = raycaster.intersectObjects([shed, kitchen, picnic, stall], true);
   const buildingHit = buildingHits[0];
   if (buildingHit) {
     let obj = buildingHit.object;
@@ -655,6 +689,7 @@ input.onTap = (clientX, clientY) => {
       return;
     }
     if (kind === 'shed') ui.openSheetSafe('shed-panel', () => ui.renderShed());
+    else if (kind === 'market') ui.openSheetSafe('market-panel', () => ui.renderMarket());
     else if (kind === 'kitchen') ui.openSheetSafe('recipe-panel', () => ui.renderRecipes());
     else if (kind === 'table') {
       ui.toast(
@@ -803,6 +838,7 @@ function animate() {
   }
   // Floating markers bob so they catch the eye.
   shedMarker.position.y = 3.6 + Math.sin(t * 1.6) * 0.15;
+  stallMarker.position.y = 3.4 + Math.sin(t * 1.6 + 0.7) * 0.15;
   kitchenMarker.position.y = 4.6 + Math.sin(t * 1.6 + 1.3) * 0.15;
 
   renderer.render(scene, camera);
@@ -853,6 +889,12 @@ function updateHighlight() {
     z: shed.position.z,
     range: 4.5,
     hint: '🛖 tap the shed — seeds & tools',
+  });
+  candidates.push({
+    x: stall.position.x,
+    z: stall.position.z,
+    range: 4.5,
+    hint: '🏪 tap the market stall — trade surplus',
   });
   candidates.push({
     x: kitchen.position.x,

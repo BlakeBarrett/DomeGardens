@@ -232,3 +232,41 @@ export function floatingMarker(emoji, size = 1.0) {
   sprite.scale.set(size, size, 1);
   return sprite;
 }
+
+/** The neighborhood market stall (Clean Food Network, cozy edition). */
+export function createMarketStall() {
+  const group = new THREE.Group();
+  // Counter
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.0, 1.4), woodMat);
+  counter.position.y = 0.5;
+  counter.castShadow = true;
+  group.add(counter);
+  // Striped awning (gold + cream)
+  const awningMatA = new THREE.MeshLambertMaterial({ color: 0xe9c46a });
+  const awningMatB = new THREE.MeshLambertMaterial({ color: 0xf7ead0 });
+  for (let i = 0; i < 6; i++) {
+    const stripe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 0.08, 1.8),
+      i % 2 ? awningMatA : awningMatB
+    );
+    stripe.position.set(-1.4 + i * 0.56, 2.3, 0.2);
+    stripe.rotation.x = -0.18;
+    group.add(stripe);
+  }
+  // Poles
+  for (const sx of [-1.5, 1.5]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.3, 5), woodMat);
+    pole.position.set(sx, 1.15, 0.9);
+    group.add(pole);
+  }
+  // A couple of produce crates on the counter
+  const crateGeo = new THREE.BoxGeometry(0.5, 0.4, 0.5);
+  const c1 = new THREE.Mesh(crateGeo, goldMat);
+  c1.position.set(-0.8, 1.2, 0);
+  group.add(c1);
+  const c2 = new THREE.Mesh(crateGeo, turquoiseMat);
+  c2.position.set(0.6, 1.2, 0.2);
+  c2.rotation.y = 0.5;
+  group.add(c2);
+  return group;
+}

@@ -13,6 +13,7 @@ import {
   validateInteract,
   sanitizeChatText,
   EMOTE_KINDS,
+  MARKET_ACTIONS,
   MAX_DOME_TEXTURE_BYTES,
 } from '../shared/protocol.js';
 
@@ -197,6 +198,13 @@ const server = http.createServer((req, res) => {
         leaves: connections.leaves,
         cookbook: world.recipes.cookbook.length,
         commons: world.commons.total(),
+        market: {
+          // The cozy admin dashboard: circulation, not competition.
+          listings: world.market.listings.size,
+          orders: world.market.orders.size,
+          producers: [...world.market.producers.values()].filter((p) => p.pledged).length,
+          bushelsInCirculation: [...world.market.balances.values()].reduce((a, b) => a + b, 0),
+        },
       },
       req.correlationId
     );
@@ -320,6 +328,57 @@ function broadcast(filter, msg) {
   }
 }
 
+/** Push fresh market state to every connected player (personal view differs). */
+function broadcastMarketState() {
+  for (const client of wss.clients) {
+    if (client.readyState !== 1 || !client.player) continue;
+    client.send(JSON.stringify({ t: MSG.MARKET_STATE, ...world.marketStateFor(client.player) }));
+  }
+}
+
+/** Dispatch a neighborhood-market action. Returns { ok, code? } on failure. */
+function handleMarket(player, msg) {
+  const { action } = msg;
+  if (!MARKET_ACTIONS.includes(action)) return { ok: false, code: 'unknown-action' };
+  const m = world.market;
+  switch (action) {
+    case 'pledge': {
+      const res = m.pledge(player.id);
+      if (res.ok) persist.appendAction({ type: 'pledge', playerId: player.id });
+      return res;
+    }
+    case 'list': {
+      const res = m.list(player.id, msg.crop, msg.count);
+      if (res.ok)
+        persist.appendAction({
+          type: 'list',
+          playerId: player.id,
+          crop: msg.crop,
+          count: msg.count,
+        });
+      return res;
+    }
+    case 'unlist':
+      return m.unlist(player.id, msg.listingId);
+    case 'order': {
+      const res = m.order(player.id, msg.listingId, msg.qty ?? 1);
+      if (res.ok)
+        persist.appendAction({ type: 'marketOrder', playerId: player.id, orderId: res.order.id });
+      return res;
+    }
+    case 'deliver': {
+      const res = m.deliver(player.id, msg.orderId);
+      if (res.ok)
+        persist.appendAction({ type: 'marketDeliver', playerId: player.id, orderId: msg.orderId });
+      return res;
+    }
+    case 'cancelOrder':
+      return m.cancelOrder(player.id, msg.orderId);
+    default:
+      return { ok: false, code: 'unknown-action' };
+  }
+}
+
 wss.on('connection', (ws) => {
   metrics.wsConnections++;
   const bucket = new Bucket(MSG_BUDGET, MSG_REFILL);
@@ -420,6 +479,13 @@ wss.on('connection', (ws) => {
         broadcast(() => true, { t: MSG.EMOTE, id: player.id, kind: msg.kind });
         break;
       }
+      case MSG.MARKET: {
+        const res = handleMarket(player, msg);
+        if (res && !res.ok && res.code) {
+          send({ t: MSG.ERROR, code: res.code, message: friendlyError(res.code) });
+        }
+        break;
+      }
       default:
         break;
     }
@@ -488,6 +554,17 @@ function friendlyError(code) {
     'bad-color': 'Pick a color from the palette.',
     'name-taken': 'That name is already a neighbor — try a variation!',
     'bad-nickname': 'Hmm, that name has characters we cannot show. Try again?',
+    'not-a-producer': 'Take the honor-code pledge at your stall first! 🏪',
+    'already-pledged': 'You already tend a stall — happy trading!',
+    'stall-full': 'Your stall is full (6 listings) — unlist something first.',
+    'bad-qty': 'How many would you like?',
+    'own-stall': 'That is your own stall! 🏪',
+    'not-enough-bushels': 'Not enough bushels — share with the neighborhood to earn more. 🌾',
+    'no-listing': 'That listing is already gone.',
+    'not-yours': 'That is not yours to change.',
+    'no-order': 'No such order.',
+    'not-orderable': 'That order is already settled.',
+    'unknown-action': 'The market did not recognize that.',
   };
   return table[code] || 'Something nudged that aside.';
 }
@@ -555,6 +632,13 @@ world.on('feastEnded', ({ recipeId }) =>
   })
 );
 world.on('notice', ({ text }) => broadcast(() => true, { t: MSG.NOTICE, text }));
+world.on('marketChanged', () => broadcastMarketState());
+world.on('bushels', ({ playerId, amount, act }) => {
+  // Balance changes go only to the earner (bots earn constantly; no need to
+  // push market state to everyone). Certificate badges refresh on the next
+  // market state push.
+  broadcast((c) => c.player?.id === playerId, { t: MSG.BUSHELS, amount, act });
+});
 world.on('playerProfile', (profile) =>
   broadcast(() => true, { t: MSG.PLAYER_PROFILE, ...profile })
 );

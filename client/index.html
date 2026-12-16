@@ -54,6 +54,9 @@
         <button id="btn-shed" title="Shared shed" aria-label="Shared shed">
           <span class="btn-ico">🛖</span><span class="btn-lbl">Shed</span>
         </button>
+        <button id="btn-market" title="Neighborhood market" aria-label="Neighborhood market">
+          <span class="btn-ico">🏪</span><span class="btn-lbl">Market</span>
+        </button>
         <button id="btn-cookbook" title="Neighborhood cookbook" aria-label="Neighborhood cookbook">
           <span class="btn-ico">✨</span><span class="btn-lbl">Cookbook</span>
         </button>
@@ -136,6 +139,35 @@
       <div id="shed-seeds"></div>
       <h3 class="shed-heading">Tools</h3>
       <div id="shed-tools"></div>
+      <button class="close-sheet">Close</button>
+    </div>
+
+    <!-- Neighborhood market -->
+    <div id="market-panel" class="sheet" hidden>
+      <h2>Neighborhood market 🏪</h2>
+      <p class="hint">
+        Fair prices, honest quantities. Bushels 🌾 are earned by sharing — never by winning.
+      </p>
+      <div id="market-header" class="market-header"></div>
+      <div id="market-bulletin" class="market-bulletin"></div>
+      <h3 class="shed-heading">My stall</h3>
+      <div id="market-stall"></div>
+      <h3 class="shed-heading">At the stalls</h3>
+      <div id="market-listings"></div>
+      <div id="market-basket"></div>
+      <h3 class="shed-heading">My orders</h3>
+      <div id="market-orders"></div>
+      <button class="close-sheet">Close</button>
+    </div>
+
+    <!-- The grower's pledge -->
+    <div id="pledge-panel" class="sheet" hidden>
+      <h2>The grower's pledge 🌱</h2>
+      <p class="hint">Every stall-keeper in this neighborhood promises:</p>
+      <div id="pledge-lines" class="pledge-lines"></div>
+      <div class="paint-actions">
+        <button id="pledge-btn">I promise 🌱</button>
+      </div>
       <button class="close-sheet">Close</button>
     </div>
 

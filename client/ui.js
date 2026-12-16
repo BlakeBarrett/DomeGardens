@@ -11,6 +11,7 @@ import {
   PRONOUN_CHOICES,
 } from '../shared/protocol.js';
 import { loadIdentity, saveIdentity } from './net.js';
+import { HONOR_CODE } from '../shared/market.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -28,6 +29,9 @@ export class UI {
     this.meId = null;
     this.me = null;
     this.profileDraft = {};
+    this.market = null; // { you, public, bulletin, prices }
+    this.cart = new Map(); // listingId -> { listing, qty } (client-side basket)
+    this.bushels = 0;
 
     this.bindJoin();
     this.bindSheets();
@@ -120,6 +124,18 @@ export class UI {
       this.renderShed();
       this.openSheet('shed-panel');
     });
+    $('btn-market').addEventListener('click', () => {
+      this.renderMarket();
+      this.openSheet('market-panel');
+    });
+    $('pledge-btn').addEventListener('click', () => {
+      this.h.onMarket?.({ action: 'pledge' });
+      // Optimistic: the server confirms via marketState a moment later.
+      if (this.market?.you) this.market.you.isProducer = true;
+      $('pledge-panel').hidden = true;
+      this.renderMarket();
+      this.openSheet('market-panel');
+    });
     $('btn-paint').addEventListener('click', () => this.openSheet('paint-panel'));
     $('btn-help').addEventListener('click', () => this.openSheet('help-panel'));
     $('btn-feedback').addEventListener('click', () => {
@@ -174,6 +190,13 @@ export class UI {
   renderInventoryBar() {
     const bar = $('inventory-bar');
     bar.innerHTML = '';
+    // Bushels first: the market balance is always visible once you have any.
+    if (this.bushels > 0) {
+      const chip = document.createElement('span');
+      chip.className = 'inv-chip bushel-chip';
+      chip.textContent = `🌾 ${this.bushels}`;
+      bar.appendChild(chip);
+    }
     const items = this.items || { seeds: {}, tools: {} };
     for (const crop of CROP_IDS) {
       const s = items.seeds?.[crop] || 0;
@@ -249,6 +272,288 @@ export class UI {
       btn.addEventListener('click', () => this.h.onInteract('shed', { item: `tool:${tool}` }));
       row.appendChild(btn);
       toolsEl.appendChild(row);
+    }
+  }
+
+  // --- neighborhood market ---------------------------------------------------
+
+  setMarket(state) {
+    this.market = state;
+    if (state?.you) this.bushels = state.you.bushels;
+    this.renderInventoryBar();
+    if (!$('market-panel').hidden) this.renderMarket();
+  }
+
+  setBushels(n) {
+    this.bushels = n;
+    this.renderInventoryBar();
+    if (this.market?.you) this.market.you.bushels = n;
+    if (!$('market-panel').hidden) this.renderMarketHeader();
+  }
+
+  renderMarket() {
+    if (!this.market) return;
+    this.renderMarketHeader();
+    // Bulletin
+    const bulletin = $('market-bulletin');
+    bulletin.innerHTML = '';
+    for (const line of this.market.bulletin || []) {
+      const div = document.createElement('div');
+      div.className = 'bulletin-line';
+      div.textContent = line;
+      bulletin.appendChild(div);
+    }
+    this.renderStall();
+    this.renderListings();
+    this.renderBasket();
+    this.renderMyOrders();
+  }
+
+  renderMarketHeader() {
+    const you = this.market?.you;
+    const el = $('market-header');
+    if (!you) {
+      el.innerHTML = '';
+      return;
+    }
+    el.innerHTML = `<span class="bushel-balance">🌾 ${you.bushels} bushels</span>
+      <span class="steward-badge" title="${you.helps} helping acts">${you.certificate.badge} ${you.certificate.name} steward</span>`;
+  }
+
+  renderStall() {
+    const you = this.market?.you;
+    const el = $('market-stall');
+    el.innerHTML = '';
+    if (!you) return;
+    if (!you.isProducer) {
+      const btn = document.createElement('button');
+      btn.className = 'market-pledge-btn';
+      btn.textContent = '🏪 Set up my stall (take the pledge)';
+      btn.addEventListener('click', () => {
+        const lines = $('pledge-lines');
+        lines.innerHTML = '';
+        for (const line of HONOR_CODE) {
+          const div = document.createElement('div');
+          div.className = 'pledge-line';
+          div.textContent = `🌱 ${line}`;
+          lines.appendChild(div);
+        }
+        this.openSheet('pledge-panel');
+      });
+      el.appendChild(btn);
+      return;
+    }
+    // List surplus: crop picker + quantity
+    const form = document.createElement('div');
+    form.className = 'market-list-form';
+    const cropRow = document.createElement('div');
+    cropRow.className = 'chip-row';
+    let chosen = null;
+    for (const crop of CROP_IDS) {
+      const held = this.inventory?.[crop] || 0;
+      const chip = document.createElement('button');
+      chip.className = 'pick-chip' + (chosen === crop ? ' picked' : '');
+      chip.innerHTML = `<span class="swatch" style="background:#${CROPS[crop].color.toString(16).padStart(6, '0')}"></span> ${CROPS[crop].name} (${held})`;
+      chip.disabled = held < 1;
+      chip.addEventListener('click', () => {
+        chosen = crop;
+        this.renderStall();
+      });
+      cropRow.appendChild(chip);
+    }
+    form.appendChild(cropRow);
+    if (chosen) {
+      const qtyRow = document.createElement('div');
+      qtyRow.className = 'market-qty-row';
+      const price = this.market.prices?.[chosen] || 0;
+      let qty = 1;
+      const label = document.createElement('span');
+      label.textContent = `${qty} × ${CROPS[chosen].name} = ${qty * price} 🌾`;
+      const refresh = () => {
+        label.textContent = `${qty} × ${CROPS[chosen].name} = ${qty * price} 🌾`;
+      };
+      const minus = document.createElement('button');
+      minus.textContent = '−';
+      const plus = document.createElement('button');
+      plus.textContent = '+';
+      const listBtn = document.createElement('button');
+      listBtn.className = 'takeback-btn';
+      listBtn.textContent = 'List at my stall';
+      listBtn.addEventListener('click', () => {
+        this.h.onMarket?.({ action: 'list', crop: chosen, count: qty });
+        chosen = null;
+      });
+      minus.addEventListener('click', () => {
+        qty = Math.max(1, qty - 1);
+        refresh();
+      });
+      plus.addEventListener('click', () => {
+        qty = Math.min(20, qty + 1);
+        refresh();
+      });
+      qtyRow.append(label, minus, plus, listBtn);
+      form.appendChild(qtyRow);
+    } else {
+      const hint = document.createElement('div');
+      hint.className = 'dropoff-label';
+      hint.textContent = 'Pick a crop from your basket to list it.';
+      form.appendChild(hint);
+    }
+    el.appendChild(form);
+
+    // My active listings
+    if (you.myListings?.length) {
+      const head = document.createElement('div');
+      head.className = 'shed-heading';
+      head.textContent = 'My listings';
+      el.appendChild(head);
+      for (const l of you.myListings) {
+        const row = document.createElement('div');
+        row.className = 'commons-row';
+        row.innerHTML = `<span class="swatch" style="background:#${CROPS[l.crop].color.toString(16).padStart(6, '0')}"></span>
+          ${CROPS[l.crop].name} ×${l.count} — ${l.price} 🌾 each`;
+        const btn = document.createElement('button');
+        btn.textContent = 'Unlist';
+        btn.addEventListener('click', () =>
+          this.h.onMarket?.({ action: 'unlist', listingId: l.id })
+        );
+        row.appendChild(btn);
+        el.appendChild(row);
+      }
+    }
+
+    // Incoming orders (producer side)
+    if (you.incoming?.length) {
+      const head = document.createElement('div');
+      head.className = 'shed-heading';
+      head.textContent = 'Incoming orders';
+      el.appendChild(head);
+      for (const o of you.incoming) {
+        const row = document.createElement('div');
+        row.className = 'commons-row';
+        row.innerHTML = `🧺 ${o.buyerName} wants ${o.count} ${o.crop} (${o.price} 🌾)`;
+        if (o.status === 'ordered') {
+          const deliver = document.createElement('button');
+          deliver.textContent = 'Deliver 🚶';
+          deliver.addEventListener('click', () =>
+            this.h.onMarket?.({ action: 'deliver', orderId: o.id })
+          );
+          const cancel = document.createElement('button');
+          cancel.textContent = 'Cancel + refund';
+          cancel.addEventListener('click', () =>
+            this.h.onMarket?.({ action: 'cancelOrder', orderId: o.id })
+          );
+          row.append(deliver, cancel);
+        } else {
+          const tag = document.createElement('span');
+          tag.className = 'count';
+          tag.textContent = o.status === 'delivered' ? 'delivered ✅' : 'cancelled ↩️';
+          row.appendChild(tag);
+        }
+        el.appendChild(row);
+      }
+    }
+  }
+
+  renderListings() {
+    const el = $('market-listings');
+    el.innerHTML = '';
+    const listings = (this.market?.public || []).filter((l) => l.producerId !== this.meId);
+    if (!listings.length) {
+      el.innerHTML =
+        '<div class="dropoff-label">The stalls are empty right now — be the first!</div>';
+      return;
+    }
+    for (const l of listings) {
+      const row = document.createElement('div');
+      row.className = 'commons-row';
+      row.innerHTML = `<span class="swatch" style="background:#${CROPS[l.crop].color.toString(16).padStart(6, '0')}"></span>
+        ${CROPS[l.crop].name} ×${l.count} — ${l.price} 🌾 each
+        <span class="count" title="${l.producerName}">${l.certificate.badge} ${l.producerName}</span>`;
+      const inCart = this.cart.get(l.id);
+      const btn = document.createElement('button');
+      btn.textContent = inCart ? `In basket (${inCart.qty})` : 'Add to basket';
+      btn.addEventListener('click', () => this.addToBasket(l));
+      row.appendChild(btn);
+      el.appendChild(row);
+    }
+  }
+
+  addToBasket(listing) {
+    const existing = this.cart.get(listing.id);
+    if (existing) {
+      if (existing.qty >= listing.count) return this.toast('That is all they have!');
+      existing.qty += 1;
+    } else {
+      this.cart.set(listing.id, { listing, qty: 1 });
+    }
+    this.renderListings();
+    this.renderBasket();
+  }
+
+  renderBasket() {
+    const el = $('market-basket');
+    el.innerHTML = '';
+    if (!this.cart.size) return;
+    let total = 0;
+    const head = document.createElement('div');
+    head.className = 'shed-heading';
+    head.textContent = 'My basket';
+    el.appendChild(head);
+    for (const [id, { listing, qty }] of this.cart) {
+      total += listing.price * qty;
+      const row = document.createElement('div');
+      row.className = 'commons-row';
+      row.innerHTML = `${CROPS[listing.crop].name} ×${qty} — ${listing.price * qty} 🌾`;
+      const minus = document.createElement('button');
+      minus.textContent = '−';
+      minus.addEventListener('click', () => {
+        if (qty <= 1) this.cart.delete(id);
+        else this.cart.get(id).qty -= 1;
+        this.renderListings();
+        this.renderBasket();
+      });
+      row.appendChild(minus);
+      el.appendChild(row);
+    }
+    const totalRow = document.createElement('div');
+    totalRow.className = 'commons-row';
+    const you = this.market?.you;
+    totalRow.innerHTML = `<b>Total: ${total} 🌾</b> <span class="count">(you have ${you?.bushels ?? 0})</span>`;
+    const orderBtn = document.createElement('button');
+    orderBtn.textContent = 'Place order';
+    orderBtn.disabled = total > (you?.bushels ?? 0);
+    orderBtn.addEventListener('click', () => {
+      for (const [id, { qty }] of this.cart) {
+        this.h.onMarket?.({ action: 'order', listingId: id, qty });
+      }
+      this.cart.clear();
+      this.renderListings();
+      this.renderBasket();
+    });
+    totalRow.appendChild(orderBtn);
+    el.appendChild(totalRow);
+  }
+
+  renderMyOrders() {
+    const el = $('market-orders');
+    el.innerHTML = '';
+    const orders = this.market?.you?.orders || [];
+    if (!orders.length) {
+      el.innerHTML = '<div class="dropoff-label">No orders yet — the stalls await.</div>';
+      return;
+    }
+    for (const o of orders) {
+      const row = document.createElement('div');
+      row.className = 'commons-row';
+      const status =
+        o.status === 'delivered'
+          ? 'delivered ✅'
+          : o.status === 'cancelled'
+            ? 'refunded ↩️'
+            : 'waiting for delivery…';
+      row.innerHTML = `${CROPS[o.crop].name} ×${o.count} from ${o.producerName} — ${o.price} 🌾 <span class="count">${status}</span>`;
+      el.appendChild(row);
     }
   }
 

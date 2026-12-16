@@ -109,6 +109,27 @@ Installable from the browser menu (Chrome/Edge/Safari "Add to Home Screen").
 The service worker caches the app shell so the game _loads_ offline on slow
 connections; playing naturally needs the connection.
 
+## The neighborhood market 🏪
+
+Dome Gardens carries the marketplace ideas of the Clean Food Network into a
+cozy world. **Bushels 🌾** are the only currency, and they can only be
+_earned by sharing_: donating to the commons (+1/unit), gifting a neighbor
+(+2/unit), watering a neighbor's garden (+2), contributing to a recipe
+(+1/unit), sharing in a completed feast (+5), and surplus harvests flowing
+to the commons (+1/unit). Every new neighbor starts with 10 bushels.
+
+- **Stalls:** take the grower's pledge, then list surplus crops at fixed
+  fair prices (no haggling, no inflation). Listings escrow your crops.
+- **Orders:** neighbors browse the stalls, add to a basket, and order.
+  Producers deliver (food lands in the buyer's basket) or cancel with a
+  full refund — no blame, ever.
+- **Steward certificates 🌱🌿🌼🌾:** trust badges earned by helping acts,
+  shown beside producer names — the cozy stand-in for compliance
+  verification. Wealth never ranks you; helping does.
+- **Bulletin:** the market panel shows demand insights computed from real
+  neighborhood data (what recipes hunger for, what's plentiful, how the
+  commons is doing).
+
 ## Mobile & aspect ratios
 
 The HUD switches to a compact, thumb-friendly layout on phones (icon-only
