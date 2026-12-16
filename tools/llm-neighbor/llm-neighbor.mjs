@@ -27,6 +27,7 @@
 //   MAX_TURNS    stop after N decisions (default: run forever)
 
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
@@ -52,6 +53,25 @@ const cfg = {
 const wsUrl = cfg.gameUrl.replace(/^http/, 'ws') + '/ws';
 
 const log = (...args) => console.log(new Date().toISOString().slice(11, 19), ...args);
+
+// Cloud Run startup-probes $PORT; an outbound-only agent would otherwise
+// fail the probe. Serve a tiny status endpoint when PORT is set (it always
+// is on Cloud Run) — this doubles as the observability URL: is the
+// neighbor awake, how many turns has it run, how many humans are watching?
+// Locally PORT is usually unset, so nothing binds (no clash with the game
+// server on :8080).
+const status = { connected: false, joined: false, turns: 0, humans: 0, lastAction: null };
+if (process.env.PORT) {
+  const port = Number(process.env.PORT);
+  http
+    .createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({ service: 'dome-gardens-neighbor', nickname: cfg.nickname, ...status })
+      );
+    })
+    .listen(port, () => log(`status endpoint on :${port}`));
+}
 
 // --- identity: keep the same neighbor across restarts -------------------------
 
@@ -256,7 +276,18 @@ async function fetchHumanCount() {
 }
 
 async function main() {
-  const token = await register();
+  // Registration needs the game reachable; retry instead of dying, so the
+  // agent survives the game service being briefly down (Cloud Run cold
+  // starts, deploys, etc.).
+  let token = null;
+  while (!token) {
+    try {
+      token = await register();
+    } catch (err) {
+      log(`register failed (${err.message}) — retrying in ${PRESENCE_MS / 1000}s`);
+      await new Promise((r) => setTimeout(r, PRESENCE_MS));
+    }
+  }
   log(`registered as ${cfg.nickname}; watching ${cfg.gameUrl} for humans`);
 
   const history = [];
@@ -282,6 +313,7 @@ async function main() {
       return;
     }
     turns++;
+    status.turns = turns;
     const digestText = digest();
     history.push({
       role: 'user',
@@ -298,6 +330,7 @@ async function main() {
         const { marketAction, action: _dropAction, ...rest } = action;
         action = { t: 'market', action: marketAction, ...rest };
       }
+      status.lastAction = action.action + (action.marketAction ? ':' + action.marketAction : '');
       log(`turn ${turns}: ${JSON.stringify(action).slice(0, 160)}`);
       if (sock.readyState !== WebSocket.OPEN) return;
       if (action.action === 'wait') return schedule();
@@ -339,6 +372,7 @@ async function main() {
   const connect = () => {
     if (ws) return;
     intentionalClose = false;
+    status.connected = true;
     ws = new WebSocket(wsUrl);
     ws.on('error', () => {}); // the close handler deals with it
     ws.on('open', () => {
@@ -414,6 +448,8 @@ async function main() {
     ws.on('close', () => {
       joined = false;
       ws = null;
+      status.connected = false;
+      status.joined = false;
       clearTimeout(decideTimer);
       if (!stopping && !intentionalClose) log('disconnected — presence loop will reconnect');
     });
@@ -432,6 +468,7 @@ async function main() {
   const presenceLoop = async () => {
     while (!stopping) {
       const humans = await fetchHumanCount();
+      if (humans >= 0) status.humans = humans;
       if (humans > 0) {
         if (!ws) {
           log('humans online — neighbor wakes');
