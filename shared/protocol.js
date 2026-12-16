@@ -32,6 +32,7 @@ export const INTERACT_KINDS = [
   'donate', // { crop, count } -> commons
   'gift', // { toId, crop, count } -> a neighbor's basket (optional, never required)
   'contribute', // { recipeId, crop, count } -> recipe board
+  'withdraw', // { recipeId, crop, count } take your contribution back before cooking
   'cook', // { recipeId } start the cook when board is complete
   'gather', // join the feast at the table
   'paintDome', // { color } repaint your own dome (palette color hex)

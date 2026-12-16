@@ -155,6 +155,36 @@ const server = http.createServer((req, res) => {
     );
     return;
   }
+  if (req.method === 'POST' && url.pathname === '/api/feedback') {
+    // Player feedback notes: appended to the action log, attributable when a
+    // token is present. Size-capped and lightly rate-limited per connection.
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 8192) req.destroy();
+    });
+    req.on('end', () => {
+      try {
+        const { text, token } = JSON.parse(body || '{}');
+        if (typeof text !== 'string' || !text.trim()) {
+          sendJson(res, 400, { error: 'empty feedback' }, req.correlationId);
+          return;
+        }
+        const player = token ? world.players.byToken.get(token) : null;
+        persist.appendAction({
+          type: 'feedback',
+          playerId: player?.id ?? null,
+          nickname: player?.nickname ?? null,
+          text: text.slice(0, 2000),
+        });
+        log.info('feedback received', { playerId: player?.id ?? null });
+        sendJson(res, 200, { ok: true }, req.correlationId);
+      } catch {
+        sendJson(res, 400, { error: 'bad json' }, req.correlationId);
+      }
+    });
+    return;
+  }
   if (req.method === 'POST' && url.pathname === '/api/agents/register') {
     // Agent registration (M6): issue a token an external AI agent can use.
     let body = '';
@@ -385,6 +415,7 @@ function friendlyError(code) {
     'already-have': 'You are already carrying one of those.',
     'bad-item': 'The shed did not recognize that.',
     'bad-gift': 'That is not a gift-able thing.',
+    'nothing-contributed': 'You have not contributed that to this recipe.',
     'bad-tool': 'The shed did not recognize that tool.',
     'bad-color': 'Pick a color from the palette.',
   };

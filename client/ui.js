@@ -19,6 +19,7 @@ export class UI {
     this.toastTimer = null;
     this.giftTargetId = null;
     this.giftTargetName = '';
+    this.meId = null;
 
     this.bindJoin();
     this.bindSheets();
@@ -40,6 +41,10 @@ export class UI {
     };
     $('join-btn').addEventListener('click', go);
     input.addEventListener('keydown', (e) => e.key === 'Enter' && go());
+  }
+
+  setMe(id) {
+    this.meId = id;
   }
 
   showGame() {
@@ -109,6 +114,12 @@ export class UI {
     });
     $('btn-paint').addEventListener('click', () => this.openSheet('paint-panel'));
     $('btn-help').addEventListener('click', () => this.openSheet('help-panel'));
+    $('btn-feedback').addEventListener('click', () => {
+      for (const s of document.querySelectorAll('.sheet')) s.hidden = true;
+      $('feedback-panel').hidden = false;
+      $('feedback-text').focus();
+    });
+    $('feedback-send').addEventListener('click', () => this.sendFeedback());
     $('btn-recenter').addEventListener('click', () => this.h.onRecenter?.());
     $('photo-input').addEventListener('change', (e) => {
       const file = e.target.files?.[0];
@@ -344,15 +355,18 @@ export class UI {
       if (!recipe) continue;
       const card = document.createElement('div');
       card.className = 'recipe-card' + (prog.cookable ? ' cookable' : '');
+      // What *you* have dropped off for this recipe (visible until cooking).
+      const mine = (prog.contributors || []).find((c) => c.id === this.meId)?.crops || {};
       const ingHtml = prog.ingredients
         .map((ing) => {
           const pct = Math.min(100, (ing.have / ing.need) * 100);
           const color = `#${CROPS[ing.crop].color.toString(16).padStart(6, '0')}`;
+          const given = mine[ing.crop] || 0;
           return `<div class="ingredient-row">
             <span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${color}"></span>
             ${CROPS[ing.crop].name}
             <span class="bar"><span style="width:${pct}%"></span></span>
-            ${ing.have}/${ing.need}
+            ${ing.have}/${ing.need}${given > 0 ? ` <span class="you-gave">(you: ${given})</span>` : ''}
           </div>`;
         })
         .join('');
@@ -362,6 +376,31 @@ export class UI {
           : `🌱 ${prog.gardens} of ${recipe.minGardens} gardens in`;
       card.innerHTML = `<h3>${recipe.name}</h3><p class="desc">${recipe.description}</p>${ingHtml}<div class="garden-dots">${dots}</div>`;
 
+      // Drop-off summary + take-back: your food sits here visibly until the
+      // cook starts, and you can always retrieve it beforehand.
+      const myTotal = Object.values(mine).reduce((s, n) => s + n, 0);
+      if (myTotal > 0 && !prog.cooking) {
+        const dropRow = document.createElement('div');
+        dropRow.className = 'contribute-row dropoff-row';
+        const summary = Object.entries(mine)
+          .map(([crop, n]) => `${n} ${CROPS[crop].name}`)
+          .join(', ');
+        const label = document.createElement('span');
+        label.className = 'dropoff-label';
+        label.textContent = `🧺 you dropped off: ${summary}`;
+        dropRow.appendChild(label);
+        for (const [crop, n] of Object.entries(mine)) {
+          const btn = document.createElement('button');
+          btn.className = 'takeback-btn';
+          btn.textContent = `Take back ${n} ${CROPS[crop].name}`;
+          btn.addEventListener('click', () =>
+            this.h.onInteract('withdraw', { recipeId: prog.recipeId, crop, count: n })
+          );
+          dropRow.appendChild(btn);
+        }
+        card.appendChild(dropRow);
+      }
+
       if (prog.cooking) {
         const btn = document.createElement('button');
         btn.className = 'cook-btn';
@@ -369,24 +408,43 @@ export class UI {
         card.appendChild(btn);
       } else if (prog.cookable) {
         const btn = document.createElement('button');
-        btn.className = 'cook-btn';
+        btn.className = 'cook-btn cook-ready';
         btn.textContent = 'Start the feast! 🎉';
         btn.addEventListener('click', () => this.h.onInteract('cook', { recipeId: prog.recipeId }));
         card.appendChild(btn);
       } else {
+        // Ingredients complete but waiting on more gardens: say so explicitly,
+        // with a disabled button, so it never looks like the cook option is missing.
+        const ingredientsMet = prog.ingredients.every((i) => i.have >= i.need);
+        const effectiveMin = prog.effectiveMinGardens ?? prog.minGardens;
+        if (ingredientsMet && prog.gardens < effectiveMin) {
+          const waiting = effectiveMin - prog.gardens;
+          const btn = document.createElement('button');
+          btn.className = 'cook-btn cook-waiting';
+          btn.disabled = true;
+          btn.textContent = `Almost! Waiting for ${waiting} more garden${waiting > 1 ? 's' : ''} to drop off ingredients… (a neighbor or bot will catch up soon)`;
+          card.appendChild(btn);
+        }
         // Contribute buttons for crops the player holds and the recipe needs.
         const row = document.createElement('div');
         row.className = 'contribute-row';
+        let any = false;
         for (const ing of prog.ingredients) {
           const held = this.inventory[ing.crop] || 0;
           if (held <= 0) continue;
+          any = true;
           const btn = document.createElement('button');
           btn.textContent = `Give 1 ${CROPS[ing.crop].name}`;
-          btn.disabled = held < 1;
           btn.addEventListener('click', () =>
             this.h.onInteract('contribute', { recipeId: prog.recipeId, crop: ing.crop, count: 1 })
           );
           row.appendChild(btn);
+        }
+        if (!any) {
+          const hint = document.createElement('span');
+          hint.className = 'dropoff-label';
+          hint.textContent = myTotal > 0 ? '' : 'Harvest or visit the shed 🛖 for ingredients.';
+          row.appendChild(hint);
         }
         if (row.children.length) card.appendChild(row);
       }
@@ -442,6 +500,33 @@ export class UI {
       div.className = 'cookbook-entry';
       div.innerHTML = `<div><b>✨ ${entry.name}</b><br><span class="who">cooked together by ${names || 'the neighborhood'}</span></div>`;
       list.appendChild(div);
+    }
+  }
+
+  // --- feedback ---
+  async sendFeedback() {
+    const text = $('feedback-text').value.trim();
+    if (!text) return this.toast('Write a little note first! 💌');
+    const btn = $('feedback-send');
+    btn.disabled = true;
+    try {
+      const token = localStorage.getItem('dg-token');
+      const r = await fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, token }),
+      });
+      if (r.ok) {
+        $('feedback-text').value = '';
+        $('feedback-panel').hidden = true;
+        this.toast('Thank you — the neighborhood read your note. 💌');
+      } else {
+        this.toast('Hmm, the note did not send. Try again?');
+      }
+    } catch {
+      this.toast('Hmm, the note did not send. Try again?');
+    } finally {
+      btn.disabled = false;
     }
   }
 

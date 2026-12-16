@@ -44,6 +44,26 @@ test('contribute rejects: unknown recipe/crop, bad counts, overfill, not-needed'
   assert.equal(b.contribute(1, 'x', 'neighborhood-soup', 'carrot', 1).code, 'crop-not-needed');
 });
 
+test('withdraw: contributions can be taken back before cooking', () => {
+  const b = new RecipeBoard();
+  b.contribute(1, 'Maple', 'neighborhood-soup', 'tomato', 2);
+  assert.equal(b.withdraw(1, 'neighborhood-soup', 'tomato', 1).count, 1);
+  assert.equal(
+    b.progress('neighborhood-soup').ingredients.find((i) => i.crop === 'tomato').have,
+    1
+  );
+  // Taking back more than contributed takes only what's there.
+  assert.equal(b.withdraw(1, 'neighborhood-soup', 'tomato', 5).count, 1);
+  // Gone entirely: the garden count drops.
+  assert.equal(b.progress('neighborhood-soup').gardens, 0);
+  assert.equal(b.withdraw(1, 'neighborhood-soup', 'tomato', 1).code, 'nothing-contributed');
+  // Once cooking starts, contributions are locked in.
+  b.contribute(1, 'Maple', 'neighborhood-soup', 'tomato', 3);
+  b.contribute(2, 'Juniper', 'neighborhood-soup', 'wheat', 3);
+  assert.equal(b.startCook(1, 'Maple', 'neighborhood-soup', T0).ok, true);
+  assert.equal(b.withdraw(2, 'neighborhood-soup', 'wheat', 1).code, 'already-cooking');
+});
+
 test('cook flow: start when cookable, finishes into cookbook, board resets', () => {
   const b = new RecipeBoard();
   fillSoup(b);

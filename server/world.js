@@ -276,11 +276,29 @@ export class World extends EventEmitter {
         return res;
       }
       case 'water': {
-        const plot = this.plotOf(player.id);
-        if (!plot) return { ok: false, code: 'no-plot' };
         if (!hasTool(items, 'can')) return { ok: false, code: 'no-can' };
-        const res = water(plot, target?.cell ?? payload.cell, now);
-        if (res.ok) this.emit('plotChanged', { plot });
+        // Watering your own plot…
+        const own = payload.ownerId ? Number(payload.ownerId) : player.id;
+        const plot = this.plotOf(own);
+        if (!plot) return { ok: false, code: 'no-plot' };
+        const cellIndex = target?.cell ?? payload.cell;
+        const res = water(plot, cellIndex, now);
+        if (res.ok) {
+          this.emit('plotChanged', { plot });
+          // …or helping a neighbor: it's a kindness, and they hear about it.
+          if (own !== player.id) {
+            const owner = this.players.byId(own);
+            this.emit('notice', {
+              text: `💧 ${player.nickname} watered ${owner?.nickname || 'a neighbor'}'s garden. Thank you!`,
+            });
+            this.persist?.appendAction({
+              type: 'helpWater',
+              playerId: player.id,
+              helpedId: own,
+              cell: cellIndex,
+            });
+          }
+        }
         return res;
       }
       case 'harvest': {
@@ -334,11 +352,11 @@ export class World extends EventEmitter {
         const { recipeId, crop, count } = payload;
         const inv = this.inventoryOf(player.id);
         if ((inv[crop] || 0) < count) return { ok: false, code: 'not-enough' };
-        const res = this.recipes.contribute(player.id, player.nickname, recipeId, crop, count);
+        const res = this.recipes.contribute(player.id, player.nickname, recipeId, crop, count, now);
         if (res.ok) {
           inv[crop] -= count;
           this.emit('inventory', { playerId: player.id, inventory: inv });
-          this.emit('recipesChanged', { recipes: this.recipes.allProgress() });
+          this.emit('recipesChanged', { recipes: this.recipes.allProgress(now) });
           this.persist?.appendAction({
             type: 'contribute',
             playerId: player.id,
@@ -346,6 +364,25 @@ export class World extends EventEmitter {
             crop,
             count,
           });
+        }
+        return res;
+      }
+      case 'withdraw': {
+        const { recipeId, crop, count = 1 } = payload;
+        const res = this.recipes.withdraw(player.id, recipeId, crop, count);
+        if (res.ok) {
+          const inv = this.inventoryOf(player.id);
+          inv[crop] = (inv[crop] || 0) + res.count;
+          this.emit('inventory', { playerId: player.id, inventory: inv });
+          this.emit('recipesChanged', { recipes: this.recipes.allProgress(now) });
+          this.persist?.appendAction({
+            type: 'withdraw',
+            playerId: player.id,
+            recipeId,
+            crop,
+            count: res.count,
+          });
+          return { ...res };
         }
         return res;
       }
@@ -414,6 +451,7 @@ export class World extends EventEmitter {
 
   /** Full state for a newly joined client. */
   welcome(player) {
+    const now = this.now();
     return {
       you: {
         id: player.id,
@@ -426,7 +464,7 @@ export class World extends EventEmitter {
       },
       world: {
         commons: this.commons.snapshot(),
-        recipes: this.recipes.allProgress(),
+        recipes: this.recipes.allProgress(now),
         cookbook: this.recipes.cookbook,
       },
       plots: [...this.plots.values()],

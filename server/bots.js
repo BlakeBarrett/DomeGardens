@@ -136,30 +136,57 @@ export class Bot {
     }
 
     // 2) Contribute to a recipe that is close but not complete (bots fill gaps,
-    //    they don't lead — only when ≥1 garden already contributed, and the
-    //    bot holds the crop).
-    if (roll < 0.25) {
-      const inv = w.inventoryOf(this.player.id);
+    //    they don't lead — only when ≥1 garden already contributed). Two kinds
+    //    of gap:
+    //    a) missing ingredients the bot can supply, or
+    //    b) ingredients complete but the *garden count* is short — the bot
+    //       drops off one extra so a solo player is never stuck waiting.
+    //    Garden gaps get priority: they are checked on every think, and a bot
+    //    will even harvest a ready crop from its own garden to help.
+    const inv = w.inventoryOf(this.player.id);
+    const helpWith = (recipeId, crop, count) => {
+      const res = w.interact(this.player, 'contribute', null, { recipeId, crop, count });
+      if (res.ok) {
+        events.push({
+          type: 'botAction',
+          nickname: this.player.nickname,
+          action: 'contribute',
+          recipeId,
+        });
+        return true;
+      }
+      return false;
+    };
+    const wantsRecipeHelp = Math.random() < 0.5 || roll < 0.25;
+    if (wantsRecipeHelp) {
       for (const recipe of RECIPES) {
-        const prog = w.recipes.progress(recipe.id);
+        const prog = w.recipes.progress(recipe.id, now);
         if (!prog || prog.cooking) continue;
         if (prog.gardens < 1) continue; // never start a recipe alone
-        const missing = prog.ingredients.find((i) => i.have < i.need && inv[i.crop] > 0);
-        if (missing) {
-          const count = Math.min(missing.need - missing.have, inv[missing.crop], 2);
-          const res = w.interact(this.player, 'contribute', null, {
-            recipeId: recipe.id,
-            crop: missing.crop,
-            count,
-          });
-          if (res.ok) {
-            events.push({
-              type: 'botAction',
-              nickname: this.player.nickname,
-              action: 'contribute',
-              recipeId: recipe.id,
-            });
-            return;
+        const ingredientsMet = prog.ingredients.every((i) => i.have >= i.need);
+        const gardenGap = ingredientsMet && prog.gardens < prog.effectiveMinGardens;
+        if (gardenGap) {
+          const needed = prog.ingredients.map((i) => i.crop);
+          let crop = needed.find((c) => inv[c] > 0);
+          if (!crop) {
+            // Harvest a needed crop that is ready in the bot's own garden.
+            const ready = w.readyCells(this.player.id, now);
+            const cell = ready
+              .map((i) => w.plotOf(this.player.id).cells[i])
+              .find((c) => needed.includes(c.crop));
+            if (cell) {
+              const idx = w.plotOf(this.player.id).cells.indexOf(cell);
+              w.interact(this.player, 'harvest', { cell: idx }, {});
+              crop = cell.crop;
+            }
+          }
+          if (crop && helpWith(recipe.id, crop, 1)) return; // generous overfill is fine
+        }
+        if (roll < 0.25) {
+          const missing = prog.ingredients.find((i) => i.have < i.need && inv[i.crop] > 0);
+          if (missing) {
+            const count = Math.min(missing.need - missing.have, inv[missing.crop], 2);
+            if (helpWith(recipe.id, missing.crop, count)) return;
           }
         }
       }

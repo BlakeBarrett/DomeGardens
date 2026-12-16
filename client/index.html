@@ -195,9 +195,19 @@
         <h3>📖 Cooking together</h3>
         <p>
           Big recipes need ingredients from <b>several different gardens</b> — no one can do it
-          alone. Contribute what you can in 📖 Recipes; when the board is complete, anyone can start
-          the feast. Gather at the picnic table while it cooks, then find it in the ✨ Cookbook with
-          everyone credited.
+          alone. In 📖 Recipes, press <b>Give</b> to drop food off for a meal: it stays listed on
+          the card ("<i>you dropped off…</i>") and you can <b>take it back</b> any time before the
+          cook starts. When the board is complete, anyone can start the feast. Gather at the picnic
+          table while it cooks, then find it in the ✨ Cookbook with everyone credited.
+        </p>
+      </div>
+      <div class="help-section">
+        <h3>💛 Helping neighbors</h3>
+        <p>
+          Visit a neighbor's garden and <b>tap a thirsty square to water it for them</b> — a
+          kindness that costs nothing but a stroll. You can also <b>gift</b> crops, seeds, or tools
+          (tap a person), <b>drop food off</b> for a communal recipe, or <b>donate</b> to the
+          commons. Neighbors' thanks show up in the feed.
         </p>
       </div>
       <div class="help-section">
@@ -222,7 +232,24 @@
           <b>pinch or scroll</b> to zoom, and 🧭 eases you back to the classic view.
         </p>
       </div>
+      <button id="btn-feedback" class="feedback-btn">💌 Provide feedback</button>
       <button class="close-sheet">Let's garden!</button>
+    </div>
+
+    <!-- Feedback -->
+    <div id="feedback-panel" class="sheet" hidden>
+      <h2>Provide feedback 💌</h2>
+      <p class="hint">What's confusing? What's cozy? The neighborhood grows on notes like these.</p>
+      <textarea
+        id="feedback-text"
+        rows="4"
+        maxlength="2000"
+        placeholder="I think the pumpkins could…"
+      ></textarea>
+      <div class="paint-actions">
+        <button id="feedback-send">Send it off 🕊️</button>
+      </div>
+      <button class="close-sheet">Close</button>
     </div>
 
     <script type="module" src="/main.js"></script>

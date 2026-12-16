@@ -419,6 +419,7 @@ function handleMessage(msg) {
         ui.playerNames.set(p.id, p.nickname);
         if (!avatars.has(p.id)) createAvatar(p.id, p.nickname, p.x, p.z, p.rot);
       }
+      ui.setMe(state.me.id);
       ui.setInventory(state.me.inventory);
       ui.setItems(state.me.items);
       ui.setCommons(state.commons);
@@ -596,13 +597,32 @@ input.onTap = (clientX, clientY) => {
     ui.toast('Walk a little closer to tend that plot. 🌱');
     return;
   }
-  if (ownerId !== state.me.id) {
-    ui.toast("That's a neighbor's garden — tap the neighbor themself to share! 💛");
-    return;
-  }
-  const plot = plots.get(state.me.id);
+  const plot = plots.get(ownerId);
   const liveCell = plot?.cells?.[cellIndex];
   const now = Date.now();
+  const items = state.me.items || {};
+  const hasCan = (items.tools?.can || 0) > 0;
+
+  if (ownerId !== state.me.id) {
+    // Helping a neighbor: water their thirsty crops for them.
+    const name = ui.playerNames.get(ownerId) || 'neighbor';
+    if (liveCell?.crop && !liveCell.watered && clientStage(liveCell, now, state.growthScale) < 3) {
+      if (!hasCan) {
+        ui.toast('You need a watering can — the shed lends one! 🛖');
+        return;
+      }
+      net.send({
+        t: MSG.INTERACT,
+        kind: 'water',
+        target: { cell: cellIndex },
+        payload: { ownerId },
+      });
+      ui.toast(`You watered ${name}'s garden for them. 💧💛`);
+    } else {
+      ui.toast(`That's ${name}'s garden — tap them to share, or say hi! 💛`);
+    }
+    return;
+  }
   if (!liveCell || !liveCell.crop) {
     ui.pickCropForCell(cellIndex);
     return;
@@ -611,8 +631,7 @@ input.onTap = (clientX, clientY) => {
   if (stage === 3) {
     net.send({ t: MSG.INTERACT, kind: 'harvest', target: { cell: cellIndex } });
   } else if (!liveCell.watered) {
-    const items = state.me.items || {};
-    if (!(items.tools?.can > 0)) {
+    if (!hasCan) {
       ui.toast('You need a watering can — the shed lends one! 🛖');
       return;
     }
@@ -720,6 +739,7 @@ function updateHighlight() {
   const mz = me.group.position.z;
 
   const candidates = [];
+  const nowMs = Date.now();
   // My garden cells.
   const myGroup = plotGroups.get(state.me.id);
   if (myGroup) {
@@ -728,6 +748,22 @@ function updateHighlight() {
       cellGroup.getWorldPosition(p);
       candidates.push({ x: p.x, z: p.z, range: 3.2, hint: '🌱 tap to tend this square' });
     }
+  }
+  // Neighbors' thirsty cells: offer to water for them (a kindness, no cost).
+  for (const [ownerId, g] of plotGroups) {
+    if (ownerId === state.me.id) continue;
+    const plot = plots.get(ownerId);
+    if (!plot) continue;
+    const name = ui.playerNames.get(ownerId) || 'neighbor';
+    plot.cells.forEach((cell, i) => {
+      if (!cell?.crop || cell.watered) return;
+      if (clientStage(cell, nowMs, state.growthScale) >= 3) return;
+      const cellGroup = g.userData.cells[i];
+      if (!cellGroup) return;
+      const p = new THREE.Vector3();
+      cellGroup.getWorldPosition(p);
+      candidates.push({ x: p.x, z: p.z, range: 3.2, hint: `💧 tap to water ${name}'s garden` });
+    });
   }
   // Communal buildings.
   candidates.push({

@@ -164,6 +164,52 @@ test('detach removes the avatar; rejoin restores it beside the plot', () => {
   assert.ok(Math.hypot(av.x - plot.x, av.z - plot.z) < 6);
 });
 
+test('helping: water a neighbor’s thirsty garden for them', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  const b = world.join({ nickname: 'Juniper' }).player;
+  world.interact(b, 'plant', null, { cell: 0, crop: 'carrot' });
+  let notices = [];
+  world.on('notice', (e) => notices.push(e.text));
+
+  // Maple waters Juniper's dry cell.
+  const res = world.interact(a, 'water', { cell: 0 }, { ownerId: b.id });
+  assert.equal(res.ok, true);
+  assert.equal(world.plotOf(b.id).cells[0].watered, true);
+  assert.ok(
+    notices.some((t) => t.includes('Juniper')),
+    'the garden hears about the kindness'
+  );
+
+  // Watering twice is still refused (once per planting).
+  assert.equal(world.interact(a, 'water', { cell: 0 }, { ownerId: b.id }).code, 'already-watered');
+  // Planting stays own-plot-only: ownerId does not let you plant in a neighbor's garden.
+  const plantRes = world.interact(a, 'plant', null, { cell: 1, crop: 'herb', ownerId: b.id });
+  assert.equal(plantRes.ok, true);
+  assert.equal(world.plotOf(a.id).cells[1].crop, 'herb', 'planted on own plot');
+  assert.equal(world.plotOf(b.id).cells[1].crop, null, 'neighbor’s plot untouched');
+});
+
+test('recipe garden gate relaxes over time so nobody is stuck', () => {
+  const { world, advance } = makeWorld();
+  const a = world.join({ nickname: 'Solo' }).player;
+  world.inventoryOf(a.id).tomato = 3;
+  world.inventoryOf(a.id).wheat = 3;
+  world.interact(a, 'contribute', null, {
+    recipeId: 'neighborhood-soup',
+    crop: 'tomato',
+    count: 3,
+  });
+  world.interact(a, 'contribute', null, { recipeId: 'neighborhood-soup', crop: 'wheat', count: 3 });
+  let prog = world.recipes.progress('neighborhood-soup', world.now());
+  assert.equal(prog.cookable, false, 'one garden cannot cook a 2-garden recipe');
+
+  advance(3 * 60_000); // past WAIT_RELAX: gate drops to minGardens - 1 = 1
+  prog = world.recipes.progress('neighborhood-soup', world.now());
+  assert.equal(prog.relaxed, true);
+  assert.equal(prog.cookable, true, 'a quiet neighborhood eventually cooks together anyway');
+});
+
 test('garden loop uses shed items: seeds gate planting, tools gate tending', () => {
   const { world, advance } = makeWorld();
   const a = world.join({ nickname: 'Maple' }).player;

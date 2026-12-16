@@ -15,7 +15,14 @@ export class RecipeBoard {
     this.nextFeastAt = null;
   }
 
-  contribute(playerId, nickname, recipeId, crop, count) {
+  // When ingredients are complete but the garden count is short, the gate
+  // relaxes over time so a quiet neighborhood is never stuck: after WAIT_RELAX
+  // one garden fewer is needed, after WAIT_RELAX_FULL any number will do.
+  // Cooperation first, coziness guaranteed.
+  static WAIT_RELAX = 2 * 60_000;
+  static WAIT_RELAX_FULL = 6 * 60_000;
+
+  contribute(playerId, nickname, recipeId, crop, count, now = Date.now()) {
     const recipe = getRecipe(recipeId);
     if (!recipe) return { ok: false, code: 'unknown-recipe' };
     if (!isCropId(crop)) return { ok: false, code: 'bad-crop' };
@@ -32,6 +39,10 @@ export class RecipeBoard {
     const mine = board.contributions[playerId] || {};
     mine[crop] = (mine[crop] || 0) + count;
     board.contributions[playerId] = mine;
+    // Mark when the ingredient list first became complete.
+    const totals = this.totals(recipeId);
+    const met = recipe.ingredients.every((i) => (totals[i.crop] || 0) >= i.count);
+    if (met && !board.metAt) board.metAt = now;
     return { ok: true };
   }
 
@@ -46,7 +57,7 @@ export class RecipeBoard {
     return totals;
   }
 
-  progress(recipeId) {
+  progress(recipeId, now = Date.now()) {
     const recipe = getRecipe(recipeId);
     const board = this.boards.get(recipeId);
     if (!recipe || !board) return null;
@@ -58,12 +69,21 @@ export class RecipeBoard {
     }));
     const ingredientsMet = ingredients.every((i) => i.have >= i.need);
     const gardens = Object.keys(board.contributions).length;
+    // Effective garden gate, relaxed if the board has waited.
+    let effectiveMin = recipe.minGardens;
+    if (ingredientsMet && board.metAt && gardens < recipe.minGardens) {
+      const waited = now - board.metAt;
+      if (waited > RecipeBoard.WAIT_RELAX_FULL) effectiveMin = 1;
+      else if (waited > RecipeBoard.WAIT_RELAX) effectiveMin = Math.max(1, recipe.minGardens - 1);
+    }
     return {
       recipeId,
       ingredients,
       gardens,
       minGardens: recipe.minGardens,
-      cookable: ingredientsMet && gardens >= recipe.minGardens && !board.cooking,
+      effectiveMinGardens: effectiveMin,
+      relaxed: effectiveMin < recipe.minGardens,
+      cookable: ingredientsMet && gardens >= effectiveMin && !board.cooking,
       cooking: board.cooking,
       contributors: Object.entries(board.contributions).map(([id, crops]) => ({
         id: Number(id),
@@ -72,15 +92,35 @@ export class RecipeBoard {
     };
   }
 
-  allProgress() {
-    return RECIPES.map((r) => this.progress(r.id));
+  allProgress(now = Date.now()) {
+    return RECIPES.map((r) => this.progress(r.id, now));
+  }
+
+  /** Take back your own contribution while the pot is cold. */
+  withdraw(playerId, recipeId, crop, count) {
+    const board = this.boards.get(recipeId);
+    if (!board) return { ok: false, code: 'unknown-recipe' };
+    if (board.cooking) return { ok: false, code: 'already-cooking' };
+    const mine = board.contributions[playerId];
+    const held = mine?.[crop] || 0;
+    if (held < 1) return { ok: false, code: 'nothing-contributed' };
+    const take = Math.min(count, held);
+    mine[crop] -= take;
+    if (mine[crop] <= 0) delete mine[crop];
+    if (Object.keys(mine).length === 0) delete board.contributions[playerId];
+    // If the withdrawal un-completes the ingredients, the wait timer resets.
+    const recipe = getRecipe(recipeId);
+    const totals = this.totals(recipeId);
+    const met = recipe.ingredients.every((i) => (totals[i.crop] || 0) >= i.count);
+    if (!met) board.metAt = null;
+    return { ok: true, count: take };
   }
 
   startCook(playerId, nickname, recipeId, now) {
     const recipe = getRecipe(recipeId);
     const board = this.boards.get(recipeId);
     if (!recipe || !board) return { ok: false, code: 'unknown-recipe' };
-    const p = this.progress(recipeId);
+    const p = this.progress(recipeId, now);
     if (!p.cookable) return { ok: false, code: 'not-cookable' };
     board.cooking = { startedAt: now, endsAt: now + recipe.feastSeconds * 1000, by: playerId };
     return { ok: true, endsAt: board.cooking.endsAt };
@@ -100,6 +140,7 @@ export class RecipeBoard {
           contributors,
         });
         board.contributions = {};
+        board.metAt = null;
         board.cooking = null;
         finished.push(recipeId);
       }
