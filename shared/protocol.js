@@ -13,6 +13,7 @@ export const MSG = {
   WELCOME: 'welcome', // { you, world, plots, players, growthScale }
   PLAYER_JOINED: 'playerJoined', // { player }
   PLAYER_LEFT: 'playerLeft', // { id }
+  PLAYER_PROFILE: 'playerProfile', // { id, nickname, pronouns, bodyColor, skinTone }
   PLAYER_STATES: 'playerStates', // { states: [{id, x, z, rot}] } batched ~10 Hz
   INVENTORY: 'inventory', // { inventory } for you
   ITEMS_CHANGED: 'itemsChanged', // { items } shed items for you (seeds, tools, rations)
@@ -37,11 +38,42 @@ export const INTERACT_KINDS = [
   'gather', // join the feast at the table
   'paintDome', // { color } repaint your own dome (palette color hex)
   'shed', // { item: 'seed:<crop>' | 'tool:<can|shovel>' } daily shed ration / tool borrow
+  'updateProfile', // { nickname?, pronouns?, bodyColor?, skinTone? } customize yourself
 ];
 
 export const EMOTE_KINDS = ['wave', 'heart', 'dish'];
 
 // Cozy dome palette — warm and bright, no purple/black per the art direction.
+// Avatar customization palettes (cozy, warm — no purple/black per art direction).
+export const AVATAR_BODIES = [
+  { id: 'turquoise', hex: '#2a9d8f', name: 'Turquoise' },
+  { id: 'gold', hex: '#e9c46a', name: 'Gold' },
+  { id: 'coral', hex: '#e76f51', name: 'Coral' },
+  { id: 'seafoam', hex: '#69c9a8', name: 'Seafoam' },
+  { id: 'peach', hex: '#f4a259', name: 'Peach' },
+  { id: 'sky', hex: '#8ecae6', name: 'Sky' },
+  { id: 'sage', hex: '#a7c4a0', name: 'Sage' },
+  { id: 'cream', hex: '#f7ead0', name: 'Cream' },
+];
+export const AVATAR_SKINS = [
+  { id: 'porcelain', hex: '#f7d9b8', name: 'Porcelain' },
+  { id: 'sand', hex: '#e8b88a', name: 'Sand' },
+  { id: 'honey', hex: '#c68e5e', name: 'Honey' },
+  { id: 'umber', hex: '#9c6b44', name: 'Umber' },
+  { id: 'cocoa', hex: '#7a4f30', name: 'Cocoa' },
+  { id: 'espresso', hex: '#54371f', name: 'Espresso' },
+];
+export const PRONOUN_CHOICES = [
+  '',
+  'she/her',
+  'he/him',
+  'they/them',
+  'she/they',
+  'he/they',
+  'ze/zir',
+  'any',
+];
+
 export const DOME_COLORS = [
   { id: 'cream', hex: '#f7ead0', name: 'Cream' },
   { id: 'turquoise', hex: '#2a9d8f', name: 'Turquoise' },

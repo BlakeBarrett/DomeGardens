@@ -164,6 +164,40 @@ test('detach removes the avatar; rejoin restores it beside the plot', () => {
   assert.ok(Math.hypot(av.x - plot.x, av.z - plot.z) < 6);
 });
 
+test('updateProfile: name (unique), pronouns, colors; broadcast shape', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  const b = world.join({ nickname: 'Juniper' }).player;
+  let profiles = [];
+  world.on('playerProfile', (p) => profiles.push(p));
+
+  assert.equal(world.interact(a, 'updateProfile', null, { pronouns: 'they/them' }).ok, true);
+  assert.equal(
+    world.interact(a, 'updateProfile', null, { bodyColor: '#e76f51', skinTone: '#c68e5e' }).ok,
+    true
+  );
+  assert.equal(
+    world.interact(a, 'updateProfile', null, { bodyColor: '#ff00ff' }).code,
+    'bad-color'
+  );
+  // Renaming onto a taken name is refused; onto a free name works.
+  assert.equal(
+    world.interact(a, 'updateProfile', null, { nickname: 'Juniper' }).code,
+    'name-taken'
+  );
+  assert.equal(world.interact(a, 'updateProfile', null, { nickname: 'Maple the Bold' }).ok, true);
+  assert.equal(a.nickname, 'Maple the Bold');
+  assert.equal(world.interact(a, 'updateProfile', null, { nickname: '' }).code, 'bad-nickname');
+
+  const welcome = world.welcome(a);
+  const meTag = welcome.players.find((p) => p.id === a.id);
+  assert.equal(meTag.pronouns, 'they/them');
+  assert.equal(meTag.bodyColor, '#e76f51');
+  assert.equal(welcome.you.pronouns, 'they/them');
+  assert.ok(profiles.length >= 3);
+  void b;
+});
+
 test('helping: water a neighbor’s thirsty garden for them', () => {
   const { world } = makeWorld();
   const a = world.join({ nickname: 'Maple' }).player;

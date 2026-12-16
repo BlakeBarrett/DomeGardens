@@ -214,28 +214,66 @@ const headGeo = new THREE.SphereGeometry(0.34, 10, 8);
 const skinMat = new THREE.MeshLambertMaterial({ color: 0xf7d9b8 });
 const bodyColors = [0x2a9d8f, 0xe9c46a, 0xe76f51, 0x69c9a8, 0xf4a259, 0x4dbb8f];
 
-function createAvatar(id, nickname, x, z, rot) {
+function tagText(nickname, pronouns) {
+  return pronouns ? `${nickname} (${pronouns})` : nickname;
+}
+
+function createAvatar(id, nickname, x, z, rot, profile = {}) {
   const group = new THREE.Group();
   const body = new THREE.Mesh(
     bodyGeo,
-    new THREE.MeshLambertMaterial({ color: bodyColors[id % bodyColors.length] })
+    new THREE.MeshLambertMaterial({
+      color: profile.bodyColor || bodyColors[id % bodyColors.length],
+    })
   );
   body.position.y = 0.85;
   body.castShadow = true;
   group.add(body);
-  const head = new THREE.Mesh(headGeo, skinMat);
+  // Per-avatar skin material so profile changes repaint just this neighbor.
+  const headMat = new THREE.MeshLambertMaterial({
+    color: profile.skinTone || skinMat.color,
+  });
+  const head = new THREE.Mesh(headGeo, headMat);
   head.position.y = 1.75;
   group.add(head);
-  group.add(nameSprite(nickname));
+  const tag = nameSprite(tagText(nickname, profile.pronouns));
+  group.add(tag);
   group.position.set(x, 0, z);
   group.rotation.y = rot || 0;
   group.userData.playerId = id; // tap target: share with this neighbor
   body.userData.playerId = id;
   head.userData.playerId = id;
   scene.add(group);
-  const av = { group, target: { x, z, rot: rot || 0 }, nickname, emote: null, emoteUntil: 0 };
+  const av = {
+    group,
+    body,
+    head,
+    tag,
+    nickname,
+    pronouns: profile.pronouns || null,
+    target: { x, z, rot: rot || 0 },
+    emote: null,
+    emoteUntil: 0,
+  };
   avatars.set(id, av);
   return av;
+}
+
+/** Apply a profile update (name/pronouns/colors) to an existing avatar. */
+function applyAvatarProfile(id, { nickname, pronouns, bodyColor, skinTone }) {
+  const av = avatars.get(id);
+  if (!av) return;
+  if (nickname !== undefined) {
+    av.nickname = nickname;
+    ui.playerNames.set(id, nickname);
+  }
+  if (pronouns !== undefined) av.pronouns = pronouns;
+  if (bodyColor !== undefined) av.body.material.color.set(bodyColor || 0x2a9d8f);
+  if (skinTone !== undefined) av.head.material.color.set(skinTone || 0xf7d9b8);
+  // Rebuild the name tag (pronouns may have changed).
+  av.group.remove(av.tag);
+  av.tag = nameSprite(tagText(av.nickname, av.pronouns));
+  av.group.add(av.tag);
 }
 
 function showEmote(id, kind) {
@@ -417,8 +455,14 @@ function handleMessage(msg) {
       for (const plot of msg.plots) addPlot(plot);
       for (const p of msg.players) {
         ui.playerNames.set(p.id, p.nickname);
-        if (!avatars.has(p.id)) createAvatar(p.id, p.nickname, p.x, p.z, p.rot);
+        if (!avatars.has(p.id))
+          createAvatar(p.id, p.nickname, p.x, p.z, p.rot, {
+            pronouns: p.pronouns,
+            bodyColor: p.bodyColor,
+            skinTone: p.skinTone,
+          });
       }
+      ui.me = state.me;
       ui.setMe(state.me.id);
       ui.setInventory(state.me.inventory);
       ui.setItems(state.me.items);
@@ -439,7 +483,25 @@ function handleMessage(msg) {
     case MSG.PLAYER_JOINED: {
       const p = msg.player;
       ui.playerNames.set(p.id, p.nickname);
-      if (!avatars.has(p.id)) createAvatar(p.id, p.nickname, p.x, p.z, p.rot);
+      if (!avatars.has(p.id))
+        createAvatar(p.id, p.nickname, p.x, p.z, p.rot, {
+          pronouns: p.pronouns,
+          bodyColor: p.bodyColor,
+          skinTone: p.skinTone,
+        });
+      break;
+    }
+    case MSG.PLAYER_PROFILE: {
+      applyAvatarProfile(msg.id, msg);
+      if (state.me && msg.id === state.me.id) {
+        Object.assign(state.me, {
+          nickname: msg.nickname ?? state.me.nickname,
+          pronouns: msg.pronouns,
+          bodyColor: msg.bodyColor,
+          skinTone: msg.skinTone,
+        });
+        ui.me = state.me;
+      }
       break;
     }
     case MSG.PLAYER_LEFT: {

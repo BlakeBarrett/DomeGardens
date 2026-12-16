@@ -418,6 +418,8 @@ function friendlyError(code) {
     'nothing-contributed': 'You have not contributed that to this recipe.',
     'bad-tool': 'The shed did not recognize that tool.',
     'bad-color': 'Pick a color from the palette.',
+    'name-taken': 'That name is already a neighbor — try a variation!',
+    'bad-nickname': 'Hmm, that name has characters we cannot show. Try again?',
   };
   return table[code] || 'Something nudged that aside.';
 }
@@ -485,6 +487,9 @@ world.on('feastEnded', ({ recipeId }) =>
   })
 );
 world.on('notice', ({ text }) => broadcast(() => true, { t: MSG.NOTICE, text }));
+world.on('playerProfile', (profile) =>
+  broadcast(() => true, { t: MSG.PLAYER_PROFILE, ...profile })
+);
 
 // --- lifecycle ---------------------------------------------------------------------
 const saveTimer = setInterval(() => {

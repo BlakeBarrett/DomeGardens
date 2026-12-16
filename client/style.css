@@ -669,3 +669,57 @@ body.playing #walkpad {
 #feedback-send:disabled {
   opacity: 0.5;
 }
+
+/* --- profile sheet --- */
+.profile-label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--turquoise-deep);
+  margin: 0.7rem 0 0.3rem;
+}
+#profile-name {
+  width: 100%;
+  padding: 0.55rem 0.8rem;
+  border-radius: 12px;
+  border: 2px solid var(--turquoise);
+  font-size: 0.95rem;
+  background: #fff;
+  color: var(--ink);
+}
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pick-chip {
+  border: 2px solid var(--turquoise-pale);
+  background: #fff;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.pick-chip.picked {
+  border-color: var(--gold-deep);
+  background: var(--gold);
+  color: var(--ink);
+}
+.swatch-chip {
+  padding: 0.35rem 0.5rem;
+}
+.swatch-chip .swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-block;
+  border: 2px solid rgba(39, 64, 59, 0.15);
+}
+#profile-save {
+  border: none;
+  background: var(--gold);
+  border-radius: 12px;
+  padding: 0.55rem 0.9rem;
+  cursor: pointer;
+  font-size: 0.95rem;
+}

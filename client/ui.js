@@ -3,7 +3,13 @@
 
 import { CROPS, CROP_IDS } from '../shared/crops.js';
 import { RECIPES } from '../shared/recipes.js';
-import { DOME_COLORS, DAILY_SEED_RATION } from '../shared/protocol.js';
+import {
+  DOME_COLORS,
+  DAILY_SEED_RATION,
+  AVATAR_BODIES,
+  AVATAR_SKINS,
+  PRONOUN_CHOICES,
+} from '../shared/protocol.js';
 import { loadIdentity, saveIdentity } from './net.js';
 
 const $ = (id) => document.getElementById(id);
@@ -20,6 +26,8 @@ export class UI {
     this.giftTargetId = null;
     this.giftTargetName = '';
     this.meId = null;
+    this.me = null;
+    this.profileDraft = {};
 
     this.bindJoin();
     this.bindSheets();
@@ -120,6 +128,8 @@ export class UI {
       $('feedback-text').focus();
     });
     $('feedback-send').addEventListener('click', () => this.sendFeedback());
+    $('btn-profile').addEventListener('click', () => this.openProfile(this.me || {}));
+    $('profile-save').addEventListener('click', () => this.saveProfile());
     $('btn-recenter').addEventListener('click', () => this.h.onRecenter?.());
     $('photo-input').addEventListener('change', (e) => {
       const file = e.target.files?.[0];
@@ -501,6 +511,74 @@ export class UI {
       div.innerHTML = `<div><b>✨ ${entry.name}</b><br><span class="who">cooked together by ${names || 'the neighborhood'}</span></div>`;
       list.appendChild(div);
     }
+  }
+
+  // --- profile ---
+  renderProfile() {
+    const me = this.me || {};
+    $('profile-name').value = me.nickname || '';
+    // Pronoun chips
+    const pronounsEl = $('pronoun-options');
+    pronounsEl.innerHTML = '';
+    for (const p of PRONOUN_CHOICES) {
+      const chip = document.createElement('button');
+      chip.className = 'pick-chip' + ((me.pronouns || '') === p ? ' picked' : '');
+      chip.textContent = p === '' ? 'none' : p;
+      chip.addEventListener('click', () => {
+        this.profileDraft.pronouns = p;
+        this.renderProfile();
+      });
+      pronounsEl.appendChild(chip);
+    }
+    // Body + skin swatches
+    for (const [elId, palette, key] of [
+      ['body-options', AVATAR_BODIES, 'bodyColor'],
+      ['skin-options', AVATAR_SKINS, 'skinTone'],
+    ]) {
+      const el = $(elId);
+      el.innerHTML = '';
+      for (const c of palette) {
+        const chip = document.createElement('button');
+        chip.className =
+          'pick-chip swatch-chip' + (this.profileDraft?.[key] === c.hex ? ' picked' : '');
+        chip.innerHTML = `<span class="swatch" style="background:${c.hex}"></span>`;
+        chip.title = c.name;
+        chip.addEventListener('click', () => {
+          this.profileDraft[key] = c.hex;
+          this.renderProfile();
+        });
+        el.appendChild(chip);
+      }
+    }
+  }
+
+  openProfile(me) {
+    this.me = me;
+    this.profileDraft = {
+      nickname: me.nickname,
+      pronouns: me.pronouns || '',
+      bodyColor: me.bodyColor || null,
+      skinTone: me.skinTone || null,
+    };
+    this.renderProfile();
+    this.openSheet('profile-panel');
+  }
+
+  saveProfile() {
+    const draft = this.profileDraft;
+    const payload = {};
+    const name = $('profile-name').value.trim();
+    if (name && name !== this.me?.nickname) payload.nickname = name;
+    if ((draft.pronouns || '') !== (this.me?.pronouns || ''))
+      payload.pronouns = draft.pronouns || null;
+    if (draft.bodyColor !== (this.me?.bodyColor || null)) payload.bodyColor = draft.bodyColor;
+    if (draft.skinTone !== (this.me?.skinTone || null)) payload.skinTone = draft.skinTone;
+    if (!Object.keys(payload).length) {
+      this.toast('Nothing changed — your look is already you. 💛');
+      return;
+    }
+    this.h.onInteract('updateProfile', payload);
+    this.toast('Looking good! ✨');
   }
 
   // --- feedback ---

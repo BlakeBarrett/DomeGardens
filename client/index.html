@@ -51,6 +51,7 @@
         <button id="btn-cookbook" title="Neighborhood cookbook">✨ Cookbook</button>
         <button id="btn-paint" title="Paint your dome">🎨 Dome</button>
         <button id="btn-recenter" title="Recenter camera">🧭</button>
+        <button id="btn-profile" title="Your profile">👤 Me</button>
         <button id="btn-help" title="How to play">❓</button>
         <span id="emotes">
           <button class="emote" data-emote="wave" title="Wave">👋</button>
@@ -248,6 +249,24 @@
       ></textarea>
       <div class="paint-actions">
         <button id="feedback-send">Send it off 🕊️</button>
+      </div>
+      <button class="close-sheet">Close</button>
+    </div>
+
+    <!-- Profile -->
+    <div id="profile-panel" class="sheet" hidden>
+      <h2>Your profile 👤</h2>
+      <p class="hint">Your name, pronouns, and look — shown to the neighborhood.</p>
+      <label class="profile-label" for="profile-name">Name</label>
+      <input id="profile-name" type="text" maxlength="20" autocomplete="nickname" />
+      <label class="profile-label" for="profile-pronouns">Pronouns</label>
+      <div id="pronoun-options" class="chip-row"></div>
+      <label class="profile-label">Outfit</label>
+      <div id="body-options" class="chip-row"></div>
+      <label class="profile-label">Skin</label>
+      <div id="skin-options" class="chip-row"></div>
+      <div class="paint-actions">
+        <button id="profile-save">Save ✨</button>
       </div>
       <button class="close-sheet">Close</button>
     </div>

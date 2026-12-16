@@ -16,6 +16,9 @@ import {
   WORLD_RADIUS,
   DOME_COLORS,
   MAX_DOME_TEXTURE_BYTES,
+  AVATAR_BODIES,
+  AVATAR_SKINS,
+  sanitizeNickname,
 } from '../shared/protocol.js';
 import { getGrowthScale } from './garden.js';
 import {
@@ -416,6 +419,42 @@ export class World extends EventEmitter {
         this.persist?.appendAction({ type: 'paintDome', playerId: player.id, color });
         return { ok: true };
       }
+      case 'updateProfile': {
+        const { nickname, pronouns, bodyColor, skinTone } = payload;
+        if (nickname !== undefined) {
+          const clean = sanitizeNickname(nickname);
+          if (!clean) return { ok: false, code: 'bad-nickname' };
+          const taken = [...this.players.byToken.values()].some(
+            (p) => p.id !== player.id && p.nickname.toLowerCase() === clean.toLowerCase()
+          );
+          if (taken) return { ok: false, code: 'name-taken' };
+          player.nickname = clean;
+        }
+        if (pronouns !== undefined) {
+          // Free text, gently capped — inclusivity over gatekeeping.
+          player.pronouns =
+            typeof pronouns === 'string' ? sanitizeNickname(pronouns).slice(0, 24) || null : null;
+        }
+        if (bodyColor !== undefined) {
+          if (bodyColor !== null && !AVATAR_BODIES.some((c) => c.hex === bodyColor))
+            return { ok: false, code: 'bad-color' };
+          player.bodyColor = bodyColor;
+        }
+        if (skinTone !== undefined) {
+          if (skinTone !== null && !AVATAR_SKINS.some((c) => c.hex === skinTone))
+            return { ok: false, code: 'bad-color' };
+          player.skinTone = skinTone;
+        }
+        this.emit('playerProfile', {
+          id: player.id,
+          nickname: player.nickname,
+          pronouns: player.pronouns || null,
+          bodyColor: player.bodyColor || null,
+          skinTone: player.skinTone || null,
+        });
+        this.persist?.appendAction({ type: 'updateProfile', playerId: player.id });
+        return { ok: true };
+      }
       default:
         return { ok: false, code: 'unknown-kind' };
     }
@@ -458,6 +497,9 @@ export class World extends EventEmitter {
         nickname: player.nickname,
         token: player.token,
         isAgent: player.isAgent,
+        pronouns: player.pronouns || null,
+        bodyColor: player.bodyColor || null,
+        skinTone: player.skinTone || null,
         inventory: this.inventoryOf(player.id),
         plot: this.plotOf(player.id),
         items: itemsSnapshot(this.itemsOf(player.id)),
@@ -469,13 +511,19 @@ export class World extends EventEmitter {
       },
       plots: [...this.plots.values()],
       growthScale: getGrowthScale(),
-      players: [...this.avatars.entries()].map(([id, av]) => ({
-        id,
-        nickname: this.players.byId(id)?.nickname || 'a neighbor',
-        x: av.x,
-        z: av.z,
-        rot: av.rot,
-      })),
+      players: [...this.avatars.entries()].map(([id, av]) => {
+        const p = this.players.byId(id);
+        return {
+          id,
+          nickname: p?.nickname || 'a neighbor',
+          pronouns: p?.pronouns || null,
+          bodyColor: p?.bodyColor || null,
+          skinTone: p?.skinTone || null,
+          x: av.x,
+          z: av.z,
+          rot: av.rot,
+        };
+      }),
     };
   }
 
