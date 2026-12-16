@@ -1,0 +1,19 @@
+# Cloud LLM-neighbor image: the external agent from tools/llm-neighbor/,
+# running 24/7 on Cloud Run and calling an OpenAI-compatible LLM endpoint
+# (e.g. Alibaba DashScope) for its decisions. Outbound-only: no ingress.
+FROM node:22-alpine
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+
+# The harness imports the shared protocol and the growth math.
+COPY shared ./shared
+COPY client/growth.js ./client/growth.js
+COPY tools/llm-neighbor ./tools/llm-neighbor
+
+USER node
+ENV LOOP_MS=15000 \
+    NICKNAME=Willow
+CMD ["node", "tools/llm-neighbor/llm-neighbor.mjs"]

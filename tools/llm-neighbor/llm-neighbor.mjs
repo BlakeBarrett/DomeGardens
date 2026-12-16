@@ -14,22 +14,29 @@
 //   NICKNAME=Willow LOOP_MS=15000 node tools/llm-neighbor/llm-neighbor.mjs
 //
 // Env:
-//   GAME_URL    game base URL (default http://localhost:8080)
-//   LLM_URL     OpenAI-compatible chat endpoint (default http://localhost:8001/v1/chat/completions)
-//   LLM_MODEL   model id (default "auto")
-//   NICKNAME    neighbor name (default "Willow")
-//   LOOP_MS     decision cadence in ms (default 12000)
-//   MAX_TURNS   stop after N decisions (default: run forever)
+//   GAME_URL     game base URL (default http://localhost:8080)
+//   LLM_URL      OpenAI-compatible chat endpoint
+//                (default http://localhost:8001/v1/chat/completions — Basalt;
+//                 for Alibaba DashScope use
+//                 https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions)
+//   LLM_MODEL    model id (default "auto"; DashScope e.g. "qwen-plus")
+//   LLM_API_KEY  bearer token for the LLM endpoint (optional; Basalt needs none,
+//                DashScope requires your Alibaba API key)
+//   NICKNAME     neighbor name (default "Willow")
+//   LOOP_MS      decision cadence in ms (default 12000)
+//   MAX_TURNS    stop after N decisions (default: run forever)
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { INTERACT_KINDS, EMOTE_KINDS, MARKET_ACTIONS } from '../../shared/protocol.js';
 import { cellStage } from '../../client/growth.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const IDENTITY_FILE = path.join(__dirname, '.identity.json');
+// Identity lives in tmpdir: always writable (the app dir may be read-only
+// or owned by another user in a container), and on Cloud Run the instance
+// filesystem is ephemeral anyway — a fresh instance means a fresh world.
+const IDENTITY_FILE = path.join(os.tmpdir(), `dome-gardens-neighbor-${process.env.NICKNAME || 'willow'}.json`);
 
 const cfg = {
   gameUrl: process.env.GAME_URL || 'http://localhost:8080',
@@ -170,9 +177,11 @@ market payloads: pledge {}; list {crop,count}; unlist {listingId}; order {listin
 Only use crops/seeds/tools you actually have (the digest tells you). One action per reply.`;
 
 async function askLLM(history) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (process.env.LLM_API_KEY) headers.Authorization = `Bearer ${process.env.LLM_API_KEY}`;
   const res = await fetch(cfg.llmUrl, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({
       model: cfg.llmModel,
       messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history],
