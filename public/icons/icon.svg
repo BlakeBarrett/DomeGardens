@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Dome Gardens icon: golden dome on turquoise meadow, warm sky -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe8c2"/>
+      <stop offset="1" stop-color="#ffd9a8"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#sky)"/>
+  <ellipse cx="256" cy="420" rx="230" ry="90" fill="#7ecfa5"/>
+  <ellipse cx="256" cy="430" rx="150" ry="46" fill="#f0d9a0"/>
+  <!-- dome -->
+  <path d="M116 380 A140 140 0 0 1 396 380 Z" fill="#f7ead0" stroke="#2a9d8f" stroke-width="10"/>
+  <path d="M180 380 A76 120 0 0 1 332 380" fill="none" stroke="#2a9d8f" stroke-width="7"/>
+  <path d="M140 300 L372 300" stroke="#2a9d8f" stroke-width="7" fill="none"/>
+  <path d="M256 240 L256 380" stroke="#2a9d8f" stroke-width="7"/>
+  <!-- door glow -->
+  <path d="M226 380 A30 34 0 0 1 286 380 Z" fill="#ffd98e"/>
+  <!-- sprout -->
+  <path d="M256 236 C256 210 240 200 224 196 C240 190 252 196 256 210 C260 196 272 190 288 196 C272 200 256 210 256 236" fill="#4dbb8f"/>
+  <!-- sun -->
+  <circle cx="408" cy="120" r="44" fill="#e9c46a"/>
+</svg>

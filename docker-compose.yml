@@ -1,0 +1,14 @@
+services:
+  dome-gardens:
+    build: .
+    ports:
+      - '8080:8080'
+    environment:
+      - PORT=8080
+      - BOTS=4
+    volumes:
+      - world-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  world-data:
