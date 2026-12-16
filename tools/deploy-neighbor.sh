@@ -16,8 +16,10 @@ REPO=dome-gardens
 REGISTRY="${REGION}-docker.pkg.dev/${PROJECT}/${REPO}"
 TAG="${TAG:-$(git rev-parse --short HEAD)}"
 GAME_URL="${GAME_URL:-https://dome-gardens-746892433042.us-west1.run.app}"
-LLM_URL="${LLM_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions}"
-LLM_MODEL="${LLM_MODEL:-qwen-turbo}" # Alibaba's lowest tier; qwen-plus/qwen-max if you want more brain
+# Blake's Alibaba workspace endpoint (Dome Gardens "Neighbor" workspace,
+# us-east-1). Override LLM_URL/LLM_MODEL to point elsewhere.
+LLM_URL="${LLM_URL:-https://ws-k7dpinypkvsd37t4.us-east-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions}"
+LLM_MODEL="${LLM_MODEL:-qwen-flash}" # lowest-cost flash tier; qwen-plus/qwen4-max for more brain
 NICKNAME="${NICKNAME:-Willow}"
 
 : "${LLM_API_KEY:?set LLM_API_KEY to your Alibaba/DashScope API token}"
