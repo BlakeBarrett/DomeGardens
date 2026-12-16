@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Net, loadIdentity } from './net.js';
+import { Net, loadIdentity, saveIdentity } from './net.js';
 import { Input } from './input.js';
 import { UI } from './ui.js';
 import { Chat } from './chat.js';
@@ -396,7 +396,31 @@ const state = {
 const ui = new UI({
   onJoin: (nickname, token) => {
     state.sentNickname = nickname; // for the "name was taken" toast on welcome
-    net.connect(nickname, token);
+    const id = loadIdentity();
+    net.connect(nickname, token, false, id.session, state.invitedBy);
+  },
+  onSignInRequest: async ({ email, nickname }) => {
+    try {
+      const r = await fetch('/api/auth/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, nickname, token: loadIdentity().token }),
+      });
+      const data = await r.json();
+      if (r.ok) {
+        ui.toast('Link sent! Check your email — it works once, for 15 minutes. 💌', 8000);
+        return { ok: true, dev: data.dev === true };
+      }
+      ui.toast(
+        data.error === 'invalid-email'
+          ? 'That email does not look quite right.'
+          : 'Hmm, could not send the link. Give it a minute and try again.'
+      );
+      return { ok: false };
+    } catch {
+      ui.toast('Could not reach the neighborhood office. Try again?');
+      return { ok: false };
+    }
   },
   onInteract: (kind, payload) => net.send({ t: MSG.INTERACT, kind, payload }),
   onEmote: (kind) => net.send({ t: MSG.EMOTE, kind }),
@@ -487,6 +511,7 @@ function handleMessage(msg) {
         );
       }
       state.sentNickname = null;
+      state.invitedBy = null; // the invite is spent once we're in
       for (const plot of msg.plots) addPlot(plot);
       for (const p of msg.players) {
         ui.playerNames.set(p.id, p.nickname);
@@ -778,11 +803,50 @@ setInterval(() => {
   net.send({ t: MSG.MOVE, dx: +d.x.toFixed(2), dz: +d.z.toFixed(2) });
 }, 100);
 
-// Auto-rejoin with the saved identity on load (returning neighbors).
+// --- identity bootstrap: magic link (?auth=), saved session, guest token -----
 const saved = loadIdentity();
 state.savedNickname = saved.nickname;
-if (saved.token && saved.nickname) {
-  net.connect(saved.nickname, saved.token);
+state.invitedBy = new URLSearchParams(location.search).get('invitedBy');
+
+function startNet() {
+  const id = loadIdentity();
+  // Session (account) wins; then guest token+nickname; else the join screen.
+  if (id.session || (id.token && id.nickname)) {
+    net.connect(id.nickname, id.token, false, id.session, state.invitedBy);
+  }
+}
+
+async function handleMagicToken(authToken) {
+  try {
+    const r = await fetch('/api/auth/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: authToken }),
+    });
+    const data = await r.json();
+    if (r.ok && data.session) {
+      saveIdentity({ session: data.session });
+      const url = new URL(location.href);
+      url.searchParams.delete('auth');
+      history.replaceState(null, '', url);
+      ui.toast('Signed in — welcome back. 💌');
+      startNet();
+      return;
+    }
+    ui.toast(
+      data.error === 'expired'
+        ? 'That sign-in link expired — request a fresh one from your profile. 💌'
+        : 'Hmm, that sign-in link did not work. Try requesting a new one.'
+    );
+  } catch {
+    ui.toast('Could not reach the neighborhood office. Try again?');
+  }
+}
+
+if (new URLSearchParams(location.search).get('auth')) {
+  handleMagicToken(new URLSearchParams(location.search).get('auth'));
+} else {
+  startNet();
 }
 
 // --- render loop ---------------------------------------------------------------------------

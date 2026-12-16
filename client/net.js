@@ -1,18 +1,33 @@
 // WebSocket client: connect, join, reconnect gently, dispatch messages.
+//
+// Identity tiers (server-side precedence):
+//   1. session — a magic-link account; works on any device
+//   2. token  — the per-browser guest token (nickname handle)
+//   3. nickname alone — brand-new neighbor
 
 const TOKEN_KEY = 'dg-token';
 const NICK_KEY = 'dg-nick';
+const SESSION_KEY = 'dg-session';
 
 export function loadIdentity() {
   return {
     token: localStorage.getItem(TOKEN_KEY),
     nickname: localStorage.getItem(NICK_KEY),
+    session: localStorage.getItem(SESSION_KEY),
   };
 }
 
-export function saveIdentity(token, nickname) {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  if (nickname) localStorage.setItem(NICK_KEY, nickname);
+export function saveIdentity({ token, nickname, session }) {
+  if (token !== undefined) {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  }
+  if (nickname !== undefined) {
+    if (nickname) localStorage.setItem(NICK_KEY, nickname);
+  }
+  if (session !== undefined) {
+    if (session) localStorage.setItem(SESSION_KEY, session);
+  }
 }
 
 export class Net {
@@ -24,18 +39,16 @@ export class Net {
     this.attempt = 0;
   }
 
-  connect(nickname, token, agent = false) {
+  connect(nickname, token, agent = false, session = null) {
     this.closing = false;
-    this.nickname = nickname;
-    this.token = token;
-    this.agent = agent;
+    const creds = { nickname, token, agent, session };
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     const url = `${proto}://${location.host}/ws`;
     this.ws = new WebSocket(url);
     this.ws.onopen = () => {
       this.attempt = 0;
       this.onStatus('connected');
-      this.send({ t: 'join', nickname, token, agent });
+      this.send({ t: 'join', ...creds });
     };
     this.ws.onmessage = (ev) => {
       let msg;
@@ -50,7 +63,10 @@ export class Net {
       if (this.closing) return;
       this.onStatus('reconnecting');
       const delay = Math.min(8000, 500 * 2 ** this.attempt++) + Math.random() * 400;
-      setTimeout(() => this.connect(nickname, token, agent), delay);
+      setTimeout(
+        () => this.connect(creds.nickname, creds.token, creds.agent, creds.session),
+        delay
+      );
     };
   }
 

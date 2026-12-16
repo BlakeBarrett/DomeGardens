@@ -142,7 +142,7 @@ export class RecipeBoard {
         board.contributions = {};
         board.metAt = null;
         board.cooking = null;
-        finished.push(recipeId);
+        finished.push({ recipeId, name: recipe.name, contributors });
       }
     }
     return finished;

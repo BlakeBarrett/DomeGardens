@@ -7,6 +7,7 @@ import { World } from './world.js';
 import { Persist } from './persist.js';
 import { BotRoster } from './bots.js';
 import { log, newCorrelationId } from './log.js';
+import { isValidEmail, sendMagicLink } from './auth.js';
 import {
   MSG,
   validateJoin,
@@ -57,7 +58,9 @@ class Bucket {
 // --- world ------------------------------------------------------------------
 const persist = new Persist(DATA_DIR);
 const world = new World({ persist });
-const hadSnapshot = world.load();
+// GCS-first load (WORLD_BUCKET env): on Cloud Run the instance disk is
+// ephemeral, so the bucket is the source of truth across deploys.
+const hadSnapshot = world.load(await persist.loadSnapshot());
 if (!hadSnapshot) {
   // Fresh instance (e.g. Cloud Run's ephemeral disk): start from the seeded
   // neighborhood state so progress like "the soup is ready" travels with the
@@ -240,6 +243,104 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
+  // --- magic-link accounts -------------------------------------------------
+  if (req.method === 'POST' && url.pathname === '/api/auth/request') {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 4096) req.destroy();
+    });
+    req.on('end', async () => {
+      try {
+        const { email, nickname, token } = JSON.parse(body || '{}');
+        if (!isValidEmail(email)) {
+          sendJson(res, 400, { error: 'invalid-email' }, req.correlationId);
+          return;
+        }
+        // If the requester is playing as a guest, tie the request to them.
+        let playerId = null;
+        if (typeof token === 'string' && token.length > 10) {
+          const p = world.players.byToken.get(token);
+          if (p) playerId = p.id;
+        }
+        const result = world.auth.requestMagicLink({
+          email: email.toLowerCase(),
+          playerId,
+          nickname: typeof nickname === 'string' ? nickname.slice(0, 20) : null,
+        });
+        if (!result.ok) {
+          sendJson(res, 429, { error: result.code }, req.correlationId);
+          return;
+        }
+        const base = `https://${req.headers.host || 'localhost'}`;
+        const sent = await sendMagicLink({
+          to: email.toLowerCase(),
+          link: `${base}/?auth=${result.token}`,
+          nickname,
+        });
+        log.info('magic link requested', { playerId, emailSent: sent.ok === true });
+        sendJson(res, 200, { ok: true, dev: sent.dev === true }, req.correlationId);
+      } catch {
+        sendJson(res, 400, { error: 'bad json' }, req.correlationId);
+      }
+    });
+    return;
+  }
+  if (req.method === 'POST' && url.pathname === '/api/auth/verify') {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 4096) req.destroy();
+    });
+    req.on('end', () => {
+      try {
+        const { token } = JSON.parse(body || '{}');
+        const result = world.auth.verify(typeof token === 'string' ? token : '');
+        if (!result.ok) {
+          sendJson(res, 400, { error: result.code }, req.correlationId);
+          return;
+        }
+        // Sign-ups that began without a connected player get one now.
+        if (!result.playerId && result.nickname) {
+          const joined = world.join({ nickname: result.nickname });
+          if (joined.player) {
+            result.playerId = joined.player.id;
+            world.auth.linkPlayer(result.email, result.playerId);
+          }
+        }
+        log.info('magic link verified', { playerId: result.playerId });
+        sendJson(
+          res,
+          200,
+          {
+            ok: true,
+            session: result.session,
+            playerId: result.playerId,
+            email: result.email,
+          },
+          req.correlationId
+        );
+      } catch {
+        sendJson(res, 400, { error: 'bad json' }, req.correlationId);
+      }
+    });
+    return;
+  }
+  // --- public profile pages (/u/<slug>) --------------------------------------
+  if (req.method === 'GET' && url.pathname.startsWith('/u/')) {
+    const slug = decodeURIComponent(url.pathname.slice(3)).toLowerCase();
+    const player = world.findPlayerBySlug(slug);
+    if (!player) {
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(
+        '<!doctype html><meta charset="utf-8"><title>404</title><body style="font-family:system-ui;background:#ffdfb0;color:#27403b;display:grid;place-items:center;height:100vh"><div style="text-align:center"><h1>🌱</h1><p>No neighbor here yet — maybe they haven\'t picked a slug.</p><p><a href="/" style="color:#1f7a70">Visit Dome Gardens</a></p></div>'
+      );
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(renderProfilePage(player, world));
+    return;
+  }
   if (req.method === 'POST' && url.pathname === '/api/agents/register') {
     // Agent registration (M6): issue a token an external AI agent can use.
     let body = '';
@@ -403,13 +504,32 @@ wss.on('connection', (ws) => {
     if (!msg || typeof msg.t !== 'string') return;
 
     if (msg.t === MSG.JOIN) {
-      const err = validateJoin(msg);
-      if (err) return send({ t: MSG.ERROR, code: err, message: 'Please send a nickname to join.' });
-      const res = world.join({
-        token: typeof msg.token === 'string' ? msg.token : null,
-        nickname: msg.nickname,
-        isAgent: msg.agent === true,
-      });
+      // A magic-link session identifies the player directly — on any device.
+      let identified = null;
+      if (typeof msg.session === 'string' && msg.session.length > 10) {
+        const pid = world.auth.sessionPlayer(msg.session);
+        if (pid) identified = world.players.byId(pid);
+      }
+      const invitedBy = typeof msg.invitedBy === 'string' ? msg.invitedBy.slice(0, 20) : null;
+      let res;
+      if (identified) {
+        // Use the account's canonical identity, not whatever the client sent.
+        res = world.join({
+          token: identified.token,
+          nickname: identified.nickname,
+          invitedBy,
+        });
+      } else {
+        const err = validateJoin(msg);
+        if (err)
+          return send({ t: MSG.ERROR, code: err, message: 'Please send a nickname to join.' });
+        res = world.join({
+          token: typeof msg.token === 'string' ? msg.token : null,
+          nickname: msg.nickname,
+          isAgent: msg.agent === true,
+          invitedBy,
+        });
+      }
       if (res.error) return send({ t: MSG.ERROR, code: res.error, message: 'Nickname required.' });
       player = res.player;
       ws.player = player;
@@ -530,6 +650,80 @@ const heartbeat = setInterval(() => {
 }, 30_000);
 wss.on('connection', (ws) => ws.on('pong', () => (ws.isAlive = true)));
 
+/** Server-rendered public profile page for /u/<slug>. */
+function renderProfilePage(player, world) {
+  const stats = world.statsOf(player.id);
+  const cert = world.market.certificate(player.id);
+  const nameOf = (id) => world.players.byId(Number(id))?.nickname || 'a neighbor';
+  const top = (ledger) =>
+    Object.entries(ledger)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([id, n]) => `<li>${escapeHtml(nameOf(id))} <span class="n">×${n}</span></li>`)
+      .join('');
+  const harvestTotal = Object.values(stats.harvests).reduce((a, b) => a + b, 0);
+  const meals = stats.meals.length
+    ? stats.meals.map((m) => `<span class="chip">🍲 ${escapeHtml(m)}</span>`).join(' ')
+    : '<span class="muted">No feasts yet — the kitchen is warm and waiting.</span>';
+  const pronouns = player.pronouns ? ` (${escapeHtml(player.pronouns)})` : '';
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(player.nickname)} — Dome Gardens</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: linear-gradient(#ffe8c2, #ffd9a8); color: #27403b;
+         margin: 0; min-height: 100vh; display: grid; place-items: center; }
+  .card { background: #fff8ec; border: 3px solid #e9c46a; border-radius: 22px; padding: 2rem;
+          max-width: 440px; width: min(92vw, 440px); box-shadow: 0 4px 18px rgba(31,122,112,.25); }
+  h1 { color: #1f7a70; margin: 0 0 .2rem; font-size: 1.7rem; }
+  .badge { display: inline-block; background: #d8f3ef; color: #1f7a70; border-radius: 999px;
+           padding: .25rem .8rem; font-size: .85rem; margin-bottom: .8rem; }
+  h2 { color: #1f7a70; font-size: 1rem; margin: 1.2rem 0 .4rem; }
+  ul { margin: 0; padding-left: 1.2rem; } li { margin: .2rem 0; } .n { color: #6b8f89; font-size: .85rem; }
+  .chip { display: inline-block; background: #d8f3ef; border-radius: 999px; padding: .2rem .6rem;
+          font-size: .8rem; margin: .15rem .1rem; }
+  .muted { color: #6b8f89; font-size: .85rem; }
+  .stats { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: .4rem; }
+  .stat { background: #fff; border: 2px solid #d8f3ef; border-radius: 12px; padding: .5rem .8rem; font-size: .85rem; }
+  .stat b { display: block; font-size: 1.15rem; color: #1f7a70; }
+  a.join { display: inline-block; margin-top: 1.4rem; background: #2a9d8f; color: #fff; text-decoration: none;
+           padding: .8rem 1.4rem; border-radius: 12px; font-size: 1rem; }
+  a.join:hover { background: #1f7a70; }
+  a.home { display: block; margin-top: .8rem; color: #1f7a70; font-size: .85rem; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>${escapeHtml(player.nickname)}${pronouns}</h1>
+    <span class="badge">${cert.badge} ${cert.name} steward · domegardens.co/u/${escapeHtml(player.slug)}</span>
+    <div class="stats">
+      <div class="stat"><b>${stats.meals.length}</b>feasts cooked</div>
+      <div class="stat"><b>${harvestTotal}</b>crops harvested</div>
+      <div class="stat"><b>${stats.donated}</b>donated</div>
+    </div>
+    <h2>Meals contributed to</h2>
+    <div>${meals}</div>
+    <h2>Neighbors who helped them</h2>
+    <ul>${top(stats.helpedBy) || '<li class="muted">Nobody yet — everyone starts somewhere. 💛</li>'}</ul>
+    <h2>Neighbors they've helped</h2>
+    <ul>${top(stats.helped) || '<li class="muted">No gifts or garden visits yet.</li>'}</ul>
+    <a class="join" href="/?invitedBy=${encodeURIComponent(player.slug)}">Join as ${escapeHtml(player.nickname)}'s neighbor 🌱</a>
+    <a class="home" href="/">← Back to the neighborhood</a>
+  </div>
+</body>
+</html>`;
+}
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function friendlyError(code) {
   const table = {
     'cell-busy': 'Something is already growing there.',
@@ -570,6 +764,13 @@ function friendlyError(code) {
     'no-order': 'No such order.',
     'not-orderable': 'That order is already settled.',
     'unknown-action': 'The market did not recognize that.',
+    'slow-down': 'One link at a time — give it a minute and ask again.',
+    'invalid-token': 'That sign-in link is not valid. Request a fresh one?',
+    expired: 'That link expired (they last 15 minutes). Request a fresh one?',
+    'account-required': 'Sign in with email first to claim your slug. 💌',
+    'reserved-slug': 'That slug is reserved by the neighborhood itself — try another.',
+    'bad-slug': 'Slugs are 3–20 characters: letters, numbers, and dashes.',
+    'slug-taken': 'That slug already belongs to a neighbor.',
   };
   return table[code] || 'Something nudged that aside.';
 }
@@ -675,10 +876,11 @@ const saveTimer = setInterval(() => {
   }
 }, SAVE_EVERY_MS);
 
-function shutdown(signal) {
+async function shutdown(signal) {
   log.info('shutting down', { signal });
   try {
-    world.save();
+    // Give the final GCS write a few seconds, but never hang the exit.
+    await Promise.race([world.save(), new Promise((resolve) => setTimeout(resolve, 4000))]);
   } catch (err) {
     log.error('final save failed', { error: String(err) });
   }

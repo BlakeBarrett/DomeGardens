@@ -1,5 +1,7 @@
 import { EventEmitter } from 'node:events';
+import { log } from './log.js';
 import { PlayerStore } from './players.js';
+import { AuthStore, sanitizeSlug } from './auth.js';
 import { Commons } from './commons.js';
 import { RecipeBoard } from './recipes.js';
 import { Market } from './market.js';
@@ -57,6 +59,10 @@ export class World extends EventEmitter {
     this.recipes = new RecipeBoard();
     /** Neighborhood market (Clean Food Network, cozy edition). */
     this.market = new Market({ inventoryOf: (id) => this.inventoryOf(id) });
+    /** Magic-link email accounts (opt-in; guest play works without one). */
+    this.auth = new AuthStore();
+    /** playerId -> personal story stats (meals, harvests, helping ledger). */
+    this.stats = new Map();
     this.market.on('inventory', ({ playerId, inventory }) =>
       this.emit('inventory', { playerId, inventory })
     );
@@ -74,9 +80,13 @@ export class World extends EventEmitter {
     this.joinedOrder = [];
   }
 
-  /** Restore a persisted world. Returns true when a snapshot was found. */
-  load() {
-    const snap = this.persist?.loadSnapshot();
+  /**
+   * Restore a persisted world. Returns true when a snapshot was found.
+   * `preloaded` is the snapshot the server already fetched (GCS-first);
+   * without it we ask the persist store directly (sync stubs in tests).
+   */
+  load(preloaded) {
+    const snap = preloaded !== undefined ? preloaded : this.persist?.loadSnapshot();
     if (!snap) return false;
     this.players.load(snap.players);
     this.commons.load(snap.commons);
@@ -85,23 +95,33 @@ export class World extends EventEmitter {
     for (const [id, inv] of snap.inventories || []) this.inventories.set(Number(id), inv);
     for (const [id, it] of snap.items || []) this.items.set(Number(id), itemsLoad(it));
     this.market.load(snap.market);
+    this.auth.load(snap.auth);
+    for (const [id, s] of snap.stats || []) this.stats.set(Number(id), s);
     // Avatars are intentionally NOT restored: they represent live connections.
     // Players get a fresh avatar when they join (see join()).
     this.joinedOrder = snap.joinedOrder || [];
     return true;
   }
 
+  /** Persist the world. Returns the store's promise (if any) so shutdown
+   *  can await it; the periodic timer fire-and-forgets. */
   save() {
-    this.persist?.saveSnapshot({
+    const result = this.persist?.saveSnapshot({
       players: this.players.snapshot(),
       commons: this.commons.snapshot(),
       recipes: this.recipes.snapshot(),
       market: this.market.snapshot(),
+      auth: this.auth.serialize(),
+      stats: [...this.stats.entries()],
       plots: [...this.plots.values()],
       inventories: [...this.inventories.entries()],
       items: [...this.items.entries()],
       joinedOrder: this.joinedOrder,
     });
+    if (result && typeof result.catch === 'function') {
+      result.catch((err) => log.error('save failed', { error: String(err) }));
+    }
+    return result;
   }
 
   /** Per-player market state: public listings + bulletin + your private view. */
@@ -134,19 +154,32 @@ export class World extends EventEmitter {
    * the same as present; the avatar appears when a WebSocket actually
    * connects with the token.
    */
-  join({ token, nickname, isAgent = false, connected = true }) {
+  join({ token, nickname, isAgent = false, connected = true, invitedBy = null }) {
     const { player, created } = this.players.identify(token, nickname);
     if (!player) return { error: 'nickname-required' };
     if (isAgent) player.isAgent = true;
     this.players.touch(player);
 
     if (created) {
-      const slot = this.joinedOrder.length;
-      const ring = slot < MAX_PLOTS_PER_RING ? PLOT_RING_RADIUS : PLOT_RING_TWO;
-      const inRing = slot % MAX_PLOTS_PER_RING;
-      const angle = (inRing / MAX_PLOTS_PER_RING) * Math.PI * 2 - Math.PI / 2;
-      const x = Math.cos(angle) * ring;
-      const z = Math.sin(angle) * ring;
+      // Invitees join up next to whoever invited them; everyone else takes
+      // the next ring slot.
+      const inviter = invitedBy ? this.findPlayerBySlug(invitedBy) : null;
+      const inviterPlot = inviter ? this.plots.get(inviter.id) : null;
+      let x, z;
+      if (inviterPlot) {
+        const inviterAngle = Math.atan2(inviterPlot.z, inviterPlot.x);
+        const ring = Math.max(PLOT_RING_RADIUS, Math.hypot(inviterPlot.x, inviterPlot.z));
+        const angle = inviterAngle + 0.45; // beside them, not on top of them
+        x = Math.cos(angle) * ring;
+        z = Math.sin(angle) * ring;
+      } else {
+        const slot = this.joinedOrder.length;
+        const ring = slot < MAX_PLOTS_PER_RING ? PLOT_RING_RADIUS : PLOT_RING_TWO;
+        const inRing = slot % MAX_PLOTS_PER_RING;
+        const angle = (inRing / MAX_PLOTS_PER_RING) * Math.PI * 2 - Math.PI / 2;
+        x = Math.cos(angle) * ring;
+        z = Math.sin(angle) * ring;
+      }
       this.joinedOrder.push(player.id);
       this.plots.set(player.id, makePlot(player.id, x, z));
       this.inventories.set(player.id, emptyInventory());
@@ -220,14 +253,37 @@ export class World extends EventEmitter {
         av.z *= WORLD_RADIUS / r;
       }
     }
-    for (const recipeId of this.recipes.finishCooks(now)) {
-      // Every contributor to a completed feast shares in bushels.
-      const entry = this.recipes.cookbook.findLast((e) => e.recipeId === recipeId);
-      for (const contributorId of entry?.contributors || []) {
+    for (const feast of this.recipes.finishCooks(now)) {
+      // Every contributor to a completed feast shares in bushels, and the
+      // meal joins their personal story.
+      for (const contributorId of feast.contributors) {
         this.market.earn(contributorId, 'feastShare');
+        this.statsOf(contributorId).meals.push(feast.name);
       }
-      this.emit('feastEnded', { recipeId });
+      this.emit('feastEnded', { recipeId: feast.recipeId, name: feast.name });
     }
+  }
+
+  /** Personal story stats: meals, harvests, and the helping ledger. */
+  statsOf(playerId) {
+    if (!this.stats.has(playerId)) {
+      this.stats.set(playerId, {
+        meals: [],
+        harvests: {},
+        donated: 0,
+        contributed: 0,
+        helped: {}, // playerId -> acts of help this player gave them
+        helpedBy: {}, // playerId -> acts of help they gave this player
+      });
+    }
+    return this.stats.get(playerId);
+  }
+
+  recordHelp(giverId, receiverId, amount = 1) {
+    const giver = this.statsOf(giverId);
+    const receiver = this.statsOf(receiverId);
+    giver.helped[receiverId] = (giver.helped[receiverId] || 0) + amount;
+    receiver.helpedBy[giverId] = (receiver.helpedBy[giverId] || 0) + amount;
   }
 
   inventoryOf(playerId) {
@@ -242,6 +298,15 @@ export class World extends EventEmitter {
 
   plotOf(playerId) {
     return this.plots.get(playerId) || null;
+  }
+
+  /** Look up a player by their public URL slug. */
+  findPlayerBySlug(slug) {
+    if (!slug) return null;
+    for (const p of this.players.byToken.values()) {
+      if (p.slug === slug) return p;
+    }
+    return null;
   }
 
   /** The shared shed: daily seed rations + free tool borrowing. */
@@ -298,6 +363,7 @@ export class World extends EventEmitter {
     }
     this.emit('notice', { text: `${player.nickname} gifted ${label} to a neighbor. 💛` });
     this.market.earn(player.id, 'gift', count);
+    this.recordHelp(player.id, Number(toId), count);
     this.persist?.appendAction({
       type: 'gift',
       playerId: player.id,
@@ -348,6 +414,7 @@ export class World extends EventEmitter {
               text: `💧 ${player.nickname} watered ${owner?.nickname || 'a neighbor'}'s garden. Thank you!`,
             });
             this.market.earn(player.id, 'helpWater');
+            this.recordHelp(player.id, own, 1);
             this.persist?.appendAction({
               type: 'helpWater',
               playerId: player.id,
@@ -373,6 +440,8 @@ export class World extends EventEmitter {
           }
           // Every harvest returns a seed: gardens self-seed over time.
           gainSeed(items, res.crop);
+          const story = this.statsOf(player.id);
+          story.harvests[res.crop] = (story.harvests[res.crop] || 0) + res.amount;
           this.emit('inventory', { playerId: player.id, inventory: inv });
           this.emit('itemsChanged', { playerId: player.id, items: itemsSnapshot(items) });
           this.emit('plotChanged', { plot });
@@ -396,6 +465,7 @@ export class World extends EventEmitter {
         inv[crop] -= count;
         this.commons.donate(crop, count);
         this.market.earn(player.id, 'donate', count);
+        this.statsOf(player.id).donated += count;
         this.emit('inventory', { playerId: player.id, inventory: inv });
         this.emit('commonsChanged', { commons: this.commons.snapshot() });
         this.persist?.appendAction({ type: 'donate', playerId: player.id, crop, count });
@@ -415,6 +485,7 @@ export class World extends EventEmitter {
         if (res.ok) {
           inv[crop] -= count;
           this.market.earn(player.id, 'contribute', count);
+          this.statsOf(player.id).contributed += count;
           this.emit('inventory', { playerId: player.id, inventory: inv });
           this.emit('recipesChanged', { recipes: this.recipes.allProgress(now) });
           this.persist?.appendAction({
@@ -512,6 +583,19 @@ export class World extends EventEmitter {
         this.persist?.appendAction({ type: 'updateProfile', playerId: player.id });
         return { ok: true };
       }
+      case 'setSlug': {
+        // Slugs are an account perk: they need a verified email behind them.
+        if (!this.auth.hasAccount(player.id)) return { ok: false, code: 'account-required' };
+        const cleaned = sanitizeSlug(payload.slug);
+        if (cleaned === 'reserved') return { ok: false, code: 'reserved-slug' };
+        if (!cleaned) return { ok: false, code: 'bad-slug' };
+        const existing = this.findPlayerBySlug(cleaned);
+        if (existing && existing.id !== player.id) return { ok: false, code: 'slug-taken' };
+        player.slug = cleaned;
+        this.emit('playerProfile', { id: player.id, nickname: player.nickname, slug: cleaned });
+        this.persist?.appendAction({ type: 'setSlug', playerId: player.id, slug: cleaned });
+        return { ok: true, slug: cleaned };
+      }
       default:
         return { ok: false, code: 'unknown-kind' };
     }
@@ -557,6 +641,9 @@ export class World extends EventEmitter {
         pronouns: player.pronouns || null,
         bodyColor: player.bodyColor || null,
         skinTone: player.skinTone || null,
+        slug: player.slug || null,
+        hasAccount: this.auth.hasAccount(player.id),
+        stats: JSON.parse(JSON.stringify(this.statsOf(player.id))),
         inventory: this.inventoryOf(player.id),
         plot: this.plotOf(player.id),
         items: itemsSnapshot(this.itemsOf(player.id)),

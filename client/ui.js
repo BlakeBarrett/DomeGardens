@@ -15,6 +15,13 @@ import { HONOR_CODE } from '../shared/market.js';
 
 const $ = (id) => document.getElementById(id);
 
+const escapeText = (s) =>
+  String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
 export class UI {
   constructor(handlers) {
     this.h = handlers; // { onJoin, onInteract, onEmote, onRecenter, onPaintDome, onPhotoDome, onClearDomeTexture }
@@ -48,11 +55,45 @@ export class UI {
     const go = () => {
       const name = input.value.trim();
       if (!name) return input.focus();
-      saveIdentity(null, name);
+      saveIdentity({ nickname: name });
       this.h.onJoin(name, token);
     };
     $('join-btn').addEventListener('click', go);
     input.addEventListener('keydown', (e) => e.key === 'Enter' && go());
+
+    // Sign-in / create-account flow (magic link).
+    $('signin-toggle').addEventListener('click', () => {
+      const form = $('signin-form');
+      form.hidden = !form.hidden;
+      // A brand-new neighbor needs a name; returning ones may already have one.
+      $('signin-nick-row').hidden = !!nickname;
+    });
+    $('signin-send').addEventListener('click', () =>
+      this.requestSignIn('signin-email', 'signin-nick', 'signin-status')
+    );
+    $('signin-email').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') this.requestSignIn('signin-email', 'signin-nick', 'signin-status');
+    });
+  }
+
+  async requestSignIn(emailId, nickId, statusId) {
+    const email = $(emailId).value.trim();
+    const nickEl = $(nickId);
+    const nickname = nickEl && !nickEl.closest('[hidden]') ? nickEl.value.trim() : null;
+    const status = $(statusId);
+    if (!email) {
+      status.textContent = 'Pop your email in first. 📮';
+      return;
+    }
+    status.textContent = 'Sending…';
+    const res = await this.h.onSignInRequest({ email, nickname });
+    if (res?.ok) {
+      status.textContent = res.dev
+        ? 'Dev mode: the link is in the server log. (Set RESEND_API_KEY for real email.)'
+        : 'Link sent! Check your inbox — it works once, for 15 minutes. 💌';
+    } else {
+      status.textContent = '';
+    }
   }
 
   setMe(id) {
@@ -146,6 +187,24 @@ export class UI {
     $('feedback-send').addEventListener('click', () => this.sendFeedback());
     $('btn-profile').addEventListener('click', () => this.openProfile(this.me || {}));
     $('profile-save').addEventListener('click', () => this.saveProfile());
+    $('profile-signin').addEventListener('click', () =>
+      this.requestSignIn('profile-email', null, 'profile-signin-status')
+    );
+    $('profile-slug-save').addEventListener('click', () => {
+      const slug = $('profile-slug').value.trim();
+      this.h.onInteract('setSlug', { slug });
+    });
+    $('profile-slug-copy').addEventListener('click', async () => {
+      const slug = ($('profile-slug').value || this.me?.slug || '').trim();
+      if (!slug) return this.toast('Claim a slug first! 🌱');
+      const link = `${location.origin}/u/${slug}`;
+      try {
+        await navigator.clipboard.writeText(link);
+        this.toast('Profile link copied — go make a friend! 🔗');
+      } catch {
+        this.toast(link);
+      }
+    });
     $('btn-recenter').addEventListener('click', () => this.h.onRecenter?.());
     $('photo-input').addEventListener('change', (e) => {
       const file = e.target.files?.[0];
@@ -870,8 +929,50 @@ export class UI {
     // Identity line: which character am I? (Helps when "Grace 2" appears.)
     $('profile-identity').textContent =
       me.id != null ? `You are ${me.nickname} · neighbor #${me.id}` : '';
+    this.renderAccountSection(me);
+    this.renderStory(me);
     this.renderProfile();
     this.openSheet('profile-panel');
+  }
+
+  renderAccountSection(me) {
+    const signedIn = !!me.hasAccount;
+    $('account-signed-in').hidden = !signedIn;
+    $('account-signed-out').hidden = signedIn;
+    if (signedIn) {
+      $('profile-slug').value = me.slug || '';
+    }
+  }
+
+  renderStory(me) {
+    const stats = me.stats || {
+      meals: [],
+      harvests: {},
+      donated: 0,
+      contributed: 0,
+      helped: {},
+      helpedBy: {},
+    };
+    const harvestTotal = Object.values(stats.harvests).reduce((a, b) => a + b, 0);
+    $('story-stats').innerHTML = `
+      <span class="story-stat">🍲 ${stats.meals.length} feasts</span>
+      <span class="story-stat">🌾 ${harvestTotal} harvests</span>
+      <span class="story-stat">🧺 ${stats.donated} donated</span>
+      <span class="story-stat">📖 ${stats.contributed} ingredients given</span>`;
+    $('story-meals').innerHTML = stats.meals.length
+      ? stats.meals.map((m) => `<span class="story-chip">🍲 ${escapeText(m)}</span>`).join(' ')
+      : '<span class="hint">No feasts yet — the kitchen is warm and waiting.</span>';
+    const nameOf = (id) => this.playerNames.get(Number(id)) || 'a neighbor';
+    const topList = (ledger) =>
+      Object.entries(ledger)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([id, n]) => `<li>${escapeText(nameOf(id))} <span class="story-n">×${n}</span></li>`)
+        .join('');
+    $('story-helped-by').innerHTML =
+      topList(stats.helpedBy) || '<li class="hint">Nobody yet — everyone starts somewhere. 💛</li>';
+    $('story-helped').innerHTML =
+      topList(stats.helped) || '<li class="hint">No gifts or garden visits yet.</li>';
   }
 
   saveProfile() {

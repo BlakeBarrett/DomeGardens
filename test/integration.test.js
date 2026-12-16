@@ -27,9 +27,32 @@ function startServer() {
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  child.stdout.resume();
+  // Keep the structured log lines: the dev-mode magic link is logged there,
+  // which is how these tests complete the sign-in loop without real email.
+  serverLog.length = 0;
+  let buf = '';
+  child.stdout.on('data', (d) => {
+    buf += d;
+    let idx;
+    while ((idx = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, idx);
+      buf = buf.slice(idx + 1);
+      try {
+        serverLog.push(JSON.parse(line));
+      } catch {}
+    }
+  });
   child.stderr.resume();
   return child;
+}
+
+const serverLog = [];
+function lastMagicLink() {
+  for (let i = serverLog.length - 1; i >= 0; i--) {
+    const entry = serverLog[i];
+    if (entry.msg && entry.msg.includes('magic link') && entry.link) return entry.link;
+  }
+  return null;
 }
 
 async function waitForHealth(timeoutMs = 5000) {
@@ -272,5 +295,64 @@ test('agent register + full agent loop: plant -> harvest -> donate -> contribute
     assert.ok(err, 'graceful rejection for wrong crop');
   } finally {
     agent.close();
+  }
+});
+
+test('magic-link auth: request -> verify -> session join -> slug -> profile page', async () => {
+  // 1. Request a link (dev mode: no RESEND_API_KEY in tests, so it is logged).
+  const reqRes = await fetch(`${BASE}/api/auth/request`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'Grace@Test.Local', nickname: 'Grace' }),
+  });
+  assert.equal(reqRes.status, 200);
+  const reqData = await reqRes.json();
+  assert.equal(reqData.ok, true);
+  assert.equal(reqData.dev, true, 'test env should be dev mode (no email key)');
+
+  // 2. Grab the link the server logged.
+  const link = lastMagicLink();
+  assert.ok(link, 'magic link should appear in the server log');
+  const token = new URL(link).searchParams.get('auth');
+  assert.ok(token);
+
+  // 3. Verify -> session.
+  const verRes = await fetch(`${BASE}/api/auth/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+  });
+  assert.equal(verRes.status, 200);
+  const ver = await verRes.json();
+  assert.ok(ver.session);
+  assert.ok(ver.playerId);
+  // Tokens are single-use.
+  const ver2 = await fetch(`${BASE}/api/auth/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+  });
+  assert.equal(ver2.status, 400);
+
+  // 4. Join over WebSocket with the session: identity comes from the account.
+  const ws = await connect();
+  try {
+    send(ws, { t: 'join', nickname: 'whatever', session: ver.session });
+    const welcome = await waitFor(ws, (m) => m.t === 'welcome');
+    assert.equal(welcome.you.nickname, 'Grace', 'session resolves the account player');
+    assert.equal(welcome.you.hasAccount, true);
+
+    // 5. Claim a slug (account perk) and check the public profile page.
+    send(ws, { t: 'interact', kind: 'setSlug', payload: { slug: 'grace' } });
+    await waitFor(ws, (m) => m.t === 'playerProfile' && m.slug === 'grace');
+    const page = await fetch(`${BASE}/u/grace`);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.ok(html.includes('Grace'), 'profile page shows the name');
+    assert.ok(html.includes('invitedBy=grace'), 'profile page carries the invite link');
+    // Unknown slug -> cozy 404.
+    assert.equal((await fetch(`${BASE}/u/nobody-here`)).status, 404);
+  } finally {
+    ws.close();
   }
 });

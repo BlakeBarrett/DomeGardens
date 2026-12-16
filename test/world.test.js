@@ -379,3 +379,93 @@ test('save/load round-trip through a Persist-like stub', () => {
   assert.equal(w2.commons.inventory.wheat, 2);
   assert.ok(w2.plotOf(a.id));
 });
+
+test('setSlug: requires an account, enforces uniqueness and reserved words', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  // No account yet -> refused.
+  assert.equal(world.interact(a, 'setSlug', null, { slug: 'maple' }).code, 'account-required');
+  // Give the account.
+  world.auth.accounts.set('maple@dev.co', { playerId: a.id, createdAt: 'now', sessions: [] });
+  assert.equal(world.interact(a, 'setSlug', null, { slug: 'admin' }).code, 'reserved-slug');
+  assert.equal(world.interact(a, 'setSlug', null, { slug: 'x' }).code, 'bad-slug');
+  assert.equal(world.interact(a, 'setSlug', null, { slug: 'Maple!' }).ok, true);
+  assert.equal(a.slug, 'maple');
+  // Second neighbor cannot take it.
+  const b = world.join({ nickname: 'Juniper' }).player;
+  world.auth.accounts.set('juniper@dev.co', { playerId: b.id, createdAt: 'now', sessions: [] });
+  assert.equal(world.interact(b, 'setSlug', null, { slug: 'maple' }).code, 'slug-taken');
+  assert.equal(world.interact(b, 'setSlug', null, { slug: 'juniper' }).ok, true);
+  assert.equal(world.findPlayerBySlug('juniper').id, b.id);
+});
+
+test('invitedBy: a new neighbor joins up next to their inviter', () => {
+  const { world } = makeWorld();
+  const inviter = world.join({ nickname: 'Grace' }).player;
+  const inviterPlot = world.plotOf(inviter.id);
+  const invitee = world.join({ nickname: 'Friend', invitedBy: 'not-a-slug' }).player;
+  // Unknown slug falls back to the normal ring slot (no crash).
+  assert.ok(world.plotOf(invitee.id));
+  // Now with a real slug:
+  world.auth.accounts.set('g@dev.co', { playerId: inviter.id, createdAt: 'now', sessions: [] });
+  world.interact(inviter, 'setSlug', null, { slug: 'grace' });
+  const friend = world.join({ nickname: 'Friend2', invitedBy: 'grace' }).player;
+  const friendPlot = world.plotOf(friend.id);
+  const inviterAngle = Math.atan2(inviterPlot.z, inviterPlot.x);
+  const friendAngle = Math.atan2(friendPlot.z, friendPlot.x);
+  const delta = Math.abs(friendAngle - inviterAngle);
+  assert.ok(delta < 1.2, `friend landed near inviter (delta ${delta.toFixed(2)} rad)`);
+  // And the avatar spawns by their plot, not at the commons.
+  const av = world.avatars.get(friend.id);
+  assert.ok(Math.hypot(av.x - friendPlot.x, av.z - friendPlot.z) < 8);
+});
+
+test('story stats: sharing acts land in the personal ledger', () => {
+  const { world, advance } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  const b = world.join({ nickname: 'Juniper' }).player;
+  world.inventoryOf(a.id).tomato = 6;
+
+  world.interact(a, 'donate', null, { crop: 'tomato', count: 2 });
+  assert.equal(world.statsOf(a.id).donated, 2);
+
+  world.interact(a, 'gift', null, { toId: b.id, crop: 'tomato', count: 1 });
+  assert.equal(world.statsOf(a.id).helped[b.id], 1);
+  assert.equal(world.statsOf(b.id).helpedBy[a.id], 1);
+
+  world.interact(b, 'plant', null, { cell: 0, crop: 'carrot' });
+  world.interact(a, 'water', { cell: 0 }, { ownerId: b.id });
+  assert.equal(world.statsOf(a.id).helped[b.id], 2, 'help-water counts too');
+
+  // Harvest tallies crops (watered carrot: 75s).
+  advance(76_000);
+  world.interact(b, 'harvest', { cell: 0 }, {});
+  assert.equal(world.statsOf(b.id).harvests.carrot, 2);
+
+  // Meals land when a feast completes.
+  world.inventoryOf(a.id).tomato = 3;
+  world.inventoryOf(b.id).wheat = 3;
+  world.interact(a, 'contribute', null, {
+    recipeId: 'neighborhood-soup',
+    crop: 'tomato',
+    count: 3,
+  });
+  world.interact(b, 'contribute', null, { recipeId: 'neighborhood-soup', crop: 'wheat', count: 3 });
+  assert.equal(world.statsOf(a.id).contributed, 3);
+  world.interact(a, 'cook', null, { recipeId: 'neighborhood-soup' });
+  advance(61_000);
+  world.tick(0.016);
+  assert.deepEqual(world.statsOf(a.id).meals, ['Neighborhood Soup']);
+  assert.deepEqual(world.statsOf(b.id).meals, ['Neighborhood Soup']);
+});
+
+test('welcome carries slug, account flag, and story stats', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  world.auth.accounts.set('m@dev.co', { playerId: a.id, createdAt: 'now', sessions: [] });
+  world.interact(a, 'setSlug', null, { slug: 'maple' });
+  const w = world.welcome(a);
+  assert.equal(w.you.slug, 'maple');
+  assert.equal(w.you.hasAccount, true);
+  assert.ok(w.you.stats && Array.isArray(w.you.stats.meals));
+});

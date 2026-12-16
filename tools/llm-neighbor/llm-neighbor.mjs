@@ -161,8 +161,9 @@ function digest() {
   if (state.chat.length) {
     const recent = state.chat.slice(-4);
     lines.push(
-      'Chat history: ' + recent.map((c) => `${c.nickname}: ${c.text}`).join(' / ') +
-      ' — the LAST line is the most recent message; if someone addressed you or asked for something, answer it.'
+      'Chat history: ' +
+        recent.map((c) => `${c.nickname}: ${c.text}`).join(' / ') +
+        ' — the LAST line is the most recent message; if someone addressed you or asked for something, answer it.'
     );
   }
   if (state.notices.length) {

@@ -36,7 +36,27 @@
           placeholder="e.g. Maple"
         />
         <button id="join-btn">Wander in</button>
-        <p class="hint">No accounts. Your nickname and a little token are all you need.</p>
+        <p class="hint">
+          No account needed — but signing in keeps your garden safe across devices.
+        </p>
+        <button id="signin-toggle" class="signin-toggle">
+          📮 Sign in / create account instead
+        </button>
+        <div id="signin-form" hidden>
+          <label for="signin-email">Your email</label>
+          <input
+            id="signin-email"
+            type="email"
+            autocomplete="email"
+            placeholder="you@example.com"
+          />
+          <div id="signin-nick-row" hidden>
+            <label for="signin-nick">Name neighbors will see</label>
+            <input id="signin-nick" type="text" maxlength="20" placeholder="e.g. Grace" />
+          </div>
+          <button id="signin-send">Email me a link 🕊️</button>
+          <p id="signin-status" class="hint"></p>
+        </div>
       </div>
     </div>
 
@@ -314,6 +334,53 @@
       <div id="skin-options" class="chip-row"></div>
       <div class="paint-actions">
         <button id="profile-save">Save ✨</button>
+      </div>
+
+      <div id="account-section">
+        <h3 class="shed-heading">Your account</h3>
+        <div id="account-signed-out" hidden>
+          <p class="hint">
+            Sign in with a magic link to keep your garden across devices, claim a slug, and unlock
+            your story board.
+          </p>
+          <input
+            id="profile-email"
+            type="email"
+            autocomplete="email"
+            placeholder="you@example.com"
+          />
+          <div class="paint-actions">
+            <button id="profile-signin">Email me a link 🕊️</button>
+          </div>
+          <p id="profile-signin-status" class="hint"></p>
+        </div>
+        <div id="account-signed-in" hidden>
+          <label class="profile-label" for="profile-slug">Your public slug</label>
+          <div class="slug-row">
+            <input id="profile-slug" type="text" maxlength="20" placeholder="e.g. grace" />
+            <button id="profile-slug-save">Claim</button>
+          </div>
+          <div class="paint-actions">
+            <button id="profile-slug-copy">🔗 Copy profile link</button>
+          </div>
+          <p class="hint">Friends who open your link join right next to you.</p>
+        </div>
+      </div>
+
+      <div id="story-section">
+        <h3 class="shed-heading">Your story 📖</h3>
+        <div id="story-stats" class="story-stats"></div>
+        <div id="story-meals"></div>
+        <div class="story-cols">
+          <div>
+            <h4 class="story-h">Neighbors who helped you</h4>
+            <ul id="story-helped-by" class="story-list"></ul>
+          </div>
+          <div>
+            <h4 class="story-h">Neighbors you've helped</h4>
+            <ul id="story-helped" class="story-list"></ul>
+          </div>
+        </div>
       </div>
       <button class="close-sheet">Close</button>
     </div>

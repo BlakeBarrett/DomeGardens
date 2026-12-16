@@ -74,7 +74,10 @@ test('cook flow: start when cookable, finishes into cookbook, board resets', () 
   assert.deepEqual(b.finishCooks(T0 + 1000), []);
   // Finished.
   const done = b.finishCooks(T0 + 61_000);
-  assert.deepEqual(done, ['neighborhood-soup']);
+  assert.deepEqual(
+    done.map((d) => d.recipeId),
+    ['neighborhood-soup']
+  );
   assert.equal(b.cookbook.length, 1);
   assert.deepEqual(b.cookbook[0].contributors.sort(), [1, 2]);
   // Board reset: contributions cleared.
