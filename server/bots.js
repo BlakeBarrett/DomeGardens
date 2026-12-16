@@ -113,6 +113,29 @@ export class Bot {
         return ing && ing.have < ing.need;
       });
 
+    // 0) Market: bot neighbors keep the stalls alive. They take the pledge
+    //    once, then list a couple of surplus crops whenever their basket is
+    //    fuller than they can share on their own. Checked early so garden
+    //    tending doesn't starve the market.
+    const market = w.market;
+    if (!market.producer(this.player.id).pledged) {
+      market.pledge(this.player.id);
+      return;
+    }
+    if (roll < 0.5) {
+      const inv = w.inventoryOf(this.player.id);
+      const myListings = [...market.listings.values()].filter(
+        (l) => l.producerId === this.player.id
+      );
+      if (myListings.length < 2) {
+        const surplus = CROP_IDS.find((c) => inv[c] > 3);
+        if (surplus) {
+          market.list(this.player.id, surplus, Math.min(2, inv[surplus] - 2));
+          return;
+        }
+      }
+    }
+
     // 1) Tend the garden if anything needs it.
     const plot = w.plotOf(this.player.id);
     if (plot) {
