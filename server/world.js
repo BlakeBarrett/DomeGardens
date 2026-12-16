@@ -30,6 +30,7 @@ import {
   makeItems,
   itemsLoad,
   itemsSnapshot,
+  needsStarterKit,
 } from './items.js';
 
 const PLOT_RING_RADIUS = 15;
@@ -107,7 +108,11 @@ export class World extends EventEmitter {
       this.items.set(player.id, starterKit(makeItems()));
     }
     if (!this.items.has(player.id)) this.items.set(player.id, makeItems());
-    refreshRation(this.items.get(player.id), this.now());
+    const items = this.items.get(player.id);
+    // Pre-shed neighbors (or anyone who somehow ended up with nothing) get a
+    // one-time kit so the garden is never gated behind knowing about the shed.
+    if (needsStarterKit(items)) starterKit(items);
+    refreshRation(items, this.now());
     // Ensure an avatar exists: new players spawn in front of their dome facing
     // the commons; returning players reappear where their plot is.
     if (!this.avatars.has(player.id)) {

@@ -22,6 +22,7 @@ export function makeItems() {
     tools: { can: 0, shovel: 0 },
     rationDay: null,
     rationTaken: Object.fromEntries(CROP_IDS.map((c) => [c, 0])),
+    kitted: false,
   };
 }
 
@@ -29,7 +30,16 @@ export function starterKit(items) {
   for (const c of CROP_IDS) items.seeds[c] = 2;
   items.tools.can = 1;
   items.tools.shovel = 1;
+  items.kitted = true;
   return items;
+}
+
+/** True when a neighbor has nothing to garden with and never got a kit —
+ *  e.g. players who joined before the shed existed. They get one, once. */
+export function needsStarterKit(items) {
+  if (items.kitted) return false;
+  const hasSeed = CROP_IDS.some((c) => (items.seeds[c] || 0) > 0);
+  return !hasSeed && !items.tools.can && !items.tools.shovel;
 }
 
 /** Roll the daily seed ration over if it's a new day. */
@@ -96,6 +106,7 @@ export function itemsLoad(saved) {
     fresh.tools[t] = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
   }
   fresh.rationDay = typeof saved.rationDay === 'string' ? saved.rationDay : null;
+  fresh.kitted = saved.kitted === true;
   for (const c of CROP_IDS) {
     const n = Number(saved.rationTaken?.[c]);
     fresh.rationTaken[c] = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;

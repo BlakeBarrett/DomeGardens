@@ -11,8 +11,10 @@ import {
   refreshRation,
   itemsLoad,
   itemsSnapshot,
+  needsStarterKit,
   DAILY_SEED_RATION,
 } from '../server/items.js';
+import { CROP_IDS } from '../shared/crops.js';
 
 const DAY = 24 * 3600 * 1000;
 const T0 = Date.UTC(2026, 11, 16, 12, 0, 0);
@@ -68,6 +70,20 @@ test('refreshRation rolls over on a new day only', () => {
   assert.equal(items.rationTaken.carrot, 1);
   refreshRation(items, T0 + DAY); // new day
   assert.equal(items.rationTaken.carrot, 0);
+});
+
+test('needsStarterKit: only for kitless, empty-handed neighbors', () => {
+  assert.equal(needsStarterKit(makeItems()), true);
+  const kitted = starterKit(makeItems());
+  assert.equal(needsStarterKit(kitted), false);
+  // Emptied out but already kitted: no repeat gift.
+  kitted.seeds = Object.fromEntries(CROP_IDS.map((c) => [c, 0]));
+  kitted.tools = { can: 0, shovel: 0 };
+  assert.equal(needsStarterKit(kitted), false);
+  // Someone holding a single seed doesn't need one.
+  const almost = makeItems();
+  almost.seeds.wheat = 1;
+  assert.equal(needsStarterKit(almost), false);
 });
 
 test('snapshot/load round-trip sanitizes', () => {
