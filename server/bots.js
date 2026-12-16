@@ -99,6 +99,20 @@ export class Bot {
     this.nextThinkAt = now + 4000 + Math.random() * 8000;
     const roll = Math.random();
 
+    // Recipe boards in progress (started, not cooking, not yet cookable).
+    // Computed up front: garden-tending and sharing both defer to them.
+    const active = [];
+    for (const recipe of RECIPES) {
+      const prog = w.recipes.progress(recipe.id, now);
+      if (!prog || prog.cooking || prog.cookable || prog.gardens < 1) continue;
+      active.push({ recipe, prog });
+    }
+    const boardNeeds = (crop) =>
+      active.find((a) => {
+        const ing = a.prog.ingredients.find((i) => i.crop === crop);
+        return ing && ing.have < ing.need;
+      });
+
     // 1) Tend the garden if anything needs it.
     const plot = w.plotOf(this.player.id);
     if (plot) {
@@ -109,7 +123,27 @@ export class Bot {
         const cell = plot.cells[i];
         w.interact(this.player, 'harvest', { cell: i }, {});
         events.push({ type: 'botAction', nickname: this.player.nickname, action: 'harvest' });
-        // Sometimes share the surplus with a neighbor right away.
+        // Surplus goes to an in-progress board first; gifting comes second.
+        const board = boardNeeds(cell.crop);
+        if (board && inv[cell.crop] > 0) {
+          const ing = board.prog.ingredients.find((x) => x.crop === cell.crop);
+          const count = Math.min(ing.need - ing.have, inv[cell.crop], 2);
+          if (
+            w.interact(this.player, 'contribute', null, {
+              recipeId: board.recipe.id,
+              crop: cell.crop,
+              count,
+            }).ok
+          ) {
+            events.push({
+              type: 'botAction',
+              nickname: this.player.nickname,
+              action: 'contribute',
+              recipeId: board.recipe.id,
+            });
+            return;
+          }
+        }
         if (Math.random() < 0.4 && inv[cell.crop] > 3) {
           const others = [...w.plots.keys()].filter((id) => id !== this.player.id);
           if (others.length) {
@@ -135,14 +169,13 @@ export class Bot {
       }
     }
 
-    // 2) Contribute to a recipe that is close but not complete (bots fill gaps,
-    //    they don't lead — only when ≥1 garden already contributed). Two kinds
-    //    of gap:
-    //    a) missing ingredients the bot can supply, or
-    //    b) ingredients complete but the *garden count* is short — the bot
-    //       drops off one extra so a solo player is never stuck waiting.
-    //    Garden gaps get priority: they are checked on every think, and a bot
-    //    will even harvest a ready crop from its own garden to help.
+    // 2) Help with whatever is being prepared. If any recipe board has
+    //    contributions but is not yet cookable, neighbors actively join in:
+    //    a) garden-count gap → drop off one extra of any needed crop;
+    //    b) missing ingredients → supply from inventory, or harvest a ready
+    //       crop of that type from the bot's own garden;
+    //    c) nothing on hand → plant seeds of a needed crop for later.
+    //    Bots never *start* a board alone (gardens >= 1 first).
     const inv = w.inventoryOf(this.player.id);
     const helpWith = (recipeId, crop, count) => {
       const res = w.interact(this.player, 'contribute', null, { recipeId, crop, count });
@@ -157,48 +190,69 @@ export class Bot {
       }
       return false;
     };
-    const wantsRecipeHelp = Math.random() < 0.5 || roll < 0.25;
-    if (wantsRecipeHelp) {
-      for (const recipe of RECIPES) {
-        const prog = w.recipes.progress(recipe.id, now);
-        if (!prog || prog.cooking) continue;
-        if (prog.gardens < 1) continue; // never start a recipe alone
+    const harvestNeeded = (neededCrops) => {
+      const myPlot = w.plotOf(this.player.id);
+      if (!myPlot) return null;
+      const ready = w.readyCells(this.player.id, now);
+      const idx = ready.find((i) => neededCrops.includes(myPlot.cells[i].crop));
+      if (idx === undefined) return null;
+      const crop = myPlot.cells[idx].crop;
+      w.interact(this.player, 'harvest', { cell: idx }, {});
+      return crop;
+    };
+    if (active.length && Math.random() < 0.85) {
+      for (const { recipe, prog } of active) {
+        const needed = prog.ingredients.map((i) => i.crop);
         const ingredientsMet = prog.ingredients.every((i) => i.have >= i.need);
-        const gardenGap = ingredientsMet && prog.gardens < prog.effectiveMinGardens;
-        if (gardenGap) {
-          const needed = prog.ingredients.map((i) => i.crop);
+        // a) garden-count gap
+        if (ingredientsMet && prog.gardens < prog.effectiveMinGardens) {
           let crop = needed.find((c) => inv[c] > 0);
-          if (!crop) {
-            // Harvest a needed crop that is ready in the bot's own garden.
-            const ready = w.readyCells(this.player.id, now);
-            const cell = ready
-              .map((i) => w.plotOf(this.player.id).cells[i])
-              .find((c) => needed.includes(c.crop));
-            if (cell) {
-              const idx = w.plotOf(this.player.id).cells.indexOf(cell);
-              w.interact(this.player, 'harvest', { cell: idx }, {});
-              crop = cell.crop;
-            }
-          }
-          if (crop && helpWith(recipe.id, crop, 1)) return; // generous overfill is fine
+          if (!crop) crop = harvestNeeded(needed);
+          if (crop && helpWith(recipe.id, crop, 1)) return; // overfill is fine
         }
-        if (roll < 0.25) {
-          const missing = prog.ingredients.find((i) => i.have < i.need && inv[i.crop] > 0);
-          if (missing) {
-            const count = Math.min(missing.need - missing.have, inv[missing.crop], 2);
-            if (helpWith(recipe.id, missing.crop, count)) return;
+        // b) missing ingredients
+        for (const ing of prog.ingredients) {
+          if (ing.have >= ing.need) continue;
+          if (inv[ing.crop] > 0) {
+            const count = Math.min(ing.need - ing.have, inv[ing.crop], 2);
+            if (helpWith(recipe.id, ing.crop, count)) return;
+          }
+          const harvested = harvestNeeded([ing.crop]);
+          if (harvested && helpWith(recipe.id, ing.crop, 1)) return;
+        }
+        // c) plant seeds of a needed crop so the board gets fed later
+        const items = w.itemsOf(this.player.id);
+        const myPlot = w.plotOf(this.player.id);
+        if (myPlot) {
+          const empty = myPlot.cells.findIndex((c) => !c.crop);
+          const seedCrop = needed.find(
+            (c) => (items.seeds[c] || 0) > 0 && !myPlot.cells.some((cell) => cell.crop === c)
+          );
+          if (seedCrop && empty >= 0) {
+            if (w.interact(this.player, 'plant', { cell: empty }, { crop: seedCrop }).ok) return;
           }
         }
       }
     }
 
     // 3) Walk to the commons and donate, or visit a neighbor, or emote.
+    //    If an in-progress board still needs a crop the bot carries, the
+    //    board comes first — gifting can wait.
     if (roll < 0.55) {
       this.goTo((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, (now2, ev) => {
-        const inv = w.inventoryOf(this.player.id);
-        const crop = CROP_IDS.find((c) => inv[c] > 0);
+        const inv2 = w.inventoryOf(this.player.id);
+        const crop = CROP_IDS.find((c) => inv2[c] > 0);
         if (crop) {
-          w.interact(this.player, 'donate', null, { crop, count: Math.min(2, inv[crop]) });
+          const board = active.find((a) => {
+            const ing = a.prog.ingredients.find((i) => i.crop === crop);
+            return ing && ing.have < ing.need;
+          });
+          if (board) {
+            const ing = board.prog.ingredients.find((i) => i.crop === crop);
+            const count = Math.min(ing.need - ing.have, inv2[crop], 2);
+            if (helpWith(board.recipe.id, crop, count)) return;
+          }
+          w.interact(this.player, 'donate', null, { crop, count: Math.min(2, inv2[crop]) });
           ev.push({ type: 'botAction', nickname: this.player.nickname, action: 'donate' });
         } else if (now2 > this.emoteCooldown) {
           this.emoteCooldown = now2 + 20000;
