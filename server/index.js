@@ -643,6 +643,8 @@ wss.on('connection', (ws) => {
         // themselves (and it would clobber their welcome toast).
         broadcast((c) => c !== ws, {
           t: MSG.NOTICE,
+          key: 'notice.wanderedIn',
+          params: { who: player.nickname },
           text: `${player.nickname} wandered in. 🌱`,
         });
       }
@@ -913,6 +915,8 @@ setInterval(() => {
         if (ev.action === 'donate' || ev.action === 'contribute') {
           broadcast(() => true, {
             t: MSG.NOTICE,
+            key: 'notice.helpingCommons',
+            params: { who: ev.nickname },
             text: `${ev.nickname} is helping at the commons. 💛`,
           });
         }
@@ -951,7 +955,9 @@ world.on('feastEnded', ({ recipeId }) =>
     cookbook: world.recipes.cookbook,
   })
 );
-world.on('notice', ({ text }) => broadcast(() => true, { t: MSG.NOTICE, text }));
+world.on('notice', ({ key, params, text }) =>
+  broadcast(() => true, { t: MSG.NOTICE, key, params, text })
+);
 world.on('marketChanged', () => broadcastMarketState());
 world.on('bushels', ({ playerId, amount, act }) => {
   // Balance changes go only to the earner (bots earn constantly; no need to

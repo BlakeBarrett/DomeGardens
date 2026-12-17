@@ -11,9 +11,13 @@ import {
   PRONOUN_CHOICES,
 } from '../shared/protocol.js';
 import { loadIdentity, saveIdentity } from './net.js';
-import { HONOR_CODE } from '../shared/market.js';
+import { t, getLang, setLang, applyToDom, LANGS, content, recipeDesc } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
+
+// Localized content names (shared/ data stays English; the UI translates).
+const cropName = (c) => content('crop', c, c);
+const recipeName = (id, fallback) => content('recipe', id, fallback);
 
 const escapeText = (s) =>
   String(s)
@@ -45,6 +49,8 @@ export class UI {
     this.bindActionBar();
     this.buildCropPicker();
     this.buildPalette();
+    applyToDom();
+    document.documentElement.lang = getLang();
   }
 
   // --- join ---
@@ -61,19 +67,54 @@ export class UI {
     $('join-btn').addEventListener('click', go);
     input.addEventListener('keydown', (e) => e.key === 'Enter' && go());
 
-    // Sign-in / create-account flow (magic link).
-    $('signin-toggle').addEventListener('click', () => {
-      const form = $('signin-form');
-      form.hidden = !form.hidden;
-      // A brand-new neighbor needs a name; returning ones may already have one.
-      $('signin-nick-row').hidden = !!nickname;
-    });
-    $('signin-send').addEventListener('click', () =>
-      this.requestSignIn('signin-email', 'signin-nick', 'signin-status')
-    );
-    $('signin-email').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') this.requestSignIn('signin-email', 'signin-nick', 'signin-status');
-    });
+    // Distinct paths: Sign in (email only) vs Create account (name + email).
+    $('choice-signin').addEventListener('click', () => this.showAuthMode('signin'));
+    $('choice-signup').addEventListener('click', () => this.showAuthMode('signup'));
+    $('auth-back').addEventListener('click', () => this.showGuestMode());
+    const send = () => this.requestSignIn('signin-email', 'signin-nick', 'signin-status');
+    $('signin-send').addEventListener('click', send);
+    for (const id of ['signin-email', 'signin-nick']) {
+      $(id).addEventListener('keydown', (e) => e.key === 'Enter' && send());
+    }
+    this.renderLangPickers();
+  }
+
+  showAuthMode(mode) {
+    const signin = mode === 'signin';
+    $('join-guest-mode').hidden = true;
+    $('join-auth-mode').hidden = false;
+    $('auth-mode-title').textContent = t(signin ? 'join.signInTitle' : 'join.signUpTitle');
+    $('auth-mode-hint').textContent = t(signin ? 'join.signInHint' : 'join.signUpHint');
+    // Sign-up needs a name; sign-in uses the name the account already has.
+    $('auth-nick-row').hidden = signin;
+    $('signin-send').textContent = t(signin ? 'join.signInBtn' : 'join.signUpBtn');
+    $('signin-status').textContent = '';
+    (signin ? $('signin-email') : $('signin-nick')).focus();
+  }
+
+  showGuestMode() {
+    $('join-auth-mode').hidden = true;
+    $('join-guest-mode').hidden = false;
+  }
+
+  /** Language chips on the join card + profile panel. */
+  renderLangPickers() {
+    for (const elId of ['join-lang', 'profile-lang']) {
+      const el = $(elId);
+      if (!el) continue;
+      el.innerHTML = '';
+      for (const l of LANGS) {
+        const chip = document.createElement('button');
+        chip.className = 'pick-chip' + (getLang() === l.id ? ' picked' : '');
+        chip.textContent = l.flag ? `${l.flag} ${l.label}` : l.label;
+        chip.addEventListener('click', () => {
+          setLang(l.id);
+          document.documentElement.lang = l.id;
+          this.renderLangPickers();
+        });
+        el.appendChild(chip);
+      }
+    }
   }
 
   async requestSignIn(emailId, nickId, statusId) {
@@ -82,15 +123,13 @@ export class UI {
     const nickname = nickEl && !nickEl.closest('[hidden]') ? nickEl.value.trim() : null;
     const status = $(statusId);
     if (!email) {
-      status.textContent = 'Pop your email in first. 📮';
+      status.textContent = t('auth.needEmail');
       return;
     }
-    status.textContent = 'Sending…';
+    status.textContent = t('auth.sending');
     const res = await this.h.onSignInRequest({ email, nickname });
     if (res?.ok) {
-      status.textContent = res.dev
-        ? 'Dev mode: the link is in the server log. (Set RESEND_API_KEY for real email.)'
-        : 'Link sent! Check your inbox — it works once, for 15 minutes. 💌';
+      status.textContent = res.dev ? t('auth.sentDev') : t('auth.sent');
     } else {
       status.textContent = '';
     }
@@ -113,10 +152,10 @@ export class UI {
     localStorage.setItem('dg-onboarded', '1');
     setTimeout(() => this.openSheet('help-panel'), 900);
     const hints = [
-      'Walk with the 🚶 pad (bottom-left), or WASD on a keyboard.',
-      'Drag anywhere else to look around — 🧭 eases you home. 🎥',
-      'Tap a garden square to plant, water, or harvest. 🌱',
-      'Your dome flies the gold flag. Paint it with 🎨 Dome!',
+      t('toast.walkPad'),
+      t('toast.lookAround'),
+      t('toast.tapSquare'),
+      t('toast.paintDome'),
     ];
     let i = 0;
     const next = () => {
@@ -196,11 +235,11 @@ export class UI {
     });
     $('profile-slug-copy').addEventListener('click', async () => {
       const slug = ($('profile-slug').value || this.me?.slug || '').trim();
-      if (!slug) return this.toast('Claim a slug first! 🌱');
+      if (!slug) return this.toast(t('market.claimFirst'));
       const link = `${location.origin}/u/${slug}`;
       try {
         await navigator.clipboard.writeText(link);
-        this.toast('Profile link copied — go make a friend! 🔗');
+        this.toast(t('market.copied'));
       } catch {
         this.toast(link);
       }
@@ -224,7 +263,7 @@ export class UI {
     for (const c of DOME_COLORS) {
       const btn = document.createElement('button');
       btn.className = 'crop-btn palette-btn';
-      btn.innerHTML = `<span class="swatch" style="background:${c.hex}"></span>${c.name}`;
+      btn.innerHTML = `<span class="swatch" style="background:${c.hex}"></span>${content('domeColor', c.id, c.name)}`;
       btn.addEventListener('click', () => this.h.onPaintDome?.(c.hex));
       options.appendChild(btn);
     }
@@ -262,20 +301,20 @@ export class UI {
       if (s > 0) {
         const chip = document.createElement('span');
         chip.className = 'inv-chip seed-chip';
-        chip.textContent = `🌰 ${CROPS[crop].name} seeds ×${s}`;
+        chip.textContent = t('inv.seeds', { crop: cropName(crop), n: s });
         bar.appendChild(chip);
       }
     }
     if ((items.tools?.can || 0) > 0) {
       const chip = document.createElement('span');
       chip.className = 'inv-chip';
-      chip.textContent = '🚿 can';
+      chip.textContent = t('inv.can');
       bar.appendChild(chip);
     }
     if ((items.tools?.shovel || 0) > 0) {
       const chip = document.createElement('span');
       chip.className = 'inv-chip';
-      chip.textContent = '⛏️ shovel';
+      chip.textContent = t('inv.shovel');
       bar.appendChild(chip);
     }
     for (const crop of CROP_IDS) {
@@ -283,13 +322,13 @@ export class UI {
       if (n <= 0) continue;
       const chip = document.createElement('span');
       chip.className = 'inv-chip';
-      chip.innerHTML = `<span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#${CROPS[crop].color.toString(16).padStart(6, '0')};margin-right:4px;"></span>${CROPS[crop].name} ×${n}`;
+      chip.innerHTML = `<span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#${CROPS[crop].color.toString(16).padStart(6, '0')};margin-right:4px;"></span>${cropName(crop)} ×${n}`;
       bar.appendChild(chip);
     }
     if (!bar.children.length) {
       const chip = document.createElement('span');
       chip.className = 'inv-chip';
-      chip.textContent = '🧺 basket empty — the shed has seeds!';
+      chip.textContent = t('inv.basketEmpty');
       bar.appendChild(chip);
     }
   }
@@ -307,10 +346,10 @@ export class UI {
       row.className = 'commons-row';
       row.innerHTML = `
         <span class="swatch" style="background:#${CROPS[crop].color.toString(16).padStart(6, '0')}"></span>
-        ${CROPS[crop].name} seeds
-        <span class="count">you hold ${held}</span>`;
+        ${t('shed.cropSeeds', { crop: cropName(crop) })}
+        <span class="count">${t('shed.youHold', { n: held })}</span>`;
       const btn = document.createElement('button');
-      btn.textContent = left > 0 ? `Take (${left} left today)` : 'Ration restocks tomorrow';
+      btn.textContent = left > 0 ? t('shed.take', { n: left }) : t('shed.restock');
       btn.disabled = left <= 0;
       btn.addEventListener('click', () => this.h.onInteract('shed', { item: `seed:${crop}` }));
       row.appendChild(btn);
@@ -318,16 +357,16 @@ export class UI {
     }
     const toolsEl = $('shed-tools');
     toolsEl.innerHTML = '';
-    for (const [tool, label, icon] of [
-      ['can', 'Watering can', '🚿'],
-      ['shovel', 'Shovel', '⛏️'],
+    for (const [tool, labelKey, icon] of [
+      ['can', 'shed.toolCan', '🚿'],
+      ['shovel', 'shed.toolShovel', '⛏️'],
     ]) {
       const held = items.tools?.[tool] || 0;
       const row = document.createElement('div');
       row.className = 'commons-row';
-      row.innerHTML = `${icon} ${label} <span class="count">${held > 0 ? 'you have one 💛' : 'none yet'}</span>`;
+      row.innerHTML = `${icon} ${t(labelKey)} <span class="count">${held > 0 ? t('shed.youHave') : t('shed.noneYet')}</span>`;
       const btn = document.createElement('button');
-      btn.textContent = held > 0 ? 'Borrow another' : 'Borrow (free, always)';
+      btn.textContent = held > 0 ? t('shed.borrowAnother') : t('shed.borrow');
       btn.addEventListener('click', () => this.h.onInteract('shed', { item: `tool:${tool}` }));
       row.appendChild(btn);
       toolsEl.appendChild(row);
@@ -359,7 +398,7 @@ export class UI {
     for (const line of this.market.bulletin || []) {
       const div = document.createElement('div');
       div.className = 'bulletin-line';
-      div.textContent = line;
+      div.textContent = line?.key ? t(line.key, line.params || {}) : line?.text ?? line;
       bulletin.appendChild(div);
     }
     this.renderStall();
@@ -375,8 +414,9 @@ export class UI {
       el.innerHTML = '';
       return;
     }
-    el.innerHTML = `<span class="bushel-balance">🌾 ${you.bushels} bushels</span>
-      <span class="steward-badge" title="${you.helps} helping acts">${you.certificate.badge} ${you.certificate.name} steward</span>`;
+    const tierName = content('tier', you.certificate.id, you.certificate.name);
+    el.innerHTML = `<span class="bushel-balance">${t('market.bushels', { n: you.bushels })}</span>
+      <span class="steward-badge" title="${t('market.helpingActs', { n: you.helps })}">${you.certificate.badge} ${t('market.steward', { tier: tierName })}</span>`;
   }
 
   renderStall() {
@@ -387,14 +427,14 @@ export class UI {
     if (!you.isProducer) {
       const btn = document.createElement('button');
       btn.className = 'market-pledge-btn';
-      btn.textContent = '🏪 Set up my stall (take the pledge)';
+      btn.textContent = t('market.pledgeBtn');
       btn.addEventListener('click', () => {
         const lines = $('pledge-lines');
         lines.innerHTML = '';
-        for (const line of HONOR_CODE) {
+        for (const key of ['pledge.line1', 'pledge.line2', 'pledge.line3']) {
           const div = document.createElement('div');
           div.className = 'pledge-line';
-          div.textContent = `🌱 ${line}`;
+          div.textContent = `🌱 ${t(key)}`;
           lines.appendChild(div);
         }
         this.openSheet('pledge-panel');
@@ -412,7 +452,7 @@ export class UI {
       const held = this.inventory?.[crop] || 0;
       const chip = document.createElement('button');
       chip.className = 'pick-chip' + (chosen === crop ? ' picked' : '');
-      chip.innerHTML = `<span class="swatch" style="background:#${CROPS[crop].color.toString(16).padStart(6, '0')}"></span> ${CROPS[crop].name} (${held})`;
+      chip.innerHTML = `<span class="swatch" style="background:#${CROPS[crop].color.toString(16).padStart(6, '0')}"></span> ${cropName(crop)} (${held})`;
       chip.disabled = held < 1;
       chip.addEventListener('click', () => {
         chosen = crop;
@@ -427,17 +467,17 @@ export class UI {
       const price = this.market.prices?.[chosen] || 0;
       let qty = 1;
       const label = document.createElement('span');
-      label.textContent = `${qty} × ${CROPS[chosen].name} = ${qty * price} 🌾`;
       const refresh = () => {
-        label.textContent = `${qty} × ${CROPS[chosen].name} = ${qty * price} 🌾`;
+        label.textContent = t('market.wheatX', { n: qty, crop: cropName(chosen), price: qty * price });
       };
+      refresh();
       const minus = document.createElement('button');
       minus.textContent = '−';
       const plus = document.createElement('button');
       plus.textContent = '+';
       const listBtn = document.createElement('button');
       listBtn.className = 'takeback-btn';
-      listBtn.textContent = 'List at my stall';
+      listBtn.textContent = t('market.listBtn');
       listBtn.addEventListener('click', () => {
         this.h.onMarket?.({ action: 'list', crop: chosen, count: qty });
         chosen = null;
@@ -455,7 +495,7 @@ export class UI {
     } else {
       const hint = document.createElement('div');
       hint.className = 'dropoff-label';
-      hint.textContent = 'Pick a crop from your basket to list it.';
+      hint.textContent = t('market.pickCrop');
       form.appendChild(hint);
     }
     el.appendChild(form);
@@ -464,15 +504,15 @@ export class UI {
     if (you.myListings?.length) {
       const head = document.createElement('div');
       head.className = 'shed-heading';
-      head.textContent = 'My listings';
+      head.textContent = t('market.myListings');
       el.appendChild(head);
       for (const l of you.myListings) {
         const row = document.createElement('div');
         row.className = 'commons-row';
         row.innerHTML = `<span class="swatch" style="background:#${CROPS[l.crop].color.toString(16).padStart(6, '0')}"></span>
-          ${CROPS[l.crop].name} ×${l.count} — ${l.price} 🌾 each`;
+          ${t('market.row', { crop: cropName(l.crop), count: l.count, price: l.price })}`;
         const btn = document.createElement('button');
-        btn.textContent = 'Unlist';
+        btn.textContent = t('market.unlist');
         btn.addEventListener('click', () =>
           this.h.onMarket?.({ action: 'unlist', listingId: l.id })
         );
@@ -485,20 +525,25 @@ export class UI {
     if (you.incoming?.length) {
       const head = document.createElement('div');
       head.className = 'shed-heading';
-      head.textContent = 'Incoming orders';
+      head.textContent = t('market.incoming');
       el.appendChild(head);
       for (const o of you.incoming) {
         const row = document.createElement('div');
         row.className = 'commons-row';
-        row.innerHTML = `🧺 ${o.buyerName} wants ${o.count} ${o.crop} (${o.price} 🌾)`;
+        row.innerHTML = t('market.orderWants', {
+          buyer: o.buyerName,
+          count: o.count,
+          crop: cropName(o.crop),
+          price: o.price,
+        });
         if (o.status === 'ordered') {
           const deliver = document.createElement('button');
-          deliver.textContent = 'Deliver 🚶';
+          deliver.textContent = t('market.deliver');
           deliver.addEventListener('click', () =>
             this.h.onMarket?.({ action: 'deliver', orderId: o.id })
           );
           const cancel = document.createElement('button');
-          cancel.textContent = 'Cancel + refund';
+          cancel.textContent = t('market.cancelRefund');
           cancel.addEventListener('click', () =>
             this.h.onMarket?.({ action: 'cancelOrder', orderId: o.id })
           );
@@ -506,7 +551,7 @@ export class UI {
         } else {
           const tag = document.createElement('span');
           tag.className = 'count';
-          tag.textContent = o.status === 'delivered' ? 'delivered ✅' : 'cancelled ↩️';
+          tag.textContent = o.status === 'delivered' ? t('market.delivered') : t('market.cancelled');
           row.appendChild(tag);
         }
         el.appendChild(row);
@@ -519,19 +564,18 @@ export class UI {
     el.innerHTML = '';
     const listings = (this.market?.public || []).filter((l) => l.producerId !== this.meId);
     if (!listings.length) {
-      el.innerHTML =
-        '<div class="dropoff-label">The stalls are empty right now — be the first!</div>';
+      el.innerHTML = `<div class="dropoff-label">${t('market.stallsEmpty')}</div>`;
       return;
     }
     for (const l of listings) {
       const row = document.createElement('div');
       row.className = 'commons-row';
       row.innerHTML = `<span class="swatch" style="background:#${CROPS[l.crop].color.toString(16).padStart(6, '0')}"></span>
-        ${CROPS[l.crop].name} ×${l.count} — ${l.price} 🌾 each
+        ${t('market.row', { crop: cropName(l.crop), count: l.count, price: l.price })}
         <span class="count" title="${l.producerName}">${l.certificate.badge} ${l.producerName}</span>`;
       const inCart = this.cart.get(l.id);
       const btn = document.createElement('button');
-      btn.textContent = inCart ? `In basket (${inCart.qty})` : 'Add to basket';
+      btn.textContent = inCart ? t('market.inBasket', { n: inCart.qty }) : t('market.addToBasket');
       btn.addEventListener('click', () => this.addToBasket(l));
       row.appendChild(btn);
       el.appendChild(row);
@@ -541,7 +585,7 @@ export class UI {
   addToBasket(listing) {
     const existing = this.cart.get(listing.id);
     if (existing) {
-      if (existing.qty >= listing.count) return this.toast('That is all they have!');
+      if (existing.qty >= listing.count) return this.toast(t('market.allTheyHave'));
       existing.qty += 1;
     } else {
       this.cart.set(listing.id, { listing, qty: 1 });
@@ -557,13 +601,17 @@ export class UI {
     let total = 0;
     const head = document.createElement('div');
     head.className = 'shed-heading';
-    head.textContent = 'My basket';
+    head.textContent = t('market.myBasket');
     el.appendChild(head);
     for (const [id, { listing, qty }] of this.cart) {
       total += listing.price * qty;
       const row = document.createElement('div');
       row.className = 'commons-row';
-      row.innerHTML = `${CROPS[listing.crop].name} ×${qty} — ${listing.price * qty} 🌾`;
+      row.innerHTML = t('market.basketRow', {
+        crop: cropName(listing.crop),
+        qty,
+        price: listing.price * qty,
+      });
       const minus = document.createElement('button');
       minus.textContent = '−';
       minus.addEventListener('click', () => {
@@ -578,9 +626,9 @@ export class UI {
     const totalRow = document.createElement('div');
     totalRow.className = 'commons-row';
     const you = this.market?.you;
-    totalRow.innerHTML = `<b>Total: ${total} 🌾</b> <span class="count">(you have ${you?.bushels ?? 0})</span>`;
+    totalRow.innerHTML = `<b>${t('market.total', { n: total })}</b> <span class="count">${t('market.youHave', { n: you?.bushels ?? 0 })}</span>`;
     const orderBtn = document.createElement('button');
-    orderBtn.textContent = 'Place order';
+    orderBtn.textContent = t('market.placeOrder');
     orderBtn.disabled = total > (you?.bushels ?? 0);
     orderBtn.addEventListener('click', () => {
       for (const [id, { qty }] of this.cart) {
@@ -599,7 +647,7 @@ export class UI {
     el.innerHTML = '';
     const orders = this.market?.you?.orders || [];
     if (!orders.length) {
-      el.innerHTML = '<div class="dropoff-label">No orders yet — the stalls await.</div>';
+      el.innerHTML = `<div class="dropoff-label">${t('market.noOrders')}</div>`;
       return;
     }
     for (const o of orders) {
@@ -607,11 +655,16 @@ export class UI {
       row.className = 'commons-row';
       const status =
         o.status === 'delivered'
-          ? 'delivered ✅'
+          ? t('market.delivered')
           : o.status === 'cancelled'
-            ? 'refunded ↩️'
-            : 'waiting for delivery…';
-      row.innerHTML = `${CROPS[o.crop].name} ×${o.count} from ${o.producerName} — ${o.price} 🌾 <span class="count">${status}</span>`;
+            ? t('market.cancelled')
+            : t('market.waiting');
+      row.innerHTML = `${t('market.orderRow', {
+        crop: cropName(o.crop),
+        count: o.count,
+        producer: o.producerName,
+        price: o.price,
+      })} <span class="count">${status}</span>`;
       el.appendChild(row);
     }
   }
@@ -620,7 +673,7 @@ export class UI {
   openGift(targetId, targetName) {
     this.giftTargetId = targetId;
     this.giftTargetName = targetName;
-    $('gift-title').textContent = `Share with ${targetName}`;
+    $('gift-title').textContent = t('gift.title', { name: targetName });
     this.renderGifts(targetId, targetName);
     this.openSheet('gift-panel');
   }
@@ -636,9 +689,9 @@ export class UI {
         any = true;
         const row = document.createElement('div');
         row.className = 'commons-row';
-        row.innerHTML = `<span class="swatch" style="background:#${CROPS[crop].color.toString(16).padStart(6, '0')}"></span>${CROPS[crop].name} ×${n}`;
+        row.innerHTML = `<span class="swatch" style="background:#${CROPS[crop].color.toString(16).padStart(6, '0')}"></span>${cropName(crop)} ×${n}`;
         const btn = document.createElement('button');
-        btn.textContent = 'Gift 1';
+        btn.textContent = t('gift.one');
         btn.addEventListener('click', () =>
           this.h.onInteract('gift', { toId: targetId, gift: { type: 'crop', crop }, count: 1 })
         );
@@ -650,9 +703,9 @@ export class UI {
         any = true;
         const row = document.createElement('div');
         row.className = 'commons-row';
-        row.innerHTML = `🌰 ${CROPS[crop].name} seeds ×${s}`;
+        row.innerHTML = t('inv.seeds', { crop: cropName(crop), n: s });
         const btn = document.createElement('button');
-        btn.textContent = 'Gift 1 seed';
+        btn.textContent = t('gift.oneSeed');
         btn.addEventListener('click', () =>
           this.h.onInteract('gift', {
             toId: targetId,
@@ -664,18 +717,18 @@ export class UI {
         list.appendChild(row);
       }
     }
-    for (const [tool, label, icon] of [
-      ['can', 'Watering can', '🚿'],
-      ['shovel', 'Shovel', '⛏️'],
+    for (const [tool, labelKey, icon] of [
+      ['can', 'shed.toolCan', '🚿'],
+      ['shovel', 'shed.toolShovel', '⛏️'],
     ]) {
       const n = items.tools?.[tool] || 0;
       if (n > 0) {
         any = true;
         const row = document.createElement('div');
         row.className = 'commons-row';
-        row.innerHTML = `${icon} ${label}`;
+        row.innerHTML = `${icon} ${t(labelKey)}`;
         const btn = document.createElement('button');
-        btn.textContent = 'Gift it';
+        btn.textContent = t('gift.tool');
         btn.addEventListener('click', () =>
           this.h.onInteract('gift', { toId: targetId, gift: { type: 'tool', tool }, count: 1 })
         );
@@ -684,8 +737,7 @@ export class UI {
       }
     }
     if (!any) {
-      list.innerHTML =
-        '<p class="hint">Your basket and shed are empty right now — garden a little, then come back with something to share. 💛</p>';
+      list.innerHTML = `<p class="hint">${t('gift.empty')}</p>`;
     }
     void targetName;
   }
@@ -698,7 +750,7 @@ export class UI {
       const crop = CROPS[id];
       const btn = document.createElement('button');
       btn.className = 'crop-btn';
-      btn.innerHTML = `<span class="swatch" style="background:#${crop.color.toString(16).padStart(6, '0')}"></span>${crop.name} <small>~${crop.growSeconds}s</small>`;
+      btn.innerHTML = `<span class="swatch" style="background:#${crop.color.toString(16).padStart(6, '0')}"></span>${cropName(id)} <small>~${crop.growSeconds}s</small>`;
       btn.addEventListener('click', () => {
         if (this.pendingCell !== null && this.pendingCell !== undefined) {
           this.h.onInteract('plant', { cell: this.pendingCell, crop: id });
@@ -738,17 +790,17 @@ export class UI {
           const given = mine[ing.crop] || 0;
           return `<div class="ingredient-row">
             <span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${color}"></span>
-            ${CROPS[ing.crop].name}
+            ${cropName(ing.crop)}
             <span class="bar"><span style="width:${pct}%"></span></span>
-            ${ing.have}/${ing.need}${given > 0 ? ` <span class="you-gave">(you: ${given})</span>` : ''}
+            ${ing.have}/${ing.need}${given > 0 ? ` <span class="you-gave">${t('recipes.youGave', { n: given })}</span>` : ''}
           </div>`;
         })
         .join('');
       const dots =
         prog.gardens >= recipe.minGardens
-          ? '🌱 every garden has contributed — thank you, neighbors!'
-          : `🌱 ${prog.gardens} of ${recipe.minGardens} gardens in`;
-      card.innerHTML = `<h3>${recipe.name}</h3><p class="desc">${recipe.description}</p>${ingHtml}<div class="garden-dots">${dots}</div>`;
+          ? t('recipes.everyGarden')
+          : t('recipes.gardensIn', { n: prog.gardens, m: recipe.minGardens });
+      card.innerHTML = `<h3>${recipeName(recipe.id, recipe.name)}</h3><p class="desc">${recipeDesc(recipe.id, recipe.description)}</p>${ingHtml}<div class="garden-dots">${dots}</div>`;
 
       // Drop-off summary + take-back: your food sits here visibly until the
       // cook starts, and you can always retrieve it beforehand.
@@ -757,16 +809,16 @@ export class UI {
         const dropRow = document.createElement('div');
         dropRow.className = 'contribute-row dropoff-row';
         const summary = Object.entries(mine)
-          .map(([crop, n]) => `${n} ${CROPS[crop].name}`)
+          .map(([crop, n]) => `${n} ${cropName(crop)}`)
           .join(', ');
         const label = document.createElement('span');
         label.className = 'dropoff-label';
-        label.textContent = `🧺 you dropped off: ${summary}`;
+        label.textContent = t('recipes.youDropped', { items: summary });
         dropRow.appendChild(label);
         for (const [crop, n] of Object.entries(mine)) {
           const btn = document.createElement('button');
           btn.className = 'takeback-btn';
-          btn.textContent = `Take back ${n} ${CROPS[crop].name}`;
+          btn.textContent = t('recipes.takeBack', { n, crop: cropName(crop) });
           btn.addEventListener('click', () =>
             this.h.onInteract('withdraw', { recipeId: prog.recipeId, crop, count: n })
           );
@@ -778,12 +830,12 @@ export class UI {
       if (prog.cooking) {
         const btn = document.createElement('button');
         btn.className = 'cook-btn';
-        btn.textContent = 'On the stove… gather at the table! 🍲';
+        btn.textContent = t('recipes.onStove');
         card.appendChild(btn);
       } else if (prog.cookable) {
         const btn = document.createElement('button');
         btn.className = 'cook-btn cook-ready';
-        btn.textContent = 'Start the feast! 🎉';
+        btn.textContent = t('recipes.startFeast');
         btn.addEventListener('click', () => this.h.onInteract('cook', { recipeId: prog.recipeId }));
         card.appendChild(btn);
       } else {
@@ -796,7 +848,10 @@ export class UI {
           const btn = document.createElement('button');
           btn.className = 'cook-btn cook-waiting';
           btn.disabled = true;
-          btn.textContent = `Almost! Waiting for ${waiting} more garden${waiting > 1 ? 's' : ''} to drop off ingredients… (a neighbor or bot will catch up soon)`;
+          btn.textContent = t('recipes.waitingGardens', {
+            n: waiting,
+            g: waiting > 1 ? 'gardens' : 'garden',
+          });
           card.appendChild(btn);
         }
         // Contribute buttons for crops the player holds and the recipe needs.
@@ -808,7 +863,7 @@ export class UI {
           if (held <= 0) continue;
           any = true;
           const btn = document.createElement('button');
-          btn.textContent = `Give 1 ${CROPS[ing.crop].name}`;
+          btn.textContent = t('recipes.give', { crop: cropName(ing.crop) });
           btn.addEventListener('click', () =>
             this.h.onInteract('contribute', { recipeId: prog.recipeId, crop: ing.crop, count: 1 })
           );
@@ -817,7 +872,7 @@ export class UI {
         if (!any) {
           const hint = document.createElement('span');
           hint.className = 'dropoff-label';
-          hint.textContent = myTotal > 0 ? '' : 'Harvest or visit the shed 🛖 for ingredients.';
+          hint.textContent = myTotal > 0 ? '' : t('recipes.noIngredients');
           row.appendChild(hint);
         }
         if (row.children.length) card.appendChild(row);
@@ -841,10 +896,10 @@ export class UI {
       const held = this.inventory[crop] || 0;
       row.innerHTML = `
         <span class="swatch" style="background:#${CROPS[crop].color.toString(16).padStart(6, '0')}"></span>
-        ${CROPS[crop].name}
-        <span class="count">🧺 ${this.commons[crop] || 0} shared · you hold ${held}</span>`;
+        ${cropName(crop)}
+        <span class="count">${t('commons.shared', { n: this.commons[crop] || 0, m: held })}</span>`;
       const btn = document.createElement('button');
-      btn.textContent = 'Donate 1';
+      btn.textContent = t('commons.donate');
       btn.disabled = held < 1;
       btn.addEventListener('click', () => this.h.onInteract('donate', { crop, count: 1 }));
       row.appendChild(btn);
@@ -862,17 +917,16 @@ export class UI {
     const list = $('cookbook-list');
     list.innerHTML = '';
     if (!this.cookbook.length) {
-      list.innerHTML =
-        '<p class="hint">Nothing cooked together yet — the first feast is waiting.</p>';
+      list.innerHTML = `<p class="hint">${t('cookbook.empty')}</p>`;
       return;
     }
     for (const entry of this.cookbook) {
       const names = (entry.contributors || [])
-        .map((id) => this.playerNames.get(id) || 'a neighbor')
+        .map((id) => this.playerNames.get(id) || t('common.aNeighbor'))
         .join(', ');
       const div = document.createElement('div');
       div.className = 'cookbook-entry';
-      div.innerHTML = `<div><b>✨ ${entry.name}</b><br><span class="who">cooked together by ${names || 'the neighborhood'}</span></div>`;
+      div.innerHTML = `<div><b>✨ ${recipeName(entry.recipeId, entry.name)}</b><br><span class="who">${t('cookbook.cookedBy', { names: names || t('cookbook.neighborhood') })}</span></div>`;
       list.appendChild(div);
     }
   }
@@ -889,7 +943,7 @@ export class UI {
     for (const p of PRONOUN_CHOICES) {
       const chip = document.createElement('button');
       chip.className = 'pick-chip' + (draftPronouns === p ? ' picked' : '');
-      chip.textContent = p === '' ? 'none' : p;
+      chip.textContent = p === '' ? t('common.none') : p;
       chip.addEventListener('click', () => {
         this.profileDraft.pronouns = p;
         this.renderProfile();
@@ -926,12 +980,13 @@ export class UI {
       bodyColor: me.bodyColor || null,
       skinTone: me.skinTone || null,
     };
-    // Identity line: which character am I? (Helps when "Grace 2" appears.)
+    // Identity line: which character am I?
     $('profile-identity').textContent =
-      me.id != null ? `You are ${me.nickname} · neighbor #${me.id}` : '';
+      me.id != null ? t('profile.identity', { name: me.nickname, id: me.id }) : '';
     this.renderAccountSection(me);
     this.renderStory(me);
     this.renderProfile();
+    this.renderLangPickers();
     this.openSheet('profile-panel');
   }
 
@@ -960,15 +1015,15 @@ export class UI {
       .filter(([id]) => ['trout', 'catfish', 'koi', 'boot'].includes(id))
       .reduce((a, [, n]) => a + n, 0);
     $('story-stats').innerHTML = `
-      <span class="story-stat">🍲 ${stats.meals.length} feasts</span>
-      <span class="story-stat">🌾 ${harvestTotal} harvests</span>
-      <span class="story-stat">🧺 ${stats.donated} donated</span>
-      <span class="story-stat">📖 ${stats.contributed} ingredients given</span>
-      <span class="story-stat">🎣 ${fishTotal} fish${rares ? ` (${rares} rare)` : ''}</span>`;
+      <span class="story-stat">${t('profile.feasts', { n: stats.meals.length })}</span>
+      <span class="story-stat">${t('profile.harvests', { n: harvestTotal })}</span>
+      <span class="story-stat">${t('profile.donated', { n: stats.donated })}</span>
+      <span class="story-stat">${t('profile.given', { n: stats.contributed })}</span>
+      <span class="story-stat">${t('profile.fish', { n: fishTotal, rares: rares ? t('profile.fishRares', { n: rares }) : '' })}</span>`;
     $('story-meals').innerHTML = stats.meals.length
       ? stats.meals.map((m) => `<span class="story-chip">🍲 ${escapeText(m)}</span>`).join(' ')
-      : '<span class="hint">No feasts yet — the kitchen is warm and waiting.</span>';
-    const nameOf = (id) => this.playerNames.get(Number(id)) || 'a neighbor';
+      : `<span class="hint">${t('profile.noFeasts')}</span>`;
+    const nameOf = (id) => this.playerNames.get(Number(id)) || t('common.aNeighbor');
     const topList = (ledger) =>
       Object.entries(ledger)
         .sort((a, b) => b[1] - a[1])
@@ -976,9 +1031,9 @@ export class UI {
         .map(([id, n]) => `<li>${escapeText(nameOf(id))} <span class="story-n">×${n}</span></li>`)
         .join('');
     $('story-helped-by').innerHTML =
-      topList(stats.helpedBy) || '<li class="hint">Nobody yet — everyone starts somewhere. 💛</li>';
+      topList(stats.helpedBy) || `<li class="hint">${t('profile.nobodyYet')}</li>`;
     $('story-helped').innerHTML =
-      topList(stats.helped) || '<li class="hint">No gifts or garden visits yet.</li>';
+      topList(stats.helped) || `<li class="hint">${t('profile.noHelpYet')}</li>`;
   }
 
   saveProfile() {
@@ -991,17 +1046,17 @@ export class UI {
     if (draft.bodyColor !== (this.me?.bodyColor || null)) payload.bodyColor = draft.bodyColor;
     if (draft.skinTone !== (this.me?.skinTone || null)) payload.skinTone = draft.skinTone;
     if (!Object.keys(payload).length) {
-      this.toast('Nothing changed — your look is already you. 💛');
+      this.toast(t('toast.noChange'));
       return;
     }
     this.h.onInteract('updateProfile', payload);
-    this.toast('Looking good! ✨');
+    this.toast(t('toast.lookGood'));
   }
 
   // --- feedback ---
   async sendFeedback() {
     const text = $('feedback-text').value.trim();
-    if (!text) return this.toast('Write a little note first! 💌');
+    if (!text) return this.toast(t('feedback.needText'));
     const btn = $('feedback-send');
     btn.disabled = true;
     try {
@@ -1014,12 +1069,12 @@ export class UI {
       if (r.ok) {
         $('feedback-text').value = '';
         $('feedback-panel').hidden = true;
-        this.toast('Thank you — the neighborhood read your note. 💌');
+        this.toast(t('feedback.thanks'));
       } else {
-        this.toast('Hmm, the note did not send. Try again?');
+        this.toast(t('feedback.err'));
       }
     } catch {
-      this.toast('Hmm, the note did not send. Try again?');
+      this.toast(t('feedback.err'));
     } finally {
       btn.disabled = false;
     }
@@ -1045,7 +1100,9 @@ export class UI {
         clearInterval(this.feastTimer);
         return;
       }
-      banner.innerHTML = `🍲 <b>${recipe ? recipe.name : 'A feast'}</b> is cooking — ${startedBy ? startedBy + ' started it. ' : ''}gather at the picnic table! <br><small>${left}s</small>`;
+      const name = recipe ? recipeName(recipe.id, recipe.name) : t('common.theFeast');
+      const who = startedBy ? `${startedBy} ` : '';
+      banner.innerHTML = `🍲 <b>${escapeText(name)}</b> ${t('banner.cooking', { who })} <br><small>${left}s</small>`;
     };
     tick();
     this.feastTimer = setInterval(tick, 1000);
@@ -1053,6 +1110,7 @@ export class UI {
 
   feastEnded(recipeId) {
     const recipe = RECIPES.find((r) => r.id === recipeId);
-    this.toast(`✨ ${recipe ? recipe.name : 'The feast'} is in the neighborhood cookbook!`);
+    const what = recipe ? recipeName(recipe.id, recipe.name) : t('common.theFeast');
+    this.toast(t('notice.feastEnded', { what }));
   }
 }

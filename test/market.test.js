@@ -180,6 +180,9 @@ test('bulletin reflects market and commons', () => {
   m.pledge(1);
   m.list(1, 'pumpkin', 1);
   const lines = m.bulletin(recipes, { pumpkin: 12 });
-  assert.ok(lines.some((l) => l.includes('hungry for pumpkin')));
-  assert.ok(lines.some((l) => l.includes('commons shelf')));
+  // Lines carry key+params for translation, with English text as fallback.
+  const texts = lines.map((l) => (typeof l === 'string' ? l : l.text));
+  assert.ok(lines.some((l) => l.key === 'bulletin.hungry'));
+  assert.ok(texts.some((s) => s.includes('hungry for pumpkin')));
+  assert.ok(texts.some((s) => s.includes('commons shelf')));
 });

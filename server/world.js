@@ -144,6 +144,13 @@ export class World extends EventEmitter {
     const buyer = this.players.byId(order.buyerId);
     const producer = this.players.byId(order.producerId);
     this.emit('notice', {
+      key: 'notice.delivered',
+      params: {
+        who: producer?.nickname || 'A neighbor',
+        n: order.count,
+        crop: order.crop,
+        who2: buyer?.nickname || 'a neighbor',
+      },
       text: `🧺 ${producer?.nickname || 'A neighbor'} delivered ${order.count} ${order.crop} to ${buyer?.nickname || 'a neighbor'}.`,
     });
   }
@@ -414,32 +421,48 @@ export class World extends EventEmitter {
     const inv = this.inventoryOf(player.id);
     const theirsItems = this.itemsOf(Number(toId));
     const theirsInv = this.inventoryOf(Number(toId));
-    let label;
     if (gift.type === 'crop') {
       if ((inv[gift.crop] || 0) < count) return { ok: false, code: 'not-enough' };
       inv[gift.crop] -= count;
       theirsInv[gift.crop] = (theirsInv[gift.crop] || 0) + count;
-      label = `${count} ${gift.crop}`;
       this.emit('inventory', { playerId: player.id, inventory: inv });
       this.emit('inventoryFor', { playerId: Number(toId), inventory: theirsInv });
     } else if (gift.type === 'seed') {
       if ((mine.seeds[gift.crop] || 0) < count) return { ok: false, code: 'not-enough' };
       mine.seeds[gift.crop] -= count;
       gainSeed(theirsItems, gift.crop, count);
-      label = `${count} ${gift.crop} seed${count > 1 ? 's' : ''}`;
       this.emit('itemsChanged', { playerId: player.id, items: itemsSnapshot(mine) });
       this.emit('itemsFor', { playerId: Number(toId), items: itemsSnapshot(theirsItems) });
     } else if (gift.type === 'tool') {
       if ((mine.tools[gift.tool] || 0) < count) return { ok: false, code: 'not-enough' };
       mine.tools[gift.tool] -= count;
       for (let i = 0; i < count; i++) gainTool(theirsItems, gift.tool);
-      label = `${count} ${gift.tool === 'can' ? 'watering can' : 'shovel'}`;
       this.emit('itemsChanged', { playerId: player.id, items: itemsSnapshot(mine) });
       this.emit('itemsFor', { playerId: Number(toId), items: itemsSnapshot(theirsItems) });
     } else {
       return { ok: false, code: 'bad-gift' };
     }
-    this.emit('notice', { text: `${player.nickname} gifted ${label} to a neighbor. 💛` });
+    // Notices carry key+params so clients can translate; text is the fallback.
+    const who = player.nickname;
+    if (gift.type === 'tool') {
+      this.emit('notice', {
+        key: 'notice.giftTool',
+        params: { who, n: count, tool: gift.tool },
+        text: `${who} gifted ${count} ${gift.tool === 'can' ? 'watering can' : 'shovel'} to a neighbor. 💛`,
+      });
+    } else if (gift.type === 'seed') {
+      this.emit('notice', {
+        key: 'notice.giftSeed',
+        params: { who, n: count, crop: gift.crop },
+        text: `${who} gifted ${count} ${gift.crop} seed${count > 1 ? 's' : ''} to a neighbor. 💛`,
+      });
+    } else {
+      this.emit('notice', {
+        key: 'notice.giftCrop',
+        params: { who, n: count, crop: gift.crop },
+        text: `${who} gifted ${count} ${gift.crop} to a neighbor. 💛`,
+      });
+    }
     this.market.earn(player.id, 'gift', count);
     this.recordHelp(player.id, Number(toId), count);
     this.persist?.appendAction({
@@ -489,6 +512,8 @@ export class World extends EventEmitter {
           if (own !== player.id) {
             const owner = this.players.byId(own);
             this.emit('notice', {
+              key: 'notice.watered',
+              params: { who: player.nickname, who2: owner?.nickname || 'a neighbor' },
               text: `💧 ${player.nickname} watered ${owner?.nickname || 'a neighbor'}'s garden. Thank you!`,
             });
             this.market.earn(player.id, 'helpWater');
@@ -684,6 +709,8 @@ export class World extends EventEmitter {
         // Rare catches and curiosities are worth announcing; minnows are not.
         if (fish.rarity !== 'common') {
           this.emit('notice', {
+            key: 'notice.caught',
+            params: { who: player.nickname, fish: species },
             text: `🎣 ${player.nickname} caught a ${fish.name}!`,
           });
         }

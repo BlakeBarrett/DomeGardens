@@ -22,40 +22,67 @@
   <body>
     <canvas id="scene"></canvas>
 
-    <!-- Join screen -->
+    <!-- Join screen: guest / sign in / sign up -->
     <div id="join-screen" class="overlay">
       <div class="join-card">
         <h1>Dome Gardens</h1>
-        <p class="tagline">grow food, share it, feast together 🌱</p>
-        <label for="nickname">What should neighbors call you?</label>
-        <input
-          id="nickname"
-          type="text"
-          maxlength="20"
-          autocomplete="nickname"
-          placeholder="e.g. Maple"
-        />
-        <button id="join-btn">Wander in</button>
-        <p class="hint">
-          No account needed — but signing in keeps your garden safe across devices.
-        </p>
-        <button id="signin-toggle" class="signin-toggle">
-          📮 Sign in / create account instead
-        </button>
-        <div id="signin-form" hidden>
-          <label for="signin-email">Your email</label>
+        <p class="tagline" data-i18n="join.tagline">grow food, share it, feast together 🌱</p>
+
+        <div id="join-guest-mode">
+          <label for="nickname" data-i18n="join.guestLabel">What should neighbors call you?</label>
+          <input
+            id="nickname"
+            type="text"
+            maxlength="20"
+            autocomplete="nickname"
+            placeholder="e.g. Maple"
+            data-i18n-ph="join.guestPlaceholder"
+          />
+          <button id="join-btn" data-i18n="join.guestBtn">Wander in</button>
+          <p class="hint" data-i18n="join.footer">
+            Guests can play right away. An account keeps your garden across devices — and earns you
+            a story board.
+          </p>
+          <div class="join-divider" data-i18n="join.or">— or —</div>
+          <div class="join-choice">
+            <button id="choice-signin" class="join-choice-btn" data-i18n="join.signInBtn">
+              ✉️ Sign in
+            </button>
+            <button id="choice-signup" class="join-choice-btn alt" data-i18n="join.signUpBtn">
+              ✉️ Create account
+            </button>
+          </div>
+        </div>
+
+        <div id="join-auth-mode" hidden>
+          <h2 id="auth-mode-title"></h2>
+          <p class="hint" id="auth-mode-hint"></p>
+          <div id="auth-nick-row" hidden>
+            <label for="signin-nick" data-i18n="join.nameLabel">Name neighbors will see</label>
+            <input
+              id="signin-nick"
+              type="text"
+              maxlength="20"
+              placeholder="e.g. Grace"
+              data-i18n-ph="join.namePlaceholder"
+            />
+          </div>
+          <label for="signin-email" data-i18n="join.emailLabel">Your email</label>
           <input
             id="signin-email"
             type="email"
             autocomplete="email"
             placeholder="you@example.com"
+            data-i18n-ph="join.emailPlaceholder"
           />
-          <div id="signin-nick-row" hidden>
-            <label for="signin-nick">Name neighbors will see</label>
-            <input id="signin-nick" type="text" maxlength="20" placeholder="e.g. Grace" />
-          </div>
-          <button id="signin-send">Email me a link 🕊️</button>
+          <button id="signin-send"></button>
           <p id="signin-status" class="hint"></p>
+          <button id="auth-back" class="signin-toggle" data-i18n="join.back">← back</button>
+        </div>
+
+        <div class="join-lang">
+          <span data-i18n="join.langLabel">Language</span>
+          <div id="join-lang" class="chip-row"></div>
         </div>
       </div>
     </div>
@@ -65,33 +92,44 @@
       <div id="notice-toast" class="toast" hidden></div>
       <div id="inventory-bar" aria-label="Your basket"></div>
       <div id="action-bar">
-        <button id="btn-recipes" title="Recipe book" aria-label="Recipe book">
-          <span class="btn-ico">📖</span><span class="btn-lbl">Recipes</span>
+        <button id="btn-recipes" data-i18n-title="hud.recipes" aria-label="Recipes">
+          <span class="btn-ico">📖</span><span class="btn-lbl" data-i18n="hud.recipes">Recipes</span>
         </button>
-        <button id="btn-commons" title="Neighborhood commons" aria-label="Neighborhood commons">
-          <span class="btn-ico">🧺</span><span class="btn-lbl">Commons</span>
+        <button id="btn-commons" data-i18n-title="hud.commons" aria-label="Commons">
+          <span class="btn-ico">🧺</span><span class="btn-lbl" data-i18n="hud.commons">Commons</span>
         </button>
-        <button id="btn-shed" title="Shared shed" aria-label="Shared shed">
-          <span class="btn-ico">🛖</span><span class="btn-lbl">Shed</span>
+        <button id="btn-shed" data-i18n-title="hud.shed" aria-label="Shed">
+          <span class="btn-ico">🛖</span><span class="btn-lbl" data-i18n="hud.shed">Shed</span>
         </button>
-        <button id="btn-market" title="Neighborhood market" aria-label="Neighborhood market">
-          <span class="btn-ico">🏪</span><span class="btn-lbl">Market</span>
+        <button id="btn-market" data-i18n-title="hud.market" aria-label="Market">
+          <span class="btn-ico">🏪</span><span class="btn-lbl" data-i18n="hud.market">Market</span>
         </button>
-        <button id="btn-cookbook" title="Neighborhood cookbook" aria-label="Neighborhood cookbook">
-          <span class="btn-ico">✨</span><span class="btn-lbl">Cookbook</span>
+        <button id="btn-cookbook" data-i18n-title="hud.cookbook" aria-label="Cookbook">
+          <span class="btn-ico">✨</span><span class="btn-lbl" data-i18n="hud.cookbook">Cookbook</span>
         </button>
-        <button id="btn-paint" title="Paint your dome" aria-label="Paint your dome">
-          <span class="btn-ico">🎨</span><span class="btn-lbl">Dome</span>
+        <button id="btn-paint" data-i18n-title="hud.dome" aria-label="Dome">
+          <span class="btn-ico">🎨</span><span class="btn-lbl" data-i18n="hud.dome">Dome</span>
         </button>
-        <button id="btn-recenter" title="Recenter camera" aria-label="Recenter camera">🧭</button>
-        <button id="btn-profile" title="Your profile" aria-label="Your profile">
-          <span class="btn-ico">👤</span><span class="btn-lbl">Me</span>
+        <button id="btn-recenter" data-i18n-title="hud.recenter" aria-label="Recenter camera">
+          🧭
         </button>
-        <button id="btn-help" title="How to play" aria-label="How to play">❓</button>
+        <button id="btn-profile" data-i18n-title="hud.me" aria-label="Me">
+          <span class="btn-ico">👤</span><span class="btn-lbl" data-i18n="hud.me">Me</span>
+        </button>
+        <button id="btn-help" data-i18n-title="hud.help" aria-label="Help">❓</button>
         <span id="emotes">
-          <button class="emote" data-emote="wave" title="Wave" aria-label="Wave">👋</button>
-          <button class="emote" data-emote="heart" title="Heart" aria-label="Heart">💛</button>
-          <button class="emote" data-emote="dish" title="Share a dish" aria-label="Share a dish">
+          <button class="emote" data-emote="wave" data-i18n-title="hud.emoteWave" aria-label="Wave">
+            👋
+          </button>
+          <button class="emote" data-emote="heart" data-i18n-title="hud.emoteHeart" aria-label="Heart">
+            💛
+          </button>
+          <button
+            class="emote"
+            data-emote="dish"
+            data-i18n-title="hud.emoteDish"
+            aria-label="Share a dish"
+          >
             🍲
           </button>
         </span>
@@ -105,10 +143,11 @@
             maxlength="140"
             placeholder="say something kind…"
             autocomplete="off"
+            data-i18n-ph="hud.chatPlaceholder"
           />
-          <button type="submit">Send</button>
+          <button type="submit" data-i18n="hud.send">Send</button>
         </form>
-        <button id="chat-toggle" title="Chat">💬</button>
+        <button id="chat-toggle" data-i18n-title="hud.chat" aria-label="Chat">💬</button>
       </div>
       <div id="feast-banner" hidden></div>
       <div id="fishing-ui" hidden></div>
@@ -117,240 +156,250 @@
 
     <!-- Crop picker -->
     <div id="crop-picker" class="sheet" hidden>
-      <h2>Plant something</h2>
+      <h2 data-i18n="crop.title">Plant something</h2>
       <div id="crop-options"></div>
-      <button class="close-sheet">Not now</button>
+      <button class="close-sheet" data-i18n="crop.notNow">Not now</button>
     </div>
 
     <!-- Recipe book -->
     <div id="recipe-panel" class="sheet" hidden>
-      <h2>Recipe book</h2>
-      <p class="hint">
-        Big meals need ingredients from <em>several gardens</em>. Contribute what you can — never
-        required, always celebrated.
+      <h2 data-i18n="recipes.title">Recipe book</h2>
+      <p class="hint" data-i18n="recipes.hint">
+        Big meals need ingredients from several gardens. Contribute what you can — never required,
+        always celebrated.
       </p>
       <div id="recipe-list"></div>
-      <button class="close-sheet">Close</button>
+      <button class="close-sheet" data-i18n="common.close">Close</button>
     </div>
 
     <!-- Commons -->
     <div id="commons-panel" class="sheet" hidden>
-      <h2>Neighborhood commons</h2>
-      <p class="hint">Donations are gifts, not debts. Share what you have; take what you need.</p>
+      <h2 data-i18n="commons.title">Neighborhood commons</h2>
+      <p class="hint" data-i18n="commons.hint">
+        Donations are gifts, not debts. Share what you have; take what you need.
+      </p>
       <div id="commons-list"></div>
-      <button class="close-sheet">Close</button>
+      <button class="close-sheet" data-i18n="common.close">Close</button>
     </div>
 
     <!-- Cookbook -->
     <div id="cookbook-panel" class="sheet" hidden>
-      <h2>Neighborhood cookbook</h2>
-      <p class="hint">Meals this neighborhood cooked together.</p>
+      <h2 data-i18n="cookbook.title">Neighborhood cookbook</h2>
+      <p class="hint" data-i18n="cookbook.hint">Meals this neighborhood cooked together.</p>
       <div id="cookbook-list"></div>
-      <button class="close-sheet">Close</button>
+      <button class="close-sheet" data-i18n="common.close">Close</button>
     </div>
 
     <!-- Shared shed -->
     <div id="shed-panel" class="sheet" hidden>
-      <h2>The shared shed 🛖</h2>
-      <p class="hint">
+      <h2 data-i18n="shed.title">The shared shed 🛖</h2>
+      <p class="hint" data-i18n="shed.hint">
         Take what you need — a daily ration of seeds per crop, and tools are always on loan.
         Neighbors can gift seeds and tools too.
       </p>
-      <h3 class="shed-heading">Today's seed ration</h3>
+      <h3 class="shed-heading" data-i18n="shed.ration">Today's seed ration</h3>
       <div id="shed-seeds"></div>
-      <h3 class="shed-heading">Tools</h3>
+      <h3 class="shed-heading" data-i18n="shed.tools">Tools</h3>
       <div id="shed-tools"></div>
-      <button class="close-sheet">Close</button>
+      <button class="close-sheet" data-i18n="common.close">Close</button>
     </div>
 
     <!-- Neighborhood market -->
     <div id="market-panel" class="sheet" hidden>
-      <h2>Neighborhood market 🏪</h2>
-      <p class="hint">
+      <h2 data-i18n="market.title">Neighborhood market 🏪</h2>
+      <p class="hint" data-i18n="market.hint">
         Fair prices, honest quantities. Bushels 🌾 are earned by sharing — never by winning.
       </p>
       <div id="market-header" class="market-header"></div>
       <div id="market-bulletin" class="market-bulletin"></div>
-      <h3 class="shed-heading">My stall</h3>
+      <h3 class="shed-heading" data-i18n="market.myStall">My stall</h3>
       <div id="market-stall"></div>
-      <h3 class="shed-heading">At the stalls</h3>
+      <h3 class="shed-heading" data-i18n="market.atStalls">At the stalls</h3>
       <div id="market-listings"></div>
       <div id="market-basket"></div>
-      <h3 class="shed-heading">My orders</h3>
+      <h3 class="shed-heading" data-i18n="market.myOrders">My orders</h3>
       <div id="market-orders"></div>
-      <button class="close-sheet">Close</button>
+      <button class="close-sheet" data-i18n="common.close">Close</button>
     </div>
 
     <!-- The grower's pledge -->
     <div id="pledge-panel" class="sheet" hidden>
-      <h2>The grower's pledge 🌱</h2>
-      <p class="hint">Every stall-keeper in this neighborhood promises:</p>
+      <h2 data-i18n="pledge.title">The grower's pledge 🌱</h2>
+      <p class="hint" data-i18n="pledge.hint">Every stall-keeper in this neighborhood promises:</p>
       <div id="pledge-lines" class="pledge-lines"></div>
       <div class="paint-actions">
-        <button id="pledge-btn">I promise 🌱</button>
+        <button id="pledge-btn" data-i18n="pledge.btn">I promise 🌱</button>
       </div>
-      <button class="close-sheet">Close</button>
+      <button class="close-sheet" data-i18n="common.close">Close</button>
     </div>
 
     <!-- Gift a neighbor -->
     <div id="gift-panel" class="sheet" hidden>
       <h2 id="gift-title">Share with a neighbor</h2>
-      <p class="hint">Gifts are optional and never expected — just joy.</p>
+      <p class="hint" data-i18n="gift.hint">Gifts are optional and never expected — just joy.</p>
       <div id="gift-list"></div>
-      <button class="close-sheet">Close</button>
+      <button class="close-sheet" data-i18n="common.close">Close</button>
     </div>
 
     <!-- Dome paint -->
     <div id="paint-panel" class="sheet" hidden>
-      <h2>Paint your dome</h2>
-      <p class="hint">
+      <h2 data-i18n="paint.title">Paint your dome</h2>
+      <p class="hint" data-i18n="paint.hint">
         Your dome flies the gold flag — that's home! Pick a color, or wrap it in a photo from your
         camera roll.
       </p>
       <div id="palette-options"></div>
       <div class="paint-actions">
-        <label id="photo-label" for="photo-input">📷 From a photo…</label>
+        <label id="photo-label" for="photo-input" data-i18n="paint.fromPhoto">📷 From a photo…</label>
         <input id="photo-input" type="file" accept="image/*" hidden />
-        <button id="btn-clear-texture">Back to plain</button>
+        <button id="btn-clear-texture" data-i18n="paint.backToPlain">Back to plain</button>
       </div>
-      <button class="close-sheet">Close</button>
+      <button class="close-sheet" data-i18n="common.close">Close</button>
     </div>
 
     <!-- Help -->
     <div id="help-panel" class="sheet sheet-wide" hidden>
-      <h2>Welcome to the neighborhood ❓</h2>
+      <h2 data-i18n="help.title">Welcome to the neighborhood ❓</h2>
       <div class="help-section">
-        <h3>🏡 Which dome is mine?</h3>
-        <p>
-          Yours flies a <b>gold flag</b> and has a little sign by the garden. Paint it however you
-          like with the 🎨 Dome button.
+        <h3 data-i18n="help.domeTitle">🏡 Which dome is mine?</h3>
+        <p data-i18n="help.domeBody">
+          Yours flies a gold flag and has a little sign by the garden. Paint it however you like
+          with the 🎨 Dome button.
         </p>
       </div>
       <div class="help-section">
-        <h3>🌱 Tending your garden</h3>
-        <p>
-          Walk up to your plot and <b>tap a square</b>: empty squares let you choose a crop, thirsty
-          ones get watered (growth goes 25% faster), and a <b>golden ring</b> means it's ready — tap
-          to harvest. Crops never wither; come back whenever.
+        <h3 data-i18n="help.gardenTitle">🌱 Tending your garden</h3>
+        <p data-i18n="help.gardenBody">
+          Walk up to your plot and tap a square: empty squares let you choose a crop, thirsty ones
+          get watered (growth goes 25% faster), and a golden ring means it's ready — tap to
+          harvest. Crops never wither; come back whenever.
         </p>
       </div>
       <div class="help-section">
-        <h3>🛖 The shared shed</h3>
-        <p>
-          Planting uses <b>seeds</b>, tending uses a <b>watering can</b> and a <b>shovel</b> — all
-          from the shed by the plaza (or the 🛖 Shed button). Every neighbor starts with a starter
-          kit; the shed gives a <b>daily seed ration</b> per crop, and tools are always free to
-          borrow. Harvests give back a seed, so gardens keep themselves going.
+        <h3 data-i18n="help.shedTitle">🛖 The shared shed</h3>
+        <p data-i18n="help.shedBody">
+          Planting uses seeds, tending uses a watering can and a shovel — all from the shed by the
+          plaza (or the 🛖 Shed button). Every neighbor starts with a starter kit; the shed gives a
+          daily seed ration per crop, and tools are always free to borrow. Harvests give back a
+          seed, so gardens keep themselves going.
         </p>
       </div>
       <div class="help-section">
-        <h3>✨ Things to tap</h3>
-        <p>
-          Anything interactive gets a <b>pulsing golden ring</b> and a hint when you're near: your
-          garden squares, the shed, the kitchen, the picnic table — and <b>neighbors</b> (tap a
-          person to gift them crops, seeds, or a tool).
+        <h3 data-i18n="help.tapTitle">✨ Things to tap</h3>
+        <p data-i18n="help.tapBody">
+          Anything interactive gets a pulsing golden ring and a hint when you're near: your garden
+          squares, the shed, the kitchen, the picnic table — and neighbors (tap a person to gift
+          them crops, seeds, or a tool).
         </p>
       </div>
       <div class="help-section">
-        <h3>🧺 The commons</h3>
-        <p>
-          Harvests past your basket's cap flow to the commons all by themselves. You can also donate
-          on purpose with 🧺 Commons. The shelf by the kitchen fills up as the pile grows — that's
-          everyone's abundance.
+        <h3 data-i18n="help.commonsTitle">🧺 The commons</h3>
+        <p data-i18n="help.commonsBody">
+          Harvests past your basket's cap flow to the commons all by themselves. You can also
+          donate on purpose with 🧺 Commons. The shelf by the kitchen fills up as the pile grows —
+          that's everyone's abundance.
         </p>
       </div>
       <div class="help-section">
-        <h3>📖 Cooking together</h3>
-        <p>
-          Big recipes need ingredients from <b>several different gardens</b> — no one can do it
-          alone. In 📖 Recipes, press <b>Give</b> to drop food off for a meal: it stays listed on
-          the card ("<i>you dropped off…</i>") and you can <b>take it back</b> any time before the
-          cook starts. When the board is complete, anyone can start the feast. Gather at the picnic
-          table while it cooks, then find it in the ✨ Cookbook with everyone credited.
+        <h3 data-i18n="help.marketTitle">📖 Cooking together</h3>
+        <p data-i18n="help.marketBody">
+          Big recipes need ingredients from several different gardens — no one can do it alone. In
+          📖 Recipes, press Give to drop food off for a meal: it stays listed on the card and you
+          can take it back any time before the cook starts. When the board is complete, anyone can
+          start the feast. Gather at the picnic table while it cooks, then find it in the ✨
+          Cookbook with everyone credited.
         </p>
       </div>
       <div class="help-section">
-        <h3>💛 Helping neighbors</h3>
-        <p>
-          Visit a neighbor's garden and <b>tap a thirsty square to water it for them</b> — a
-          kindness that costs nothing but a stroll. You can also <b>gift</b> crops, seeds, or tools
-          (tap a person), <b>drop food off</b> for a communal recipe, or <b>donate</b> to the
-          commons. Neighbors' thanks show up in the feed.
+        <h3 data-i18n="help.helpTitle">💛 Helping neighbors</h3>
+        <p data-i18n="help.helpBody">
+          Visit a neighbor's garden and tap a thirsty square to water it for them — a kindness that
+          costs nothing but a stroll. You can also gift crops, seeds, or tools (tap a person), drop
+          food off for a communal recipe, or donate to the commons. Neighbors' thanks show up in
+          the feed.
         </p>
       </div>
       <div class="help-section">
-        <h3>🎣 Hills, streams & fishing</h3>
-        <p>
-          Wander past the gardens and you'll find <b>hills</b> and a <b>stream</b> winding through
-          them. Wooden <b>docks 🎣</b> mark the fishing spots: tap one to cast, wait for the bobber,
-          and <b>tap when it dips</b>. Minnows, perch, trout, catfish — and rumors of a golden koi
-          (and the occasional old boot). Your catches join your story board. No fish is ever lost;
-          no tap is ever wrong.
+        <h3 data-i18n="help.fishTitle">🎣 Hills, streams & fishing</h3>
+        <p data-i18n="help.fishBody">
+          Wander past the gardens and you'll find hills and a stream winding through them. Wooden
+          docks 🎣 mark the fishing spots: tap one to cast, wait for the bobber, and tap when it
+          dips. Minnows, perch, trout, catfish — and rumors of a golden koi (and the occasional old
+          boot). Your catches join your story board. No fish is ever lost; no tap is ever wrong.
         </p>
       </div>
       <div class="help-section">
-        <h3>💛 Neighbors</h3>
-        <p>
+        <h3 data-i18n="help.neighborsTitle">💛 Neighbors</h3>
+        <p data-i18n="help.neighborsBody">
           Say hi in 💬 chat, emote with 👋 💛 🍲, and gift crops straight to a neighbor's basket.
           Bot neighbors tend gardens and help at the commons too — the world is never quiet.
         </p>
       </div>
       <div class="help-section">
-        <h3>🚶 Walking around</h3>
-        <p>
-          On a phone or tablet, use the <b>🚶 walk pad</b> in the bottom-left corner — press and
-          drag toward where you want to go. On a keyboard, <b>WASD or arrow keys</b> work too.
-          Movement always follows the screen: up is up.
+        <h3 data-i18n="help.walkTitle">🚶 Walking around</h3>
+        <p data-i18n="help.walkBody">
+          On a phone or tablet, use the 🚶 walk pad in the bottom-left corner — press and drag
+          toward where you want to go. On a keyboard, WASD or arrow keys work too. Movement always
+          follows the screen: up is up.
         </p>
       </div>
       <div class="help-section">
-        <h3>🎥 Camera</h3>
-        <p>
-          <b>Drag</b> anywhere else (right side on touch, or with a mouse) to look around,
-          <b>pinch or scroll</b> to zoom, and 🧭 eases you back to the classic view.
+        <h3 data-i18n="help.cameraTitle">🎥 Camera</h3>
+        <p data-i18n="help.cameraBody">
+          Drag anywhere else (right side on touch, or with a mouse) to look around, pinch or scroll
+          to zoom, and 🧭 eases you back to the classic view.
         </p>
       </div>
-      <button id="btn-feedback" class="feedback-btn">💌 Provide feedback</button>
-      <button class="close-sheet">Let's garden!</button>
+      <button id="btn-feedback" class="feedback-btn" data-i18n="feedback.title">
+        💌 Provide feedback
+      </button>
+      <button class="close-sheet" data-i18n="help.cta">Let's garden!</button>
     </div>
 
     <!-- Feedback -->
     <div id="feedback-panel" class="sheet" hidden>
-      <h2>Provide feedback 💌</h2>
-      <p class="hint">What's confusing? What's cozy? The neighborhood grows on notes like these.</p>
+      <h2 data-i18n="feedback.title">Provide feedback 💌</h2>
+      <p class="hint" data-i18n="feedback.hint">
+        What's confusing? What's cozy? The neighborhood grows on notes like these.
+      </p>
       <textarea
         id="feedback-text"
         rows="4"
         maxlength="2000"
         placeholder="I think the pumpkins could…"
+        data-i18n-ph="feedback.placeholder"
       ></textarea>
       <div class="paint-actions">
-        <button id="feedback-send">Send it off 🕊️</button>
+        <button id="feedback-send" data-i18n="feedback.send">Send it off 🕊️</button>
       </div>
-      <button class="close-sheet">Close</button>
+      <button class="close-sheet" data-i18n="common.close">Close</button>
     </div>
 
     <!-- Profile -->
     <div id="profile-panel" class="sheet" hidden>
-      <h2>Your profile 👤</h2>
-      <p class="hint">Your name, pronouns, and look — shown to the neighborhood.</p>
+      <h2 data-i18n="profile.title">Your profile 👤</h2>
+      <p class="hint" data-i18n="profile.hint">
+        Your name, pronouns, and look — shown to the neighborhood.
+      </p>
       <p id="profile-identity" class="identity-line"></p>
-      <label class="profile-label" for="profile-name">Name</label>
+      <label class="profile-label" for="profile-name" data-i18n="profile.name">Name</label>
       <input id="profile-name" type="text" maxlength="20" autocomplete="nickname" />
-      <label class="profile-label" for="profile-pronouns">Pronouns</label>
+      <label class="profile-label" for="profile-pronouns" data-i18n="profile.pronouns">
+        Pronouns
+      </label>
       <div id="pronoun-options" class="chip-row"></div>
-      <label class="profile-label">Outfit</label>
+      <label class="profile-label" data-i18n="profile.outfit">Outfit</label>
       <div id="body-options" class="chip-row"></div>
-      <label class="profile-label">Skin</label>
+      <label class="profile-label" data-i18n="profile.skin">Skin</label>
       <div id="skin-options" class="chip-row"></div>
       <div class="paint-actions">
-        <button id="profile-save">Save ✨</button>
+        <button id="profile-save" data-i18n="profile.save">Save ✨</button>
       </div>
 
       <div id="account-section">
-        <h3 class="shed-heading">Your account</h3>
+        <h3 class="shed-heading" data-i18n="profile.account">Your account</h3>
         <div id="account-signed-out" hidden>
-          <p class="hint">
+          <p class="hint" data-i18n="profile.accountHint">
             Sign in with a magic link to keep your garden across devices, claim a slug, and unlock
             your story board.
           </p>
@@ -359,41 +408,57 @@
             type="email"
             autocomplete="email"
             placeholder="you@example.com"
+            data-i18n-ph="join.emailPlaceholder"
           />
           <div class="paint-actions">
-            <button id="profile-signin">Email me a link 🕊️</button>
+            <button id="profile-signin" data-i18n="profile.signInBtn">Email me a link 🕊️</button>
           </div>
           <p id="profile-signin-status" class="hint"></p>
         </div>
         <div id="account-signed-in" hidden>
-          <label class="profile-label" for="profile-slug">Your public slug</label>
+          <label class="profile-label" for="profile-slug" data-i18n="profile.slugLabel">
+            Your public slug
+          </label>
           <div class="slug-row">
-            <input id="profile-slug" type="text" maxlength="20" placeholder="e.g. grace" />
-            <button id="profile-slug-save">Claim</button>
+            <input
+              id="profile-slug"
+              type="text"
+              maxlength="20"
+              placeholder="e.g. grace"
+              data-i18n-ph="profile.slugPlaceholder"
+            />
+            <button id="profile-slug-save" data-i18n="profile.claim">Claim</button>
           </div>
           <div class="paint-actions">
-            <button id="profile-slug-copy">🔗 Copy profile link</button>
+            <button id="profile-slug-copy" data-i18n="profile.copyLink">
+              🔗 Copy profile link
+            </button>
           </div>
-          <p class="hint">Friends who open your link join right next to you.</p>
+          <p class="hint" data-i18n="profile.slugHint">
+            Friends who open your link join right next to you.
+          </p>
         </div>
       </div>
 
       <div id="story-section">
-        <h3 class="shed-heading">Your story 📖</h3>
+        <h3 class="shed-heading" data-i18n="profile.story">Your story 📖</h3>
         <div id="story-stats" class="story-stats"></div>
         <div id="story-meals"></div>
         <div class="story-cols">
           <div>
-            <h4 class="story-h">Neighbors who helped you</h4>
+            <h4 class="story-h" data-i18n="profile.helpedBy">Neighbors who helped you</h4>
             <ul id="story-helped-by" class="story-list"></ul>
           </div>
           <div>
-            <h4 class="story-h">Neighbors you've helped</h4>
+            <h4 class="story-h" data-i18n="profile.helped">Neighbors you've helped</h4>
             <ul id="story-helped" class="story-list"></ul>
           </div>
         </div>
       </div>
-      <button class="close-sheet">Close</button>
+
+      <h3 class="shed-heading" data-i18n="profile.language">Language / Idioma</h3>
+      <div id="profile-lang" class="chip-row"></div>
+      <button class="close-sheet" data-i18n="common.close">Close</button>
     </div>
 
     <script type="module" src="/main.js"></script>

@@ -252,26 +252,41 @@ export class Market extends EventEmitter {
         }
       }
     }
+    // Lines carry key+params for client translation; text is the English fallback.
     if (hungriest) {
       const name = getRecipe(hungriest.recipeId)?.name || hungriest.recipeId;
-      lines.push(
-        `📋 The neighborhood is hungry for ${hungriest.crop} — ${name} would love some. List surplus at your stall!`
-      );
+      lines.push({
+        key: 'bulletin.hungry',
+        params: { crop: hungriest.crop, recipeId: hungriest.recipeId, recipe: name },
+        text: `📋 The neighborhood is hungry for ${hungriest.crop} — ${name} would love some. List surplus at your stall!`,
+      });
     }
     // Plenty: a crop with lots listed.
     const plentiful = Object.entries(listed).sort((a, b) => b[1] - a[1])[0];
     if (plentiful && plentiful[1] >= 3) {
-      lines.push(`🧺 ${plentiful[0]} is plentiful right now (${plentiful[1]} at the stalls).`);
+      lines.push({
+        key: 'bulletin.plentiful',
+        params: { crop: plentiful[0], n: plentiful[1] },
+        text: `🧺 ${plentiful[0]} is plentiful right now (${plentiful[1]} at the stalls).`,
+      });
     }
     // Commons insight: the shared pile reflects the neighborhood's generosity.
     const commonsTop = Object.entries(commons || {})
       .filter(([, n]) => n > 0)
       .sort((a, b) => b[1] - a[1])[0];
     if (commonsTop && commonsTop[1] >= 10) {
-      lines.push(`🌾 The commons shelf is heavy with ${commonsTop[0]} — generous neighbors!`);
+      lines.push({
+        key: 'bulletin.commonsHeavy',
+        params: { crop: commonsTop[0] },
+        text: `🌾 The commons shelf is heavy with ${commonsTop[0]} — generous neighbors!`,
+      });
     }
     if (!lines.length) {
-      lines.push('🏪 The market is quiet — set up a stall and share this season’s surplus!');
+      lines.push({
+        key: 'bulletin.quiet',
+        params: {},
+        text: '🏪 The market is quiet — set up a stall and share this season’s surplus!',
+      });
     }
     return lines;
   }

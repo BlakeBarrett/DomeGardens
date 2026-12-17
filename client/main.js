@@ -20,6 +20,11 @@ import { computeLayout } from './layout.js';
 import { heightAt, distanceToStream, streamPoint, fishingSpots, STREAM } from './terrain.js';
 import { rollFish, biteTiming } from '../shared/fishing.js';
 import { MSG } from '../shared/protocol.js';
+import { t, getLang, content, applyToDom, has } from './i18n.js';
+
+// Startup: apply saved/detected language to the static markup.
+applyToDom();
+document.documentElement.lang = getLang();
 
 // --- renderer / scene -------------------------------------------------------
 const canvas = document.getElementById('scene');
@@ -247,17 +252,17 @@ function startFishing(spot) {
   fishing.phase = 'waiting';
   const { waitMs, windowMs } = biteTiming();
   fishing.windowMs = windowMs;
-  showFishingUI('🎣 …the bobber is very still…');
+  showFishingUI(t('fish.waiting'));
   fishing.timer = setTimeout(() => {
     fishing.phase = 'bite';
     fishing.windowEnd = Date.now() + windowMs;
-    showFishingUI("❗ TAP! Something's biting!");
+    showFishingUI(t('fish.bite'));
     // The bobber dips for the bite window.
     const fm = fishingMarkers.find((m) => m.spot === spot);
     if (fm) fm.bobber.position.y = STREAM.waterY - 0.18;
     fishing.timer = setTimeout(() => {
       if (fishing.phase === 'bite') {
-        endFishing(false, 'It slipped away… the pond keeps its secrets. 🌱');
+        endFishing(false, t('fish.missed'));
       }
     }, windowMs);
   }, waitMs);
@@ -266,7 +271,7 @@ function startFishing(spot) {
 function reelFishing() {
   if (!fishing.active) return;
   if (fishing.phase === 'waiting') {
-    endFishing(false, 'Too early — you startled it. 😅');
+    endFishing(false, t('fish.early'));
     return;
   }
   if (fishing.phase === 'bite') {
@@ -275,8 +280,11 @@ function reelFishing() {
     endFishing(
       !isBoot,
       isBoot
-        ? '🥾 You reeled in an old boot! The pond respects your honesty.'
-        : `🎣 You caught a ${fish.name}!${fish.rarity === 'rare' ? ' ✨' : ''}`
+        ? t('fish.boot')
+        : t('fish.caught', {
+            name: content('fish', fish.id, fish.name),
+            rare: fish.rarity === 'rare' ? t('fish.rare') : '',
+          })
     );
     net.send({ t: MSG.INTERACT, kind: 'fishCatch', payload: { species: fish.id } });
   }
@@ -553,7 +561,7 @@ function markMyDome() {
   dome.add(flag);
   dome.userData.flag = flag;
 
-  const tag = nameSprite(`${state.me.nickname} (you)`);
+  const tag = nameSprite(`${state.me.nickname} (${t('common.you')})`);
   tag.position.y = 5.3;
   tag.scale.set(3.6, 0.9, 1);
   dome.add(tag);
@@ -603,19 +611,19 @@ const ui = new UI({
       });
       const data = await r.json();
       if (r.ok) {
-        ui.toast('Link sent! Check your email — it works once, for 15 minutes. 💌', 8000);
+        ui.toast(t('auth.sent'), 8000);
         return { ok: true, dev: data.dev === true };
       }
       ui.toast(
         data.error === 'invalid-email'
-          ? 'That email does not look quite right.'
+          ? t('auth.errEmail')
           : data.error === 'name-taken'
-            ? 'That name is already a neighbor — pick a different name, or use the email you signed up with before.'
-            : 'Hmm, could not send the link. Give it a minute and try again.'
+            ? t('auth.errNameTaken')
+            : t('auth.errSend')
       );
       return { ok: false };
     } catch {
-      ui.toast('Could not reach the neighborhood office. Try again?');
+      ui.toast(t('auth.errOffice'));
       return { ok: false };
     }
   },
@@ -653,12 +661,10 @@ async function uploadDomePhoto(file) {
   bitmap.close?.();
   const dataUrl = cv.toDataURL('image/jpeg', 0.75);
   const res = await postDomeTexture(dataUrl);
-  if (res.ok) ui.toast('Your dome sparkles with your photo! 🎨');
+  if (res.ok) ui.toast(t('paint.sparkle'));
   else
     ui.toast(
-      res.error === 'image-too-large'
-        ? 'That photo is too big — try a smaller one.'
-        : 'Hmm, the photo did not stick.'
+      res.error === 'image-too-large' ? t('paint.tooBig') : t('paint.didNotStick')
     );
 }
 
@@ -683,10 +689,21 @@ const chat = new Chat({
 // --- net --------------------------------------------------------------------------------
 const net = new Net({
   onStatus: (s) => {
-    if (s === 'reconnecting' && state.joined) ui.toast('Reconnecting… your garden waits. 🌱');
+    if (s === 'reconnecting' && state.joined) ui.toast(t('notice.reconnecting'));
   },
   onMessage: (msg) => handleMessage(msg),
 });
+
+/** Translate a server notice: key + semantic params, text as fallback. */
+function noticeText(msg) {
+  if (!msg.key) return msg.text;
+  const p = { ...(msg.params || {}) };
+  if (p.crop) p.crop = content('crop', p.crop, p.crop);
+  if (p.fish) p.what = content('fish', p.fish, p.fish);
+  if (p.tool) p.what = t(p.tool === 'can' ? 'shed.toolCan' : 'shed.toolShovel');
+  if (p.recipeId) p.recipe = content('recipe', p.recipeId, p.recipe);
+  return t(msg.key, p);
+}
 
 function handleMessage(msg) {
   switch (msg.t) {
@@ -701,10 +718,7 @@ function handleMessage(msg) {
       localStorage.setItem('dg-nick', msg.you.nickname);
       const wanted = state.sentNickname || state.savedNickname;
       if (wanted && msg.you.nickname !== wanted) {
-        ui.toast(
-          `Welcome back — you're playing as your account character "${msg.you.nickname}". 💛`,
-          6000
-        );
+        ui.toast(t('profile.welcomeBack', { name: msg.you.nickname }), 6000);
       }
       state.sentNickname = null;
       state.invitedBy = null; // the invite is spent once we're in
@@ -736,17 +750,18 @@ function handleMessage(msg) {
         state.joined = true;
         document.body.classList.add('playing'); // reveals the touch walk pad
         ui.showGame();
-        chat.addLine(null, `Welcome to the neighborhood, ${msg.you.nickname}! 💛`, {
+        chat.addLine(null, t('chat.welcome', { name: msg.you.nickname }), {
           system: true,
         });
-        // "Grace" -> "Grace 2" happens silently otherwise; explain it kindly.
+        // A taken name is refused at the join screen now; if the server ever
+        // hands back a different name, explain it kindly.
         if (
           state.sentNickname &&
           msg.you.nickname !== state.sentNickname &&
           msg.you.nickname.toLowerCase().startsWith(state.sentNickname.toLowerCase())
         ) {
           ui.toast(
-            `"${state.sentNickname}" was already a neighbor — you're playing as "${msg.you.nickname}". Both are you! 💛`,
+            t('profile.suffixGuest', { wanted: state.sentNickname, got: msg.you.nickname }),
             7000
           );
         }
@@ -789,7 +804,7 @@ function handleMessage(msg) {
       if (msg.playerId !== state.me?.id) break; // sent only to the earner
       state.bushels = Math.max(0, state.bushels + msg.amount);
       ui.setBushels(state.bushels);
-      if (msg.amount > 0) ui.toast(`+${msg.amount} 🌾 for sharing!`, 2500);
+      if (msg.amount > 0) ui.toast(t('toast.bushe', { n: msg.amount }), 2500);
       break;
     }
     case MSG.PLAYER_LEFT: {
@@ -846,7 +861,7 @@ function handleMessage(msg) {
       state.feastActive = true;
       feastLights.visible = true;
       ui.feastStarted(msg.recipeId, msg.endsAt, msg.startedBy);
-      chat.addLine(null, `🍲 ${msg.startedBy} started a feast — gather at the table!`, {
+      chat.addLine(null, t('notice.feastStarted', { who: msg.startedBy }), {
         system: true,
       });
       break;
@@ -867,12 +882,14 @@ function handleMessage(msg) {
       break;
     }
     case MSG.NOTICE: {
-      chat.addLine(null, msg.text, { system: true });
-      ui.toast(msg.text);
+      const text = noticeText(msg);
+      chat.addLine(null, text, { system: true });
+      ui.toast(text);
       break;
     }
     case MSG.ERROR: {
-      ui.toast(msg.message || 'Hmm.');
+      const key = msg.code ? `err.${msg.code}` : null;
+      ui.toast(key && has(key) ? t(key) : msg.message || t('err.default'));
       break;
     }
   }
@@ -909,10 +926,10 @@ input.onTap = (clientX, clientY) => {
     const id = personHit.object.userData.playerId;
     if (id === state.me.id) return;
     if (distToMyAvatar(personHit.point) > 5) {
-      ui.toast('Walk up to your neighbor to share. 💛');
+      ui.toast(t('hint.walkToShare'));
       return;
     }
-    ui.openGift(id, ui.playerNames.get(id) || 'neighbor');
+    ui.openGift(id, ui.playerNames.get(id) || t('common.aNeighbor'));
     return;
   }
 
@@ -928,7 +945,7 @@ input.onTap = (clientX, clientY) => {
     while (obj && !obj.userData.isTarget) obj = obj.parent;
     const kind = obj?.userData.isTarget;
     if (distToMyAvatar(buildingHit.point) > 6) {
-      ui.toast('Walk a little closer. 🚶');
+      ui.toast(t('hint.closer'));
       return;
     }
     if (kind === 'fish') {
@@ -939,11 +956,7 @@ input.onTap = (clientX, clientY) => {
     else if (kind === 'market') ui.openSheetSafe('market-panel', () => ui.renderMarket());
     else if (kind === 'kitchen') ui.openSheetSafe('recipe-panel', () => ui.renderRecipes());
     else if (kind === 'table') {
-      ui.toast(
-        state.feastActive
-          ? 'Gather close — the feast is almost ready! 🍲'
-          : 'The picnic table — feasts happen here when a recipe is complete. 🎉'
-      );
+      ui.toast(state.feastActive ? t('hint.feastNear') : t('hint.tableInfo'));
     }
     return;
   }
@@ -958,7 +971,7 @@ input.onTap = (clientX, clientY) => {
   const worldPos = new THREE.Vector3();
   cellGroup.getWorldPosition(worldPos);
   if (distToMyAvatar(worldPos) > 5) {
-    ui.toast('Walk a little closer to tend that plot. 🌱');
+    ui.toast(t('hint.closerPlot'));
     return;
   }
   const plot = plots.get(ownerId);
@@ -969,10 +982,10 @@ input.onTap = (clientX, clientY) => {
 
   if (ownerId !== state.me.id) {
     // Helping a neighbor: water their thirsty crops for them.
-    const name = ui.playerNames.get(ownerId) || 'neighbor';
+    const name = ui.playerNames.get(ownerId) || t('common.aNeighbor');
     if (liveCell?.crop && !liveCell.watered && clientStage(liveCell, now, state.growthScale) < 3) {
       if (!hasCan) {
-        ui.toast('You need a watering can — the shed lends one! 🛖');
+        ui.toast(t('hint.needCan'));
         return;
       }
       net.send({
@@ -981,9 +994,9 @@ input.onTap = (clientX, clientY) => {
         target: { cell: cellIndex },
         payload: { ownerId },
       });
-      ui.toast(`You watered ${name}'s garden for them. 💧💛`);
+      ui.toast(t('notice.wateredYou', { who: name }));
     } else {
-      ui.toast(`That's ${name}'s garden — tap them to share, or say hi! 💛`);
+      ui.toast(t('hint.neighborGarden', { name }));
     }
     return;
   }
@@ -996,12 +1009,12 @@ input.onTap = (clientX, clientY) => {
     net.send({ t: MSG.INTERACT, kind: 'harvest', target: { cell: cellIndex } });
   } else if (!liveCell.watered) {
     if (!hasCan) {
-      ui.toast('You need a watering can — the shed lends one! 🛖');
+      ui.toast(t('hint.needCan'));
       return;
     }
     net.send({ t: MSG.INTERACT, kind: 'water', target: { cell: cellIndex } });
   } else {
-    ui.toast('Still growing — it will get there. 🌱');
+    ui.toast(t('hint.growing'));
   }
 };
 
@@ -1038,17 +1051,15 @@ async function handleMagicToken(authToken) {
       const url = new URL(location.href);
       url.searchParams.delete('auth');
       history.replaceState(null, '', url);
-      ui.toast('Signed in — welcome back. 💌');
+      ui.toast(t('auth.signedIn'));
       startNet();
       return;
     }
     ui.toast(
-      data.error === 'expired'
-        ? 'That sign-in link expired — request a fresh one from your profile. 💌'
-        : 'Hmm, that sign-in link did not work. Try requesting a new one.'
+      data.error === 'expired' ? t('auth.errExpired') : t('auth.errToken')
     );
   } catch {
-    ui.toast('Could not reach the neighborhood office. Try again?');
+    ui.toast(t('auth.errOffice'));
   }
 }
 
@@ -1156,7 +1167,7 @@ function updateHighlight() {
     for (const cellGroup of myGroup.userData.cells) {
       const p = new THREE.Vector3();
       cellGroup.getWorldPosition(p);
-      candidates.push({ x: p.x, z: p.z, range: 3.2, hint: '🌱 tap to tend this square' });
+      candidates.push({ x: p.x, z: p.z, range: 3.2, hint: t('hint.tendSquare') });
     }
   }
   // Neighbors' thirsty cells: offer to water for them (a kindness, no cost).
@@ -1164,7 +1175,7 @@ function updateHighlight() {
     if (ownerId === state.me.id) continue;
     const plot = plots.get(ownerId);
     if (!plot) continue;
-    const name = ui.playerNames.get(ownerId) || 'neighbor';
+    const name = ui.playerNames.get(ownerId) || t('common.aNeighbor');
     plot.cells.forEach((cell, i) => {
       if (!cell?.crop || cell.watered) return;
       if (clientStage(cell, nowMs, state.growthScale) >= 3) return;
@@ -1172,7 +1183,7 @@ function updateHighlight() {
       if (!cellGroup) return;
       const p = new THREE.Vector3();
       cellGroup.getWorldPosition(p);
-      candidates.push({ x: p.x, z: p.z, range: 3.2, hint: `💧 tap to water ${name}'s garden` });
+      candidates.push({ x: p.x, z: p.z, range: 3.2, hint: t('hint.waterFor', { name }) });
     });
   }
   // Communal buildings.
@@ -1180,27 +1191,25 @@ function updateHighlight() {
     x: shed.position.x,
     z: shed.position.z,
     range: 4.5,
-    hint: '🛖 tap the shed — seeds & tools',
+    hint: t('hint.shed'),
   });
   candidates.push({
     x: stall.position.x,
     z: stall.position.z,
     range: 4.5,
-    hint: '🏪 tap the market stall — trade surplus',
+    hint: t('hint.market'),
   });
   candidates.push({
     x: kitchen.position.x,
     z: kitchen.position.z,
     range: 5,
-    hint: '🍲 tap the kitchen — recipe book',
+    hint: t('hint.kitchen'),
   });
   candidates.push({
     x: picnic.position.x,
     z: picnic.position.z,
     range: 3.5,
-    hint: state.feastActive
-      ? '🍲 the feast is cooking — gather!'
-      : '🎉 feasts happen at this table',
+    hint: state.feastActive ? t('hint.tableFeast') : t('hint.table'),
   });
   // Neighbors.
   for (const [id, av] of avatars) {
@@ -1209,7 +1218,7 @@ function updateHighlight() {
       x: av.group.position.x,
       z: av.group.position.z,
       range: 4,
-      hint: `💛 tap ${av.nickname} to share`,
+      hint: t('hint.shareWith', { name: av.nickname }),
     });
   }
 

@@ -104,6 +104,55 @@ body {
 .join-card button:hover {
   background: var(--turquoise-deep);
 }
+
+/* --- join screen: guest / sign in / sign up / language --- */
+.join-divider {
+  margin: 0.9rem 0 0.7rem;
+  color: #6b8f89;
+  font-size: 0.85rem;
+}
+.join-choice {
+  display: flex;
+  gap: 0.6rem;
+}
+.join-choice-btn {
+  font-size: 0.95rem;
+}
+.join-choice-btn.alt {
+  background: var(--gold);
+  color: var(--ink);
+}
+.join-choice-btn.alt:hover {
+  background: #d9b356;
+}
+#auth-mode-title {
+  margin: 0.2rem 0 0.3rem;
+  color: var(--turquoise-deep);
+  font-size: 1.25rem;
+}
+#auth-back {
+  margin-top: 0.7rem;
+  background: none;
+  color: var(--turquoise-deep);
+  font-size: 0.9rem;
+}
+#auth-back:hover {
+  background: rgba(42, 157, 143, 0.08);
+}
+.join-lang {
+  margin-top: 1.1rem;
+  padding-top: 0.8rem;
+  border-top: 1px dashed #cfe3de;
+  font-size: 0.8rem;
+  color: #6b8f89;
+}
+.join-lang .chip-row {
+  justify-content: center;
+  margin-top: 0.4rem;
+}
+.join-lang .pick-chip {
+  width: auto;
+}
 .hint {
   font-size: 0.8rem;
   color: #6b8f89;

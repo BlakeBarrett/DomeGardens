@@ -1,0 +1,828 @@
+// Internationalization: every user-facing string the game *generates* lives
+// here, in English and Spanish. Player-written text (chat messages, nicknames,
+// slug choices) is never translated — those are people, not UI.
+//
+// Usage: t('join.guest') / t('notice.watered', {who: 'Maple', who2: 'Juniper'})
+// Static markup carries data-i18n attributes; applyToDom() refreshes them on
+// load and whenever the language changes.
+
+const LANG_KEY = 'dg-lang';
+
+export const LANGS = [
+  { id: 'en', label: 'English' },
+  { id: 'es', label: 'Español', flag: '🇪🇸' },
+];
+
+const DICT = {
+  en: {
+    // join screen
+    'join.tagline': 'grow food, share it, feast together 🌱',
+    'join.guestLabel': 'What should neighbors call you?',
+    'join.guestPlaceholder': 'e.g. Maple',
+    'join.guestBtn': 'Wander in',
+    'join.or': '— or —',
+    'join.signInTitle': 'Sign in',
+    'join.signInHint': 'Already a neighbor? We email you a magic link. No password, ever.',
+    'join.signUpTitle': 'Sign up',
+    'join.signUpHint': 'New here? Pick a name; we email you a magic link.',
+    'join.nameLabel': 'Name neighbors will see',
+    'join.namePlaceholder': 'e.g. Grace',
+    'join.emailLabel': 'Your email',
+    'join.emailPlaceholder': 'you@example.com',
+    'join.signInBtn': '✉️ Sign in',
+    'join.signUpBtn': '✉️ Create account',
+    'join.footer': 'Guests can play right away. An account keeps your garden across devices — and earns you a story board.',
+    'join.back': '← back',
+    'join.langLabel': 'Language',
+    // sign-in / sign-up feedback
+    'auth.needEmail': 'Pop your email in first. 📮',
+    'auth.sending': 'Sending…',
+    'auth.sent': 'Link sent! Check your email — it works once, for 15 minutes. 💌',
+    'auth.sentDev': 'Dev mode: the link is in the server log. (Set RESEND_API_KEY for real email.)',
+    'auth.signedIn': 'Signed in — welcome back. 💌',
+    'auth.errEmail': 'That email does not look quite right.',
+    'auth.errNameTaken':
+      'That name is already a neighbor — pick a different name, or use the email you signed up with before.',
+    'auth.errSend': 'Hmm, could not send the link. Give it a minute and try again.',
+    'auth.errToken': 'Hmm, that sign-in link did not work. Try requesting a new one.',
+    'auth.errExpired': 'That sign-in link expired — request a fresh one from your profile. 💌',
+    'auth.errOffice': 'Could not reach the neighborhood office. Try again?',
+    'auth.nameNeeded': 'Pick a name for your account first. 🌱',
+    // HUD
+    'hud.recipes': 'Recipes',
+    'hud.commons': 'Commons',
+    'hud.shed': 'Shed',
+    'hud.market': 'Market',
+    'hud.cookbook': 'Cookbook',
+    'hud.dome': 'Dome',
+    'hud.me': 'Me',
+    'hud.help': 'Help',
+    'hud.recenter': 'Recenter camera',
+    'hud.chat': 'Chat',
+    'hud.chatPlaceholder': 'say something kind…',
+    'hud.send': 'Send',
+    'hud.emoteWave': 'Wave',
+    'hud.emoteHeart': 'Heart',
+    'hud.emoteDish': 'Share a dish',
+    // inventory chips
+    'inv.seeds': '🌰 {crop} seeds ×{n}',
+    'inv.can': '🚿 can',
+    'inv.shovel': '⛏️ shovel',
+    'inv.basketEmpty': '🧺 basket empty — the shed has seeds!',
+    // generic
+    'common.close': 'Close',
+    'common.cancel': 'Cancel',
+    'common.you': 'you',
+    'common.aNeighbor': 'a neighbor',
+    'common.harvests': 'harvests',
+    'common.donated': 'donated',
+    // shed panel
+    'shed.title': 'The shared shed 🛖',
+    'shed.hint':
+      "Take what you need — a daily ration of seeds per crop, and tools are always on loan. Neighbors can gift seeds and tools too.",
+    'shed.ration': "Today's seed ration",
+    'shed.tools': 'Tools',
+    'shed.take': 'Take ({n} left today)',
+    'shed.restock': 'Ration restocks tomorrow',
+    'shed.youHold': 'you hold {n}',
+    'shed.borrow': 'Borrow (free, always)',
+    'shed.borrowAnother': 'Borrow another',
+    'shed.youHave': 'you have one 💛',
+    'shed.noneYet': 'none yet',
+    // market panel
+    'market.title': 'Neighborhood market 🏪',
+    'market.hint':
+      'Fair prices, honest quantities. Bushels 🌾 are earned by sharing — never by winning.',
+    'market.myStall': 'My stall',
+    'market.atStalls': 'At the stalls',
+    'market.myBasket': 'My basket',
+    'market.myOrders': 'My orders',
+    'market.pledgeBtn': '🏪 Set up my stall (take the pledge)',
+    'market.pickCrop': 'Pick a crop from your basket to list it.',
+    'market.listBtn': 'List at my stall',
+    'market.myListings': 'My listings',
+    'market.incoming': 'Incoming orders',
+    'market.deliver': 'Deliver 🚶',
+    'market.cancelRefund': 'Cancel + refund',
+    'market.delivered': 'delivered ✅',
+    'market.cancelled': 'cancelled ↩️',
+    'market.stallsEmpty': 'The stalls are empty right now — be the first!',
+    'market.inBasket': 'In basket ({n})',
+    'market.addToBasket': 'Add to basket',
+    'market.total': 'Total: {n} 🌾',
+    'market.youHave': '(you have {n})',
+    'market.placeOrder': 'Place order',
+    'market.noOrders': 'No orders yet — the stalls await.',
+    'market.waiting': 'waiting for delivery…',
+    'market.allTheyHave': 'That is all they have!',
+    'market.copied': 'Profile link copied — go make a friend! 🔗',
+    'market.claimFirst': 'Claim a slug first! 🌱',
+    'market.wheatX': '{n} × {crop} = {price} 🌾',
+    // recipes panel
+    'recipes.title': 'Recipe book',
+    'recipes.hint':
+      'Big meals need ingredients from several gardens. Contribute what you can — never required, always celebrated.',
+    'recipes.gardensIn': '🌱 {n} of {m} gardens in',
+    'recipes.everyGarden': '🌱 every garden has contributed — thank you, neighbors!',
+    'recipes.startFeast': 'Start the feast! 🎉',
+    'recipes.onStove': 'On the stove… gather at the table! 🍲',
+    'recipes.give': 'Give 1 {crop}',
+    'recipes.youDropped': '🧺 you dropped off: {items}',
+    'recipes.takeBack': 'Take back {n} {crop}',
+    'recipes.noIngredients': 'Harvest or visit the shed 🛖 for ingredients.',
+    // commons panel
+    'commons.title': 'Neighborhood commons',
+    'commons.hint': 'Donations are gifts, not debts. Share what you have; take what you need.',
+    'commons.donate': 'Donate 1',
+    'commons.shared': '🧺 {n} shared · you hold {m}',
+    // cookbook panel
+    'cookbook.title': 'Neighborhood cookbook',
+    'cookbook.hint': 'Meals this neighborhood cooked together.',
+    'cookbook.empty': 'Nothing cooked together yet — the first feast is waiting.',
+    'cookbook.cookedBy': 'cooked together by {names}',
+    // profile panel
+    'profile.title': 'Your profile 👤',
+    'profile.hint': 'Your name, pronouns, and look — shown to the neighborhood.',
+    'profile.name': 'Name',
+    'profile.pronouns': 'Pronouns',
+    'profile.outfit': 'Outfit',
+    'profile.skin': 'Skin',
+    'profile.save': 'Save ✨',
+    'profile.account': 'Your account',
+    'profile.accountHint':
+      'Sign in with a magic link to keep your garden across devices, claim a slug, and unlock your story board.',
+    'profile.signInBtn': 'Email me a link 🕊️',
+    'profile.slugLabel': 'Your public slug',
+    'profile.slugPlaceholder': 'e.g. grace',
+    'profile.claim': 'Claim',
+    'profile.copyLink': '🔗 Copy profile link',
+    'profile.slugHint': 'Friends who open your link join right next to you.',
+    'profile.story': 'Your story 📖',
+    'profile.feasts': '🍲 {n} feasts',
+    'profile.harvests': '🌾 {n} harvests',
+    'profile.donated': '🧺 {n} donated',
+    'profile.given': '📖 {n} ingredients given',
+    'profile.fish': '🎣 {n} fish{rares}',
+    'profile.fishRares': ' ({n} rare)',
+    'profile.noFeasts': 'No feasts yet — the kitchen is warm and waiting.',
+    'profile.helpedBy': 'Neighbors who helped you',
+    'profile.helped': "Neighbors you've helped",
+    'profile.nobodyYet': 'Nobody yet — everyone starts somewhere. 💛',
+    'profile.noHelpYet': 'No gifts or garden visits yet.',
+    'profile.language': 'Language / Idioma',
+    'profile.identity': 'You are {name} · neighbor #{id}',
+    'profile.welcomeBack': 'Welcome back — you are playing as your account character "{name}". 💛',
+    'profile.suffixGuest':
+      '"{wanted}" was already a neighbor here — you are playing as "{got}". Pick another name, or sign in with your email to continue as your character.',
+    // paint panel
+    'paint.title': 'Paint your dome',
+    'paint.hint':
+      'Your dome flies the gold flag — that is home! Pick a color, or wrap it in a photo from your camera roll.',
+    'paint.fromPhoto': '📷 From a photo…',
+    'paint.backToPlain': 'Back to plain',
+    'paint.sparkle': 'Your dome sparkles with your photo! 🎨',
+    'paint.tooBig': 'That photo is too big — try a smaller one.',
+    'paint.didNotStick': 'Hmm, the photo did not stick.',
+    // feedback panel
+    'feedback.title': 'Provide feedback 💌',
+    'feedback.hint': "What's confusing? What's cozy? The neighborhood grows on notes like these.",
+    'feedback.placeholder': 'I think the pumpkins could…',
+    'feedback.send': 'Send it off 🕊️',
+    'feedback.thanks': 'Thank you — the neighborhood read your note. 💌',
+    'feedback.needText': 'Write a little note first! 💌',
+    'feedback.writeFirst': 'Write a little note first! 💌',
+    // help panel
+    'help.title': 'Welcome to the neighborhood ❓',
+    'help.domeTitle': '🏡 Which dome is mine?',
+    'help.domeBody':
+      'Yours flies a gold flag and has a little sign by the garden. Paint it however you like with the 🎨 Dome button.',
+    'help.gardenTitle': '🌱 Tending your garden',
+    'help.gardenBody':
+      'Walk up to your plot and tap a square: empty squares let you choose a crop, thirsty ones get watered (growth goes 25% faster), and a golden ring means it is ready — tap to harvest. Crops never wither; come back whenever.',
+    'help.shedTitle': '🛖 The shared shed',
+    'help.shedBody':
+      'Planting uses seeds, tending uses a watering can and a shovel — all from the shed by the plaza (or the 🛖 Shed button). Every neighbor starts with a starter kit; the shed gives a daily seed ration per crop, and tools are always free to borrow. Harvests give back a seed, so gardens keep themselves going.',
+    'help.tapTitle': '✨ Things to tap',
+    'help.tapBody':
+      'Anything interactive gets a pulsing golden ring and a hint when you are near: your garden squares, the shed, the kitchen, the picnic table — and neighbors (tap a person to gift them crops, seeds, or a tool).',
+    'help.commonsTitle': '🧺 The commons',
+    'help.commonsBody':
+      'Harvests past your basket’s cap flow to the commons all by themselves. You can also donate on purpose with 🧺 Commons. The shelf by the kitchen fills up as the pile grows — that’s everyone’s abundance.',
+    'help.marketTitle': '🍲 Cooking together',
+    'help.marketBody':
+      'Big recipes need ingredients from several different gardens — no one can do it alone. In 📖 Recipes, press Give to drop food off for a meal: it stays listed on the card ("you dropped off…") and you can take it back any time before the cook starts. When the board is complete, anyone can start the feast. Gather at the picnic table while it cooks, then find it in the ✨ Cookbook with everyone credited.',
+    'help.fishTitle': '🎣 Hills, streams & fishing',
+    'help.fishBody':
+      'Wander past the gardens and you will find hills and a stream winding through them. Wooden docks 🎣 mark the fishing spots: tap one to cast, wait for the bobber, and tap when it dips. Minnows, perch, trout, catfish — and rumors of a golden koi (and the occasional old boot). Your catches join your story board. No fish is ever lost; no tap is ever wrong.',
+    'help.helpTitle': '💛 Helping neighbors',
+    'help.helpBody':
+      "Visit a neighbor's garden and tap a thirsty square to water it for them — a kindness that costs nothing but a stroll. You can also gift crops, seeds, or tools (tap a person), drop food off for a communal recipe, or donate to the commons. Neighbors' thanks show up in the feed.",
+    'help.neighborsTitle': '💛 Neighbors',
+    'help.neighborsBody':
+      'Say hi in 💬 chat, emote with 👋 💛 🍲, and gift crops straight to a neighbor. Bot neighbors tend gardens and help at the commons too — the world is never quiet.',
+    'help.cameraTitle': '🎥 Camera',
+    'help.cameraBody':
+      'Drag anywhere else (right side on touch, or with a mouse) to look around, pinch or scroll to zoom, and 🧭 eases you back to the classic view.',
+    'help.walkTitle': '🚶 Walking around',
+    'help.walkBody':
+      'On a phone or tablet, use the 🚶 walk pad in the bottom-left corner — press and drag toward where you want to go. On a keyboard, WASD or arrow keys work too. Movement always follows the screen: up is up.',
+    'help.cta': "Let's garden!",
+    // fishing minigame
+    'fish.waiting': '🎣 …the bobber is very still…',
+    'fish.bite': "❗ TAP! Something's biting!",
+    'fish.early': 'Too early — you startled it. 😅',
+    'fish.missed': 'It slipped away… the pond keeps its secrets. 🌱',
+    'fish.caught': '🎣 You caught a {name}!{rare}',
+    'fish.rare': ' ✨',
+    'fish.boot': '🥾 You reeled in an old boot! The pond respects your honesty.',
+    // server event notices (key + params)
+    'notice.wanderedIn': '{who} wandered in. 🌱',
+    'notice.watered': '💧 {who} watered {who2}’s garden. Thank you!',
+    'notice.gifted': '{who} gifted {what} to a neighbor. 💛',
+    'notice.giftCrop': '{who} gifted {n} {crop} to a neighbor. 💛',
+    'notice.giftSeed': '{who} gifted {n} {crop} seeds to a neighbor. 💛',
+    'notice.giftTool': '{who} gifted {n} {tool} to a neighbor. 💛',
+    'notice.caught': '🎣 {who} caught a {what}!',
+    'notice.helpingCommons': '{who} is helping at the commons. 💛',
+    'notice.feastStarted': '🍲 {who} started a feast — gather at the table!',
+    'notice.feastEnded': '✨ {what} is in the neighborhood cookbook!',
+    'notice.reconnecting': 'Reconnecting… your garden waits. 🌱',
+    // crop picker + pledge + gift panels
+    'crop.title': 'Plant something',
+    'crop.notNow': 'Not now',
+    'pledge.title': "The grower's pledge 🌱",
+    'pledge.hint': 'Every stall-keeper in this neighborhood promises:',
+    'pledge.btn': 'I promise 🌱',
+    'pledge.line1': 'Share the harvest, not just the leftovers.',
+    'pledge.line2': 'Fair prices, honest quantities.',
+    'pledge.line3': 'Kindness at every stall.',
+    'gift.title': 'Share with {name}',
+    'gift.hint': 'Gifts are optional and never expected — just joy.',
+    // market bulletin lines
+    'bulletin.hungry':
+      '📋 The neighborhood is hungry for {crop} — {recipe} would love some. List surplus at your stall!',
+    'bulletin.plentiful': '🧺 {crop} is plentiful right now ({n} at the stalls).',
+    'bulletin.commonsHeavy': '🌾 The commons shelf is heavy with {crop} — generous neighbors!',
+    'bulletin.quiet': '🏪 The market is quiet — set up a stall and share this season’s surplus!',
+    // error codes (server sends code; client translates)
+    'err.default': 'Something nudged that aside.',
+    'err.not-ready': 'Not ready yet — it will get there. 🌱',
+    'err.already-watered': 'Already watered today.',
+    'err.bad-crop': 'Unknown crop.',
+    'err.bad-cell': 'Pick one of the plot squares.',
+    'err.not-enough': 'Not enough in your basket for that.',
+    'err.no-neighbor': 'That neighbor is not around.',
+    'err.unknown-recipe': 'Unknown recipe.',
+    'err.not-cookable': 'Not enough contributions yet — neighbors are on it.',
+    'err.already-cooking': 'That meal is already on the stove.',
+    'err.too-much': 'That is more than the recipe needs.',
+    'err.crop-not-needed': 'That crop is not part of this recipe.',
+    'err.bad-count': 'How many? A number, please.',
+    'err.nickname-required': 'A nickname, first!',
+    'err.no-seeds': 'No seeds for that — the shared shed has a daily ration! 🛖',
+    'err.no-can': 'You need a watering can — borrow one at the shed. 🛖',
+    'err.no-shovel': 'You need a shovel — the shed lends one. 🛖',
+    'err.ration-empty': 'That ration is empty until tomorrow — the shed restocks daily.',
+    'err.already-have': 'You are already carrying one of those.',
+    'err.bad-item': 'The shed did not recognize that.',
+    'err.bad-gift': 'That is not a gift-able thing.',
+    'err.bad-tool': 'The shed did not recognize that tool.',
+    'err.bad-color': 'Pick a color from the palette.',
+    'err.name-taken':
+      'That name is already a neighbor — pick a different one, or sign in with your email to continue as your existing character.',
+    'err.bad-nickname': 'Hmm, that name has characters we cannot show. Try again?',
+    'err.slow-down': 'One link at a time — give it a minute and ask again.',
+    'err.invalid-token': 'That sign-in link is not valid. Request a fresh one?',
+    'err.expired': 'That link expired (they last 15 minutes). Request a fresh one?',
+    'err.account-required': 'Sign in with email first to claim your slug. 💌',
+    'err.reserved-slug': 'That slug is reserved by the neighborhood itself — try another.',
+    'err.bad-slug': 'Slugs are 3–20 characters: letters, numbers, and dashes.',
+    'err.slug-taken': 'That slug already belongs to a neighbor.',
+    'err.bad-fish': 'The pond did not recognize that catch. 🐟',
+    'err.unknown-kind': 'Hmm, not sure about that.',
+    'err.no-plot': 'You do not have a plot yet.',
+    'err.cell-busy': 'Something is already growing there.',
+    'err.empty-cell': 'Nothing planted in that spot yet.',
+    'err.chat-slow': 'Take a breath — try again in a moment.',
+    // walk hints
+    'hint.closer': 'Walk a little closer. 🚶',
+    'hint.closerPlot': 'Walk a little closer to tend that plot. 🌱',
+    'hint.neighborGarden': "That's {name}'s garden — tap them to share, or say hi! 💛",
+    'hint.growing': 'Still growing — it will get there. 🌱',
+    'hint.needCan': 'You need a watering can — the shed lends one! 🛖',
+    'hint.tendSquare': '🌱 tap to tend this square',
+    'hint.waterFor': '💧 tap to water {name}’s garden',
+    'hint.shed': '🛖 tap the shed — seeds & tools',
+    'hint.market': '🏪 tap the market stall — trade surplus',
+    'hint.kitchen': '🍲 tap the kitchen — recipe book',
+    'hint.tableFeast': '🍲 the feast is cooking — gather!',
+    'hint.table': '🎉 feasts happen at this table',
+    'hint.shareWith': '💛 tap {name} to share',
+    // misc toasts
+    'toast.photoDone': 'Your dome sparkles with your photo! 🎨',
+    'toast.walkPad': 'Walk with the 🚶 pad (bottom-left), or WASD on a keyboard.',
+    'toast.lookAround': 'Drag anywhere else to look around — 🧭 eases you home. 🎥',
+    'toast.tapSquare': 'Tap a garden square to plant, water, or harvest. 🌱',
+    'toast.paintDome': 'Your dome flies the gold flag. Paint it with 🎨 Dome!',
+    'toast.saved': 'Saved ✨',
+    'toast.noChange': 'Nothing changed — your look is already you. 💛',
+    'toast.lookGood': 'Looking good! ✨',
+    'toast.bushe': '+{n} 🌾 for sharing!',
+    // extra dynamic strings (panels + notices)
+    'chat.welcome': 'Welcome to the neighborhood, {name}! 💛',
+    'notice.delivered': '🧺 {who} delivered {n} {crop} to {who2}.',
+    'notice.wateredYou': 'You watered {who}’s garden for them. 💧💛',
+    'banner.cooking': 'is cooking — {who}gather at the picnic table!',
+    'market.bushels': '🌾 {n} bushels',
+    'market.steward': '{tier} steward',
+    'market.unlist': 'Unlist',
+    'market.row': '{crop} ×{count} — {price} 🌾 each',
+    'market.orderWants': '🧺 {buyer} wants {count} {crop} ({price} 🌾)',
+    'market.orderRow': '{crop} ×{count} from {producer} — {price} 🌾',
+    'market.basketRow': '{crop} ×{qty} — {price} 🌾',
+    'recipes.youGave': '(you: {n})',
+    'recipes.waitingGardens':
+      'Almost! Waiting for {n} more {g} to drop off ingredients… (a neighbor or bot will catch up soon)',
+    'gift.one': 'Gift 1',
+    'gift.oneSeed': 'Gift 1 seed',
+    'gift.tool': 'Gift it',
+    'gift.empty':
+      'Your basket and shed are empty right now — garden a little, then come back with something to share. 💛',
+    'common.none': 'none',
+    'cookbook.neighborhood': 'the neighborhood',
+    'feedback.err': 'Hmm, the note did not send. Try again?',
+    'hint.walkToShare': 'Walk up to your neighbor to share. 💛',
+    'hint.feastNear': 'Gather close — the feast is almost ready! 🍲',
+    'hint.tableInfo':
+      'The picnic table — feasts happen here when a recipe is complete. 🎉',
+    'shed.cropSeeds': '{crop} seeds',
+    'shed.toolCan': 'Watering can',
+    'shed.toolShovel': 'Shovel',
+    'market.helpingActs': '{n} helping acts',
+    'common.theFeast': 'The feast',
+  },
+
+  es: {
+    'join.tagline': 'cultiva, comparte y festín juntos 🌱',
+    'join.guestLabel': '¿Cómo deben llamarte los vecinos?',
+    'join.guestPlaceholder': 'p. ej. Arce',
+    'join.guestBtn': 'Entrar a pasear',
+    'join.or': '— o —',
+    'join.signInTitle': 'Iniciar sesión',
+    'join.signInHint':
+      '¿Ya eres vecino? Te enviamos un enlace mágico por correo. Sin contraseña, nunca.',
+    'join.signUpTitle': 'Crear cuenta',
+    'join.signUpHint': '¿Nuevo aquí? Elige un nombre; te enviamos un enlace mágico.',
+    'join.nameLabel': 'Nombre que verán los vecinos',
+    'join.namePlaceholder': 'p. ej. Grace',
+    'join.emailLabel': 'Tu correo',
+    'join.emailPlaceholder': 'tu@ejemplo.com',
+    'join.signInBtn': '✉️ Iniciar sesión',
+    'join.signUpBtn': '✉️ Crear cuenta',
+    'join.footer':
+      'Los invitados pueden jugar de inmediato. Una cuenta guarda tu jardín en todos tus dispositivos — y desbloquea tu panel de historias.',
+    'join.back': '← volver',
+    'join.langLabel': 'Idioma',
+    'auth.needEmail': 'Pon primero tu correo. 📮',
+    'auth.sending': 'Enviando…',
+    'auth.sent':
+      '¡Enlace enviado! Revisa tu correo — funciona una sola vez, por 15 minutos. 💌',
+    'auth.sentDev':
+      'Modo dev: el enlace está en el registro del servidor. (Configura RESEND_API_KEY para correo real.)',
+    'auth.signedIn': 'Sesión iniciada — bienvenido de nuevo. 💌',
+    'auth.errEmail': 'Ese correo no parece correcto.',
+    'auth.errNameTaken':
+      'Ese nombre ya es de un vecino — elige otro, o usa el correo con el que te registraste antes.',
+    'auth.errSend': 'No pudimos enviar el enlace. Espera un minuto e inténtalo de nuevo.',
+    'auth.errToken': 'Ese enlace no funcionó. Pide uno nuevo.',
+    'auth.errExpired': 'Ese enlace expiró — pide uno nuevo desde tu perfil. 💌',
+    'auth.errOffice': 'No pudimos contactar al vecindario. ¿Intentar de nuevo?',
+    'auth.nameNeeded': 'Elige primero un nombre para tu cuenta. 🌱',
+    'hud.recipes': 'Recetas',
+    'hud.commons': 'Comedor',
+    'hud.shed': 'Cobertizo',
+    'hud.market': 'Mercado',
+    'hud.cookbook': 'Recetario',
+    'hud.dome': 'Cúpula',
+    'hud.me': 'Yo',
+    'hud.help': 'Ayuda',
+    'hud.recenter': 'Centrar cámara',
+    'hud.chat': 'Chat',
+    'hud.chatPlaceholder': 'di algo amable…',
+    'hud.send': 'Enviar',
+    'hud.emoteWave': 'Saludar',
+    'hud.emoteHeart': 'Corazón',
+    'hud.emoteDish': 'Compartir un plato',
+    'inv.seeds': '🌰 semillas de {crop} ×{n}',
+    'inv.can': '🚿 regadera',
+    'inv.shovel': '⛏️ pala',
+    'inv.basketEmpty': '🧺 cesta vacía — ¡el cobertizo tiene semillas!',
+    'common.close': 'Cerrar',
+    'common.cancel': 'Cancelar',
+    'common.you': 'tú',
+    'common.aNeighbor': 'un vecino',
+    'common.harvests': 'cosechas',
+    'common.donated': 'donado',
+    'shed.title': 'El cobertizo compartido 🛖',
+    'shed.hint':
+      'Toma lo que necesites — una ración diaria de semillas por cultivo, y las herramientas siempre se piden prestadas. Los vecinos también pueden regalar semillas y herramientas.',
+    'shed.ration': 'Ración de semillas de hoy',
+    'shed.tools': 'Herramientas',
+    'shed.take': 'Tomar (quedan {n} hoy)',
+    'shed.restock': 'La ración se repone mañana',
+    'shed.youHold': 'tienes {n}',
+    'shed.borrow': 'Pedir prestado (gratis, siempre)',
+    'shed.borrowAnother': 'Pedir otra',
+    'shed.youHave': 'tienes una 💛',
+    'shed.noneYet': 'ninguna aún',
+    'market.title': 'Mercado del vecindario 🏪',
+    'market.hint':
+      'Precios justos, cantidades honestas. Las espigas 🌾 se ganan compartiendo — nunca ganando.',
+    'market.myStall': 'Mi puesto',
+    'market.atStalls': 'En los puestos',
+    'market.myBasket': 'Mi cesta',
+    'market.myOrders': 'Mis pedidos',
+    'market.pledgeBtn': '🏪 Montar mi puesto (hacer la promesa)',
+    'market.pickCrop': 'Elige un cultivo de tu cesta para ponerlo a la venta.',
+    'market.listBtn': 'Vender en mi puesto',
+    'market.myListings': 'Mis anuncios',
+    'market.incoming': 'Pedidos entrantes',
+    'market.deliver': 'Entregar 🚶',
+    'market.cancelRefund': 'Cancelar + reembolso',
+    'market.delivered': 'entregado ✅',
+    'market.cancelled': 'cancelado ↩️',
+    'market.stallsEmpty': 'Los puestos están vacíos — ¡sé el primero!',
+    'market.inBasket': 'En la cesta ({n})',
+    'market.addToBasket': 'Añadir a la cesta',
+    'market.total': 'Total: {n} 🌾',
+    'market.youHave': '(tienes {n})',
+    'market.placeOrder': 'Hacer pedido',
+    'market.noOrders': 'Sin pedidos aún — los puestos esperan.',
+    'market.waiting': 'esperando entrega…',
+    'market.allTheyHave': '¡Eso es todo lo que tienen!',
+    'market.copied': '¡Enlace de perfil copiado — ve a hacerte un amigo! 🔗',
+    'market.claimFirst': '¡Reclama un slug primero! 🌱',
+    'market.wheatX': '{n} × {crop} = {price} 🌾',
+    'recipes.title': 'Libro de recetas',
+    'recipes.hint':
+      'Las comidas grandes necesitan ingredientes de varios jardines. Aporta lo que puedas — nunca es obligatorio, siempre se celebra.',
+    'recipes.gardensIn': '🌱 {n} de {m} jardines aportando',
+    'recipes.everyGarden': '🌱 todos los jardines han aportado — ¡gracias, vecinos!',
+    'recipes.startFeast': '¡Empezar el festín! 🎉',
+    'recipes.onStove': 'En la estufa… ¡reúnanse en la mesa! 🍲',
+    'recipes.give': 'Dar 1 {crop}',
+    'recipes.youDropped': '🧺 dejaste: {items}',
+    'recipes.takeBack': 'Recoger {n} {crop}',
+    'recipes.noIngredients': 'Cosecha o visita el cobertizo 🛖 para conseguir ingredientes.',
+    'commons.title': 'Comedor del vecindario',
+    'commons.hint':
+      'Las donaciones son regalos, no deudas. Comparte lo que tengas; toma lo que necesites.',
+    'commons.donate': 'Donar 1',
+    'commons.shared': '🧺 {n} compartidos · tienes {m}',
+    'cookbook.title': 'Recetario del vecindario',
+    'cookbook.hint': 'Comidas que este vecindario cocinó junto.',
+    'cookbook.empty': 'Nada cocinado junto aún — el primer festín espera.',
+    'cookbook.cookedBy': 'cocinado junto por {names}',
+    'profile.title': 'Tu perfil 👤',
+    'profile.hint': 'Tu nombre, pronombres y aspecto — visibles para el vecindario.',
+    'profile.name': 'Nombre',
+    'profile.pronouns': 'Pronombres',
+    'profile.outfit': 'Apariencia',
+    'profile.skin': 'Piel',
+    'profile.save': 'Guardar ✨',
+    'profile.account': 'Tu cuenta',
+    'profile.accountHint':
+      'Inicia sesión con un enlace mágico para guardar tu jardín en todos tus dispositivos, reclamar un slug y desbloquear tu panel de historias.',
+    'profile.signInBtn': 'Envíame un enlace 🕊️',
+    'profile.slugLabel': 'Tu slug público',
+    'profile.slugPlaceholder': 'p. ej. grace',
+    'profile.claim': 'Reclamar',
+    'profile.copyLink': '🔗 Copiar enlace de perfil',
+    'profile.slugHint': 'Los amigos que abran tu enlace se unirán justo a tu lado.',
+    'profile.story': 'Tu historia 📖',
+    'profile.feasts': '🍲 {n} festines',
+    'profile.harvests': '🌾 {n} cosechas',
+    'profile.donated': '🧺 {n} donados',
+    'profile.given': '📖 {n} ingredientes dados',
+    'profile.fish': '🎣 {n} peces{rares}',
+    'profile.fishRares': ' ({n} raros)',
+    'profile.noFeasts': 'Sin festines aún — la cocina está tibia y esperando.',
+    'profile.helpedBy': 'Vecinos que te ayudaron',
+    'profile.helped': 'Vecinos a los que ayudaste',
+    'profile.nobodyYet': 'Nadie aún — todos empezamos en algún sitio. 💛',
+    'profile.noHelpYet': 'Sin regalos ni visitas de jardín aún.',
+    'profile.language': 'Language / Idioma',
+    'profile.identity': 'Eres {name} · vecino #{id}',
+    'profile.welcomeBack':
+      'Bienvenido de nuevo — juegas como tu personaje de cuenta "{name}". 💛',
+    'profile.suffixGuest':
+      '"{wanted}" ya era un vecino aquí — juegas como "{got}". Elige otro nombre, o inicia sesión con tu correo para continuar como tu personaje.',
+    'paint.title': 'Pinta tu cúpula',
+    'paint.hint':
+      'Tu cúpula ondea la bandera dorada — ¡ese es tu hogar! Elige un color, o envuélvela en una foto de tu cámara.',
+    'paint.fromPhoto': '📷 De una foto…',
+    'paint.backToPlain': 'Volver a liso',
+    'paint.sparkle': '¡Tu cúpula brilla con tu foto! 🎨',
+    'paint.tooBig': 'Esa foto es demasiado grande — prueba una más pequeña.',
+    'paint.didNotStick': 'Hmm, la foto no se quedó.',
+    'feedback.title': 'Enviar comentarios 💌',
+    'feedback.hint':
+      '¿Qué confunde? ¿Qué es acogedor? El vecindario crece con notas como estas.',
+    'feedback.placeholder': 'Creo que las calabazas podrían…',
+    'feedback.send': 'Enviarla 🕊️',
+    'feedback.thanks': 'Gracias — el vecindario leyó tu nota. 💌',
+    'feedback.needText': '¡Escribe primero una notita! 💌',
+    'feedback.writeFirst': '¡Escribe primero una notita! 💌',
+    'help.title': 'Bienvenido al vecindario ❓',
+    'help.domeTitle': '🏡 ¿Cuál cúpula es la mía?',
+    'help.domeBody':
+      'La tuya ondea una bandera dorada y tiene un letrero junto al jardín. Píntala como quieras con el botón 🎨 Cúpula.',
+    'help.gardenTitle': '🌱 Cuidar tu jardín',
+    'help.gardenBody':
+      'Acércate a tu parcela y toca un cuadro: los vacíos te dejan elegir un cultivo, los sedientos se riegan (crecen 25% más rápido), y un anillo dorado significa que está listo — toca para cosechar. Los cultivos nunca se marchitan; vuelve cuando quieras.',
+    'help.shedTitle': '🛖 El cobertizo compartido',
+    'help.shedBody':
+      'Plantar usa semillas, cuidar usa regadera y pala — todo en el cobertizo junto a la plaza (o el botón 🛖 Cobertizo). Cada vecino empieza con un kit inicial; el cobertizo da una ración diaria de semillas por cultivo, y las herramientas siempre se piden gratis. Las cosechas devuelven una semilla, así los jardines se mantienen solos.',
+    'help.tapTitle': '✨ Qué tocar',
+    'help.tapBody':
+      'Todo lo interactivo recibe un anillo dorado pulsante y una pista cuando estás cerca: tus cuadros del jardín, el cobertizo, la cocina, la mesa de picnic — y los vecinos (toca a una persona para regalarle cultivos, semillas o herramientas).',
+    'help.commonsTitle': '🧺 El comedor',
+    'help.commonsBody':
+      'Las cosechas que pasan el tope de tu cesta van al comedor solas. También puedes donar a propósito con 🧺 Comedor. El estante junto a la cocina se llena conforme crece la pila — ¡esa es la abundancia de todos!',
+    'help.marketTitle': '🍲 Cocinar juntos',
+    'help.marketBody':
+      'Las recetas grandes necesitan ingredientes de varios jardines distintos — nadie puede hacerlo en solitario. En 📖 Recetas, pulsa Dar para dejar comida para una comida: queda listada en la tarjeta ("dejaste…") y puedes recogerla cuando quieras antes de que empiece a cocinarse. Cuando el tablero está completo, cualquiera puede empezar el festín. Reúnanse en la mesa de picnic mientras cocina, y luego lo encontrarás en el ✨ Recetario con todos los créditos.',
+    'help.fishTitle': '🎣 Colinas, arroyos y pesca',
+    'help.fishBody':
+      'Pasa junto a los jardines y encontrarás colinas y un arroyo serpenteando entre ellas. Muelles de madera 🎣 marcan los puntos de pesca: toca uno para lanzar, espera al flotador y toca cuando se hunda. Pececillos, percas, truchas, bagres — y rumores de una carpa dorada (y la bota vieja de vez en cuando). Tus capturas se suman a tu panel de historias. Ningún pez se pierde; ningún toque está mal.',
+    'help.helpTitle': '💛 Ayudar a los vecinos',
+    'help.helpBody':
+      'Visita el jardín de un vecino y toca un cuadro sediento para regarlo por él — una bondad que solo cuesta un paseo. También puedes regalar cultivos, semillas o herramientas (toca a una persona), dejar comida para una receta comunal, o donar al comedor. Los agradecimientos aparecen en el registro.',
+    'help.neighborsTitle': '💛 Vecinos',
+    'help.neighborsBody':
+      'Saluda en el 💬 chat, emotea con 👋 💛 🍲 y regala cultivos directamente a un vecino. Los vecinos bot también cuidan jardines y ayudan en el comedor — el mundo nunca está en silencio.',
+    'help.cameraTitle': '🎥 Cámara',
+    'help.cameraBody':
+      'Arrastra en cualquier otro lugar (lado derecho en táctil, o con el ratón) para mirar alrededor, pellizca o desplaza para acercar, y 🧭 te devuelve a la vista clásica.',
+    'help.walkTitle': '🚶 Cómo caminar',
+    'help.walkBody':
+      'En teléfono o tablet, usa la almohadilla 🚶 en la esquina inferior izquierda — pulsa y arrastra hacia donde quieras ir. Con teclado, WASD o las flechas también funcionan. El movimiento siempre sigue la pantalla: arriba es arriba.',
+    'help.cta': '¡A jardinar!',
+    'fish.waiting': '🎣 …el flotador está muy quieto…',
+    'fish.bite': '❗ ¡TOCA! Algo está picando!',
+    'fish.early': 'Demasiado pronto — lo asustaste. 😅',
+    'fish.missed': 'Se escapa… el estanque guarda sus secretos. 🌱',
+    'fish.caught': '¡🎣 ¡Capturaste un/a {name}!{rare}',
+    'fish.rare': ' ✨',
+    'fish.boot': '🥾 ¡Sacaste una bota vieja! El estanque respeta tu honestidad.',
+    'notice.wanderedIn': '{who} llegó a pasear. 🌱',
+    'notice.watered': '💧 {who} regó el jardín de {who2}. ¡Gracias!',
+    'notice.gifted': '{who} regaló {what} a un vecino. 💛',
+    'notice.giftCrop': '{who} regaló {n} {crop} a un vecino. 💛',
+    'notice.giftSeed': '{who} regaló {n} semillas de {crop} a un vecino. 💛',
+    'notice.giftTool': '{who} regaló {n} {tool} a un vecino. 💛',
+    'notice.caught': '¡🎣 {who} capturó un/a {what}!',
+    'notice.helpingCommons': '{who} está ayudando en el comedor. 💛',
+    'notice.feastStarted': '🍲 {who} empezó un festín — ¡reúnanse en la mesa!',
+    'notice.feastEnded': '✨ ¡{what} está en el recetario del vecindario!',
+    'notice.reconnecting': 'Reconectando… tu jardín espera. 🌱',
+    'crop.title': 'Plantar algo',
+    'crop.notNow': 'Ahora no',
+    'pledge.title': 'La promesa del cultivador 🌱',
+    'pledge.hint': 'Cada puesto de este vecindario promete:',
+    'pledge.btn': 'Lo prometo 🌱',
+    'pledge.line1': 'Compartir la cosecha, no solo las sobras.',
+    'pledge.line2': 'Precios justos, cantidades honestas.',
+    'pledge.line3': 'Amabilidad en cada puesto.',
+    'gift.title': 'Compartir con {name}',
+    'gift.hint': 'Los regalos son opcionales y nunca se esperan — solo alegría.',
+    'bulletin.hungry':
+      '📋 Al vecindario le falta {crop} — ¡a {recipe} le encantaría! Vende tu excedente en tu puesto.',
+    'bulletin.plentiful': '🧺 {crop} sobra ahora mismo ({n} en los puestos).',
+    'bulletin.commonsHeavy': '🌾 El estante del comedor se llena de {crop} — ¡vecinos generosos!',
+    'bulletin.quiet': '🏪 El mercado está tranquilo — monta un puesto y comparte el excedente de la temporada.',
+    'err.default': 'Algo lo apartó con suavidad.',
+    'err.not-ready': 'Aún no está listo — lo estará. 🌱',
+    'err.already-watered': 'Ya regado hoy.',
+    'err.bad-crop': 'Cultivo desconocido.',
+    'err.bad-cell': 'Elige uno de los cuadros de la parcela.',
+    'err.not-enough': 'No tienes suficiente en la cesta para eso.',
+    'err.no-neighbor': 'Ese vecino no está por aquí.',
+    'err.unknown-recipe': 'Receta desconocida.',
+    'err.not-cookable': 'Faltan aportaciones — los vecinos están en eso.',
+    'err.already-cooking': 'Esa comida ya está en la estufa.',
+    'err.too-much': 'Eso es más de lo que la receta necesita.',
+    'err.crop-not-needed': 'Ese cultivo no forma parte de esta receta.',
+    'err.bad-count': '¿Cuántos? Un número, por favor.',
+    'err.nickname-required': '¡Un apodo, primero!',
+    'err.no-seeds': 'Sin semillas de eso — ¡el cobertizo tiene ración diaria! 🛖',
+    'err.no-can': 'Necesitas una regadera — pide una prestada en el cobertizo. 🛖',
+    'err.no-shovel': 'Necesitas una pala — el cobertizo presta. 🛖',
+    'err.ration-empty': 'Esa ración se vacía hasta mañana — el cobertizo repone a diario.',
+    'err.already-have': 'Ya llevas una de esas.',
+    'err.bad-item': 'El cobertizo no reconoció eso.',
+    'err.bad-gift': 'Eso no se puede regalar.',
+    'err.bad-tool': 'El cobertizo no reconoció esa herramienta.',
+    'err.bad-color': 'Elige un color de la paleta.',
+    'err.name-taken':
+      'Ese nombre ya es de un vecino — elige otro, o inicia sesión con tu correo para continuar como tu personaje.',
+    'err.bad-nickname': 'Hmm, ese nombre tiene caracteres que no podemos mostrar. ¿Otro?',
+    'err.slow-down': 'Un enlace a la vez — espera un minuto y pídelo de nuevo.',
+    'err.invalid-token': 'Ese enlace no es válido. ¿Pides uno nuevo?',
+    'err.expired': 'Ese enlace expiró (durán 15 minutos). ¿Pides uno nuevo?',
+    'err.account-required': 'Inicia sesión con correo primero para reclamar tu slug. 💌',
+    'err.reserved-slug': 'Ese slug está reservado por el vecindario — prueba otro.',
+    'err.bad-slug': 'Los slugs son de 3–20 caracteres: letras, números y guiones.',
+    'err.slug-taken': 'Ese slug ya pertenece a un vecino.',
+    'err.bad-fish': 'El estanque no reconoció esa captura. 🐟',
+    'err.unknown-kind': 'Hmm, no estoy seguro de eso.',
+    'err.no-plot': 'Aún no tienes parcela.',
+    'err.cell-busy': 'Ya algo está creciendo ahí.',
+    'err.empty-cell': 'Nada plantado en ese sitio aún.',
+    'err.chat-slow': 'Respira — inténtalo de nuevo en un momento.',
+    'hint.closer': 'Acércate un poco más. 🚶',
+    'hint.closerPlot': 'Acércate un poco para cuidar esa parcela. 🌱',
+    'hint.neighborGarden': 'El jardín de {name} — ¡tócalo para compartir, o saluda! 💛',
+    'hint.growing': 'Aún crece — llegará. 🌱',
+    'hint.needCan': 'Necesitas una regadera — ¡el cobertizo presta! 🛖',
+    'hint.tendSquare': '🌱 toca para cuidar este cuadro',
+    'hint.waterFor': '💧 toca para regar el jardín de {name}',
+    'hint.shed': '🛖 toca el cobertizo — semillas y herramientas',
+    'hint.market': '🏪 toca el puesto del mercado — intercambia excedente',
+    'hint.kitchen': '🍲 toca la cocina — libro de recetas',
+    'hint.tableFeast': '🍲 el festín se está cocinando — ¡reúnanse!',
+    'hint.table': '🎉 los festines ocurren en esta mesa',
+    'hint.shareWith': '💛 toca a {name} para compartir',
+    'toast.photoDone': '¡Tu cúpula brilla con tu foto! 🎨',
+    'toast.walkPad': 'Camina con la almohadilla 🚶 (abajo a la izquierda), o WASD con teclado.',
+    'toast.lookAround':
+      'Arrastra en cualquier otro lado para mirar — 🧭 te trae de vuelta. 🎥',
+    'toast.tapSquare': 'Toca un cuadro del jardín para plantar, regar o cosechar. 🌱',
+    'toast.paintDome': 'Tu cúpula ondea la bandera dorada. ¡Píntala con 🎨 Cúpula!',
+    'toast.saved': 'Guardado ✨',
+    'toast.noChange': 'Nada cambió — tu estilo ya es tú. 💛',
+    'toast.lookGood': '¡Te ves genial! ✨',
+    'toast.bushe': '¡+{n} 🌾 por compartir!',
+    'chat.welcome': '¡Bienvenido al vecindario, {name}! 💛',
+    'notice.delivered': '🧺 {who} entregó {n} {crop} a {who2}.',
+    'notice.wateredYou': 'Regaste el jardín de {who}. 💧💛',
+    'banner.cooking': 'se está cocinando — {who}¡reúnanse en la mesa de picnic!',
+    'market.bushels': '🌾 {n} espigas',
+    'market.steward': 'administrador {tier}',
+    'market.unlist': 'Quitar anuncio',
+    'market.row': '{crop} ×{count} — {price} 🌾 c/u',
+    'market.orderWants': '🧺 {buyer} quiere {count} {crop} ({price} 🌾)',
+    'market.orderRow': '{crop} ×{count} de {producer} — {price} 🌾',
+    'market.basketRow': '{crop} ×{qty} — {price} 🌾',
+    'recipes.youGave': '(tú: {n})',
+    'recipes.waitingGardens':
+      '¡Casi! Esperando {n} {g} más para dejar ingredientes… (un vecino o bot llegará pronto)',
+    'gift.one': 'Regalar 1',
+    'gift.oneSeed': 'Regalar 1 semilla',
+    'gift.tool': 'Regalarla',
+    'gift.empty':
+      'Tu cesta y el cobertizo están vacíos ahora mismo — jardina un poco y vuelve con algo para compartir. 💛',
+    'common.none': 'ninguno',
+    'cookbook.neighborhood': 'el vecindario',
+    'feedback.err': 'Hmm, la nota no se envió. ¿Intentar de nuevo?',
+    'hint.walkToShare': 'Acércate a tu vecino para compartir. 💛',
+    'hint.feastNear': 'Acércate — ¡el festín está casi listo! 🍲',
+    'hint.tableInfo': 'La mesa de picnic — aquí ocurren los festines cuando una receta está completa. 🎉',
+    'shed.cropSeeds': 'semillas de {crop}',
+    'shed.toolCan': 'Regadera',
+    'shed.toolShovel': 'Pala',
+    'market.helpingActs': '{n} actos de ayuda',
+    'common.theFeast': 'El festín',
+  },
+};
+
+// Content names — the game's own vocabulary (crops, recipes, fish, ranks,
+// paint colors). Keyed by id so language can swap them without touching
+// shared/ data. `fallback` covers anything missing.
+const CONTENT = {
+  crop: {
+    herb: { en: 'Herbs', es: 'Hierbas' },
+    wheat: { en: 'Wheat', es: 'Trigo' },
+    carrot: { en: 'Carrots', es: 'Zanahorias' },
+    tomato: { en: 'Tomatoes', es: 'Tomates' },
+    pumpkin: { en: 'Pumpkins', es: 'Calabazas' },
+  },
+  recipe: {
+    'neighborhood-soup': {
+      en: 'Neighborhood Soup',
+      es: 'Sopa del vecindario',
+      desc: {
+        en: 'A gentle start: tomatoes and wheat from two gardens, simmered together.',
+        es: 'Un comienzo suave: tomates y trigo de dos jardines, cocidos a fuego lento.',
+      },
+    },
+    'garden-pot-pie': {
+      en: 'Garden Pot Pie',
+      es: 'Empanada del jardín',
+      desc: {
+        en: 'Carrots, pumpkins and herbs — a golden pie from three gardens.',
+        es: 'Zanahorias, calabazas y hierbas — una empanada dorada de tres jardines.',
+      },
+    },
+    'harvest-feast': {
+      en: 'Harvest Feast',
+      es: 'Festín de la cosecha',
+      desc: {
+        en: 'The big one: wheat, tomatoes and carrots from every garden, shared at the long table.',
+        es: 'El grande: trigo, tomates y zanahorias de todos los jardines, compartidos en la mesa larga.',
+      },
+    },
+  },
+  fish: {
+    minnow: { en: 'Minnow', es: 'Pececillo' },
+    perch: { en: 'Perch', es: 'Perca' },
+    trout: { en: 'Trout', es: 'Trucha' },
+    catfish: { en: 'Catfish', es: 'Bagre' },
+    koi: { en: 'Golden Koi', es: 'Carpa dorada' },
+    boot: { en: 'Old Boot', es: 'Bota vieja' },
+  },
+  tier: {
+    seedling: { en: 'Seedling', es: 'Germén' },
+    sprout: { en: 'Sprout', es: 'Brote' },
+    bloom: { en: 'Bloom', es: 'Flor' },
+    harvest: { en: 'Harvest', es: 'Cosecha' },
+  },
+  domeColor: {
+    cream: { en: 'Cream', es: 'Crema' },
+    turquoise: { en: 'Turquoise', es: 'Turquesa' },
+    seafoam: { en: 'Seafoam', es: 'Verde marina' },
+    gold: { en: 'Gold', es: 'Dorado' },
+    peach: { en: 'Peach', es: 'Durazno' },
+    coral: { en: 'Coral', es: 'Coral' },
+    sky: { en: 'Sky', es: 'Cielo' },
+    sage: { en: 'Sage', es: 'Salvia' },
+  },
+};
+
+/** Localized content name; `fallback` is used when the id is unknown. */
+export function content(kind, id, fallback = '') {
+  const entry = CONTENT[kind]?.[id];
+  if (!entry) return fallback;
+  return entry[getLang()] ?? entry.en ?? fallback;
+}
+
+/** Localized recipe description (recipes carry their own desc in CONTENT). */
+export function recipeDesc(id, fallback = '') {
+  const entry = CONTENT.recipe?.[id];
+  if (!entry?.desc) return fallback;
+  return entry.desc[getLang()] ?? entry.desc.en ?? fallback;
+}
+
+/** Does the current language table define this key? */
+export function has(key) {
+  const table = DICT[getLang()] || DICT.en;
+  return key in table || key in DICT.en;
+}
+
+let lang = null;
+
+function detectLang() {
+  const nav = typeof navigator !== 'undefined' ? navigator.language || 'en' : 'en';
+  return nav.toLowerCase().startsWith('es') ? 'es' : 'en';
+}
+
+export function getLang() {
+  if (!lang) {
+    lang =
+      (typeof localStorage !== 'undefined' && localStorage.getItem(LANG_KEY)) || detectLang();
+    if (!DICT[lang]) lang = 'en';
+  }
+  return lang;
+}
+
+export function setLang(next) {
+  if (!DICT[next]) return;
+  lang = next;
+  if (typeof localStorage !== 'undefined') localStorage.setItem(LANG_KEY, next);
+  applyToDom();
+}
+
+/** Translate a key with optional {param} interpolation. */
+export function t(key, params = {}) {
+  const table = DICT[getLang()] || DICT.en;
+  let str = table[key] ?? DICT.en[key] ?? key;
+  return str.replace(/\{(\w+)\}/g, (m, name) =>
+    params[name] !== undefined ? String(params[name]) : m
+  );
+}
+
+/** Refresh every [data-i18n] / [data-i18n-ph] element (static markup). */
+export function applyToDom(root = document) {
+  for (const el of root.querySelectorAll('[data-i18n]')) {
+    el.textContent = t(el.getAttribute('data-i18n'));
+  }
+  for (const el of root.querySelectorAll('[data-i18n-title]')) {
+    el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
+    el.setAttribute('aria-label', t(el.getAttribute('data-i18n-title')));
+  }
+  for (const el of root.querySelectorAll('[data-i18n-ph]')) {
+    el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph')));
+  }
+}
+
+export const LOCALE_TAG = { en: 'en', es: 'es' };
