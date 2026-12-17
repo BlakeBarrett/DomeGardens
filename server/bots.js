@@ -406,12 +406,16 @@ export class BotRoster {
           text: `Hi ${q.nickname}! I'm gathering ${ask.n} ${ask.crop} for the ${ask.recipe} — your basket has some, right? 💛`,
         });
       } else {
+        // New neighbors get the welcome; returning ones get a hello back.
+        const back = q.isNew === false;
         events.push({
           type: 'botChat',
           nickname: bot.player.nickname,
-          key: 'bot.hi',
+          key: back ? 'bot.helloBack' : 'bot.hi',
           params: { name: q.nickname },
-          text: `Hi ${q.nickname}! Welcome to the neighborhood 💛`,
+          text: back
+            ? `Hi ${q.nickname}! Good to see you again 💛`
+            : `Hi ${q.nickname}! Welcome to the neighborhood 💛`,
         });
       }
     }
@@ -420,10 +424,11 @@ export class BotRoster {
   }
 
   /** A human arrived: someone greets (or asks) them a beat later. */
-  noteHumanJoined(player) {
+  noteHumanJoined(player, isNew = true) {
     this.joinAsks.push({
       id: player.id,
       nickname: player.nickname,
+      isNew,
       at: Date.now() + 12000 + Math.random() * 8000,
     });
   }

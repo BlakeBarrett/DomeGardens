@@ -363,6 +363,7 @@ const DICT = {
     'toast.bushe': '+{n} 🌾 for sharing!',
     // extra dynamic strings (panels + notices)
     'chat.welcome': 'Welcome to the neighborhood, {name}! 💛',
+    'chat.welcomeBack': 'Welcome back, {name} — good to see you again! 💛',
     'notice.delivered': '🧺 {who} delivered {n} {crop} to {who2}.',
     'notice.wateredYou': 'You watered {who}’s garden for them. 💧💛',
     'banner.cooking': 'is cooking — {who}gather at the picnic table!',
@@ -395,6 +396,7 @@ const DICT = {
     'bot.askCrop':
       "Hi {name}! I'm gathering {n} {crop} for the {recipe} — your basket has some, right? 💛",
     'bot.hi': 'Hi {name}! Welcome to the neighborhood 💛',
+    'bot.helloBack': 'Hi {name}! Good to see you again 💛',
     'bot.echo': '"{text}" — yes! 💛',
     'bot.cropYes': 'I could use some {crop} too — grow lots! 🌱',
     'feedback.err': 'Hmm, the note did not send. Try again?',
@@ -741,6 +743,7 @@ const DICT = {
     'toast.insideDome': '¡Bienvenido! Mira alrededor y sal con 🚪 cuando quieras.',
     'toast.bushe': '¡+{n} 🌾 por compartir!',
     'chat.welcome': '¡Bienvenido al vecindario, {name}! 💛',
+    'chat.welcomeBack': '¡Bienvenido de vuelta, {name} — qué gusto verte otra vez! 💛',
     'notice.delivered': '🧺 {who} entregó {n} {crop} a {who2}.',
     'notice.wateredYou': 'Regaste el jardín de {who}. 💧💛',
     'banner.cooking': 'se está cocinando — {who}¡reúnanse en la mesa de picnic!',
@@ -772,6 +775,7 @@ const DICT = {
     'bot.askCrop':
       '¡Hola {name}! Estoy juntando {n} {crop} para la {recipe} — ¿tienes en tu cesta? 💛',
     'bot.hi': '¡Hola {name}! Bienvenido al vecindario 💛',
+    'bot.helloBack': '¡Hola {name}! Qué gusto verte otra vez 💛',
     'bot.echo': '«{text}» — ¡sí! 💛',
     'bot.cropYes': 'Yo también necesitaría {crop} — ¡cultiva mucho! 🌱',
     'feedback.err': 'Hmm, la nota no se envió. ¿Intentar de nuevo?',

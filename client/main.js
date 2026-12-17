@@ -221,7 +221,7 @@ for (const spot of fishingSpots()) {
   scene.add(dock);
   // A generous invisible bubble around the dock: taps near the water count.
   const dockHit = new THREE.Mesh(
-    new THREE.SphereGeometry(1.8, 8, 6),
+    new THREE.SphereGeometry(2.8, 8, 6),
     new THREE.MeshBasicMaterial({ visible: false })
   );
   dockHit.position.set(dockX, heightAt(dockX, dockZ) + 0.6, dockZ);
@@ -240,10 +240,27 @@ for (const spot of fishingSpots()) {
   bobber.userData.isTarget = 'fish';
   bobber.userData.spot = spot;
   scene.add(bobber);
+  // Invisible bubbles so the whole visible icon space is a tap target.
+  const bobHit = new THREE.Mesh(
+    new THREE.SphereGeometry(0.9, 8, 6),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  bobHit.position.copy(bobber.position);
+  bobHit.userData.isTarget = 'fish';
+  bobHit.userData.spot = spot;
+  scene.add(bobHit);
   const marker = floatingMarker('🎣', 0.9);
   marker.position.set(dockX, heightAt(dockX, dockZ) + 2.2, dockZ);
   marker.userData.isTarget = 'fish';
   marker.userData.spot = spot;
+  const markerHit = new THREE.Mesh(
+    new THREE.SphereGeometry(1.3, 8, 6),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  markerHit.position.copy(marker.position);
+  markerHit.userData.isTarget = 'fish';
+  markerHit.userData.spot = spot;
+  scene.add(markerHit);
   scene.add(marker);
   fishingMarkers.push({ marker, bobber, spot });
 }
@@ -915,9 +932,13 @@ function handleMessage(msg) {
         state.joined = true;
         document.body.classList.add('playing'); // reveals the touch walk pad
         ui.showGame();
-        chat.addLine(null, t('chat.welcome', { name: msg.you.nickname }), {
-          system: true,
-        });
+        chat.addLine(
+          null,
+          msg.isNew === false
+            ? t('chat.welcomeBack', { name: msg.you.nickname })
+            : t('chat.welcome', { name: msg.you.nickname }),
+          { system: true }
+        );
         // A taken name is refused at the join screen now; if the server ever
         // hands back a different name, explain it kindly.
         if (

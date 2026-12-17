@@ -78,3 +78,14 @@ test('a whisper to a bot gets a private answer', () => {
   assert.equal(dm.toId, human.id);
   assert.ok(dm.text.length > 0);
 });
+
+test('returning neighbors get a hello back, not a welcome', () => {
+  const { world } = makeWorld();
+  const roster = new BotRoster(world, 1);
+  const human = { id: 99, nickname: 'Verity' };
+  roster.noteHumanJoined(human, false);
+  const events = roster.update(Date.now() + 40000, 0.1, [human]);
+  const hi = events.find((e) => e.type === 'botChat');
+  assert.ok(hi);
+  assert.equal(hi.key, 'bot.helloBack');
+});

@@ -47,6 +47,6 @@ export function rollFish(rng = Math.random, luck = 0) {
 export function biteTiming(rng = Math.random) {
   return {
     waitMs: 2000 + Math.floor(rng() * 4000), // 2-6s of bobber serenity
-    windowMs: 1400 + Math.floor(rng() * 1400), // 1.4-2.8s to react
+    windowMs: 3000 + Math.floor(rng() * 1400), // 3.0-4.4s to react: kind to slow thumbs
   };
 }

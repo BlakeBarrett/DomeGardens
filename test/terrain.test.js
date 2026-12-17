@@ -124,7 +124,7 @@ test('bite timing stays in the cozy range', () => {
   for (let i = 0; i < 200; i++) {
     const { waitMs, windowMs } = biteTiming();
     assert.ok(waitMs >= 2000 && waitMs <= 6000, `wait ${waitMs}`);
-    assert.ok(windowMs >= 1400 && windowMs <= 2800, `window ${windowMs}`);
+    assert.ok(windowMs >= 3000 && windowMs <= 4400, `window ${windowMs}`);
   }
 });
 

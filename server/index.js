@@ -703,8 +703,9 @@ wss.on('connection', (ws) => {
         isAgent: player.isAgent === true,
       });
       // Neighbors notice new humans: someone greets or asks them a beat later.
-      if (bots && !player.isBot && player.isAgent !== true) bots.noteHumanJoined(player);
-      send({ t: MSG.WELCOME, ...world.welcome(player), token: player.token });
+      if (bots && !player.isBot && player.isAgent !== true)
+        bots.noteHumanJoined(player, res.created);
+      send({ t: MSG.WELCOME, ...world.welcome(player), token: player.token, isNew: res.created });
       if (res.created) {
         broadcast((c) => c !== ws, {
           t: MSG.PLAYER_JOINED,
