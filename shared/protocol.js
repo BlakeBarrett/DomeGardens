@@ -42,6 +42,7 @@ export const INTERACT_KINDS = [
   'shed', // { item: 'seed:<crop>' | 'tool:<can|shovel>' } daily shed ration / tool borrow
   'updateProfile', // { nickname?, pronouns?, bodyColor?, skinTone? } customize yourself
   'setSlug', // { slug } claim your public profile URL (account holders only)
+  'fishCatch', // { species } log a catch from the stream
 ];
 
 export const EMOTE_KINDS = ['wave', 'heart', 'dish'];

@@ -662,6 +662,7 @@ function renderProfilePage(player, world) {
       .map(([id, n]) => `<li>${escapeHtml(nameOf(id))} <span class="n">×${n}</span></li>`)
       .join('');
   const harvestTotal = Object.values(stats.harvests).reduce((a, b) => a + b, 0);
+  const fishTotal = Object.values(stats.fish || {}).reduce((a, b) => a + b, 0);
   const meals = stats.meals.length
     ? stats.meals.map((m) => `<span class="chip">🍲 ${escapeHtml(m)}</span>`).join(' ')
     : '<span class="muted">No feasts yet — the kitchen is warm and waiting.</span>';
@@ -702,6 +703,7 @@ function renderProfilePage(player, world) {
       <div class="stat"><b>${stats.meals.length}</b>feasts cooked</div>
       <div class="stat"><b>${harvestTotal}</b>crops harvested</div>
       <div class="stat"><b>${stats.donated}</b>donated</div>
+      <div class="stat"><b>${fishTotal}</b>fish caught</div>
     </div>
     <h2>Meals contributed to</h2>
     <div>${meals}</div>
@@ -771,6 +773,7 @@ function friendlyError(code) {
     'reserved-slug': 'That slug is reserved by the neighborhood itself — try another.',
     'bad-slug': 'Slugs are 3–20 characters: letters, numbers, and dashes.',
     'slug-taken': 'That slug already belongs to a neighbor.',
+    'bad-fish': 'The pond did not recognize that catch. 🐟',
   };
   return table[code] || 'Something nudged that aside.';
 }

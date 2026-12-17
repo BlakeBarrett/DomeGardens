@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { log } from './log.js';
 import { PlayerStore } from './players.js';
 import { AuthStore, sanitizeSlug } from './auth.js';
+import { fishById } from '../shared/fishing.js';
 import { Commons } from './commons.js';
 import { RecipeBoard } from './recipes.js';
 import { Market } from './market.js';
@@ -270,6 +271,7 @@ export class World extends EventEmitter {
       this.stats.set(playerId, {
         meals: [],
         harvests: {},
+        fish: {}, // species -> catches
         donated: 0,
         contributed: 0,
         helped: {}, // playerId -> acts of help this player gave them
@@ -595,6 +597,22 @@ export class World extends EventEmitter {
         this.emit('playerProfile', { id: player.id, nickname: player.nickname, slug: cleaned });
         this.persist?.appendAction({ type: 'setSlug', playerId: player.id, slug: cleaned });
         return { ok: true, slug: cleaned };
+      }
+      case 'fishCatch': {
+        const { species } = payload;
+        const fish = fishById(species);
+        if (!fish) return { ok: false, code: 'bad-fish' };
+        const story = this.statsOf(player.id);
+        story.fish = story.fish || {};
+        story.fish[species] = (story.fish[species] || 0) + 1;
+        // Rare catches and curiosities are worth announcing; minnows are not.
+        if (fish.rarity !== 'common') {
+          this.emit('notice', {
+            text: `🎣 ${player.nickname} caught a ${fish.name}!`,
+          });
+        }
+        this.persist?.appendAction({ type: 'fishCatch', playerId: player.id, species });
+        return { ok: true, fish: fish.name };
       }
       default:
         return { ok: false, code: 'unknown-kind' };

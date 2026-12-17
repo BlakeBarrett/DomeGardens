@@ -29,15 +29,15 @@ spends no tokens. The moment someone wanders in, everyone wakes up.
 
 ### Configuration (env vars)
 
-| var               | default  | meaning                                        |
-| ----------------- | -------- | ---------------------------------------------- |
-| `PORT`            | `8080`   | HTTP + WebSocket port                          |
-| `DATA_DIR`        | `./data` | world snapshots + action log (gitignored)      |
-| `BOTS`            | `4`      | number of bot neighbors (`0` disables)         |
-| `GROWTH_SCALE`    | `1`      | crop growth speed multiplier (dev/test only)   |
-| `WORLD_BUCKET`    | —        | GCS bucket for world snapshots (Cloud Run)     |
-| `RESEND_API_KEY`  | —        | enables real magic-link email (else dev mode)  |
-| `EMAIL_FROM`      | Resend default | sender address for sign-in emails         |
+| var              | default        | meaning                                       |
+| ---------------- | -------------- | --------------------------------------------- |
+| `PORT`           | `8080`         | HTTP + WebSocket port                         |
+| `DATA_DIR`       | `./data`       | world snapshots + action log (gitignored)     |
+| `BOTS`           | `4`            | number of bot neighbors (`0` disables)        |
+| `GROWTH_SCALE`   | `1`            | crop growth speed multiplier (dev/test only)  |
+| `WORLD_BUCKET`   | —              | GCS bucket for world snapshots (Cloud Run)    |
+| `RESEND_API_KEY` | —              | enables real magic-link email (else dev mode) |
+| `EMAIL_FROM`     | Resend default | sender address for sign-in emails             |
 
 ## Play
 
@@ -116,6 +116,19 @@ shard by neighborhood, not by player.
 Installable from the browser menu (Chrome/Edge/Safari "Add to Home Screen").
 The service worker caches the app shell so the game _loads_ offline on slow
 connections; playing naturally needs the connection.
+
+## Hills, streams & fishing 🎣
+
+Beyond the gardens the land rises into gentle hills, and a stream winds
+through them with wooden docks at four fishing spots. Tap a dock to cast,
+wait for the bobber, and tap when it dips — minnows, perch, trout, catfish,
+a rare golden koi, and the occasional old boot. Catches are logged to your
+story board and celebrated in the neighborhood feed when they're rare.
+
+The terrain is pure math (`client/terrain.js`): the living area (plots,
+commons, plaza) stays perfectly flat so gameplay coordinates never change;
+hills and the stream valley exist beyond it. Avatars and props ride the
+heightfield; the server never needs to know about it.
 
 ## The neighborhood market 🏪
 

@@ -954,11 +954,17 @@ export class UI {
       helpedBy: {},
     };
     const harvestTotal = Object.values(stats.harvests).reduce((a, b) => a + b, 0);
+    const fish = stats.fish || {};
+    const fishTotal = Object.values(fish).reduce((a, b) => a + b, 0);
+    const rares = Object.entries(fish)
+      .filter(([id]) => ['trout', 'catfish', 'koi', 'boot'].includes(id))
+      .reduce((a, [, n]) => a + n, 0);
     $('story-stats').innerHTML = `
       <span class="story-stat">🍲 ${stats.meals.length} feasts</span>
       <span class="story-stat">🌾 ${harvestTotal} harvests</span>
       <span class="story-stat">🧺 ${stats.donated} donated</span>
-      <span class="story-stat">📖 ${stats.contributed} ingredients given</span>`;
+      <span class="story-stat">📖 ${stats.contributed} ingredients given</span>
+      <span class="story-stat">🎣 ${fishTotal} fish${rares ? ` (${rares} rare)` : ''}</span>`;
     $('story-meals').innerHTML = stats.meals.length
       ? stats.meals.map((m) => `<span class="story-chip">🍲 ${escapeText(m)}</span>`).join(' ')
       : '<span class="hint">No feasts yet — the kitchen is warm and waiting.</span>';

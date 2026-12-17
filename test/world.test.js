@@ -469,3 +469,27 @@ test('welcome carries slug, account flag, and story stats', () => {
   assert.equal(w.you.hasAccount, true);
   assert.ok(w.you.stats && Array.isArray(w.you.stats.meals));
 });
+
+test('fishCatch: species logged to the story, rares announced', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  let notices = [];
+  world.on('notice', (e) => notices.push(e.text));
+
+  assert.equal(world.interact(a, 'fishCatch', null, { species: 'dragonfish' }).code, 'bad-fish');
+  assert.equal(world.interact(a, 'fishCatch', null, { species: 'minnow' }).ok, true);
+  assert.equal(world.statsOf(a.id).fish.minnow, 1);
+  assert.equal(notices.length, 0, 'common catches are quiet');
+
+  world.interact(a, 'fishCatch', null, { species: 'koi' });
+  assert.equal(world.statsOf(a.id).fish.koi, 1);
+  assert.ok(
+    notices.some((n) => n.includes('Golden Koi')),
+    'rare catch is celebrated'
+  );
+
+  // A fresh world starts every tackle box empty.
+  const w2 = new World({});
+  w2.join({ nickname: 'Maple' });
+  assert.deepEqual(w2.statsOf(1).fish, {});
+});

@@ -17,6 +17,8 @@ import {
 } from './kitchen.js';
 import { cellStage as clientStage } from './growth.js';
 import { computeLayout } from './layout.js';
+import { heightAt, distanceToStream, streamPoint, fishingSpots, STREAM } from './terrain.js';
+import { rollFish, biteTiming } from '../shared/fishing.js';
 import { MSG } from '../shared/protocol.js';
 
 // --- renderer / scene -------------------------------------------------------
@@ -58,14 +60,90 @@ sun.shadow.camera.top = 40;
 sun.shadow.camera.bottom = -40;
 scene.add(sun);
 
-// --- ground -------------------------------------------------------------------
-const ground = new THREE.Mesh(
-  new THREE.CircleGeometry(60, 40),
-  new THREE.MeshLambertMaterial({ color: 0x7ecfa5 }) // turquoise-leaning meadow
-);
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-scene.add(ground);
+// --- ground: rolling hills + a stream through them -----------------------------
+// The living area stays flat (client/terrain.js keeps r < 30 at y=0), so
+// plots, commons, and movement never change — hills are scenery beyond.
+function buildTerrainMesh() {
+  const rings = 46;
+  const segs = 72;
+  const R = 60;
+  const positions = [0, heightAt(0, 0), 0];
+  for (let i = 1; i <= rings; i++) {
+    const r = (i / rings) * R;
+    for (let j = 0; j < segs; j++) {
+      const a = (j / segs) * Math.PI * 2;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      positions.push(x, heightAt(x, z), z);
+    }
+  }
+  const indices = [];
+  for (let j = 0; j < segs; j++) {
+    indices.push(0, 1 + ((j + 1) % segs), 1 + j);
+  }
+  for (let i = 0; i < rings - 1; i++) {
+    const b0 = 1 + i * segs;
+    const b1 = 1 + (i + 1) * segs;
+    for (let j = 0; j < segs; j++) {
+      const j2 = (j + 1) % segs;
+      indices.push(b0 + j, b0 + j2, b1 + j);
+      indices.push(b0 + j2, b1 + j2, b1 + j);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(
+    geo,
+    new THREE.MeshLambertMaterial({ color: 0x7ecfa5 }) // turquoise-leaning meadow
+  );
+  mesh.receiveShadow = true;
+  return mesh;
+}
+scene.add(buildTerrainMesh());
+
+// The stream: a ribbon of water following the carved valley.
+function buildStreamMesh() {
+  const N = 120;
+  const w = STREAM.halfWidth + 0.9;
+  const positions = [];
+  const indices = [];
+  for (let i = 0; i <= N; i++) {
+    const p = streamPoint(i / N);
+    const prev = streamPoint(Math.max(0, (i - 1) / N));
+    const next = streamPoint(Math.min(1, (i + 1) / N));
+    const tx = next.x - prev.x;
+    const tz = next.z - prev.z;
+    const len = Math.hypot(tx, tz) || 1;
+    const nx = -tz / len;
+    const nz = tx / len;
+    positions.push(p.x + nx * w, STREAM.waterY, p.z + nz * w);
+    positions.push(p.x - nx * w, STREAM.waterY, p.z - nz * w);
+  }
+  for (let i = 0; i < N; i++) {
+    const a = i * 2;
+    const b = a + 1;
+    const c = a + 2;
+    const d = a + 3;
+    indices.push(a, c, b, b, c, d);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(
+    geo,
+    new THREE.MeshLambertMaterial({
+      color: 0x53b8c9,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide,
+    })
+  );
+  return mesh;
+}
+scene.add(buildStreamMesh());
 
 const plaza = new THREE.Mesh(
   new THREE.CircleGeometry(8.5, 28),
@@ -76,13 +154,16 @@ plaza.position.y = 0.02;
 plaza.receiveShadow = true;
 scene.add(plaza);
 
-// A few cozy trees around the rim
+// Cozy trees on the hills — kept off the stream banks so the water stays open.
 const trunkMat = new THREE.MeshLambertMaterial({ color: 0x8a5a3b });
 const leafMat = new THREE.MeshLambertMaterial({ color: 0x4dbb8f, flatShading: true });
 const leafMat2 = new THREE.MeshLambertMaterial({ color: 0x69c9a8, flatShading: true });
 for (let i = 0; i < 14; i++) {
   const a = (i / 14) * Math.PI * 2 + (i % 3) * 0.2;
   const r = 34 + (i % 4) * 4;
+  const x = Math.cos(a) * r;
+  const z = Math.sin(a) * r;
+  if (distanceToStream(x, z) < 6) continue; // leave the banks open
   const tree = new THREE.Group();
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.6, 6), trunkMat);
   trunk.position.y = 0.8;
@@ -94,8 +175,122 @@ for (let i = 0; i < 14; i++) {
   leaves.position.y = 2.2;
   leaves.castShadow = true;
   tree.add(leaves);
-  tree.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+  tree.position.set(x, heightAt(x, z), z);
   scene.add(tree);
+}
+
+// --- fishing spots: docks on the banks, bobbers on the water --------------------
+const dockMat = new THREE.MeshLambertMaterial({ color: 0xa9744f });
+const bobberMat = new THREE.MeshLambertMaterial({ color: 0xe76f51 });
+const bobberTopMat = new THREE.MeshLambertMaterial({ color: 0xf7ead0 });
+const fishingMarkers = [];
+for (const spot of fishingSpots()) {
+  const tx = Math.cos(spot.tangent);
+  const tz = Math.sin(spot.tangent);
+  // Put the dock on whichever bank is higher.
+  const nx = -tz;
+  const nz = tx;
+  const sideA = heightAt(spot.x + nx * 4, spot.z + nz * 4);
+  const sideB = heightAt(spot.x - nx * 4, spot.z - nz * 4);
+  const sgn = sideA >= sideB ? 1 : -1;
+  const dockX = spot.x + nx * sgn * 3.4;
+  const dockZ = spot.z + nz * sgn * 3.4;
+  const dock = new THREE.Group();
+  const platform = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.18, 1.4), dockMat);
+  platform.position.y = 0.35;
+  platform.castShadow = true;
+  dock.add(platform);
+  for (const px of [-0.8, 0.8]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.7, 5), dockMat);
+    leg.position.set(px, 0, 0);
+    dock.add(leg);
+  }
+  dock.position.set(dockX, heightAt(dockX, dockZ), dockZ);
+  dock.rotation.y = -spot.tangent;
+  dock.userData.isTarget = 'fish';
+  dock.userData.spot = spot;
+  scene.add(dock);
+  // The bobber floats at the spot itself.
+  const bobber = new THREE.Group();
+  const bBottom = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), bobberMat);
+  const bTop = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), bobberTopMat);
+  bTop.position.y = 0.14;
+  bobber.add(bBottom, bTop);
+  bobber.position.set(spot.x, STREAM.waterY + 0.1, spot.z);
+  scene.add(bobber);
+  const marker = floatingMarker('🎣', 0.9);
+  marker.position.set(dockX, heightAt(dockX, dockZ) + 2.2, dockZ);
+  scene.add(marker);
+  fishingMarkers.push({ marker, bobber, spot });
+}
+
+// --- fishing minigame ------------------------------------------------------------
+// Cast → wait → "TAP!" window → reel. Cozy rules: a miss never costs anything,
+// and every catch is celebrated (boots included).
+const fishing = { active: false, spot: null, phase: null, timer: null, windowEnd: 0 };
+
+function showFishingUI(text) {
+  const el = document.getElementById('fishing-ui');
+  if (!el) return;
+  el.textContent = text;
+  el.hidden = false;
+}
+function hideFishingUI() {
+  const el = document.getElementById('fishing-ui');
+  if (el) el.hidden = true;
+}
+
+function startFishing(spot) {
+  if (fishing.active) return;
+  fishing.active = true;
+  fishing.spot = spot;
+  fishing.phase = 'waiting';
+  const { waitMs, windowMs } = biteTiming();
+  fishing.windowMs = windowMs;
+  showFishingUI('🎣 …the bobber is very still…');
+  fishing.timer = setTimeout(() => {
+    fishing.phase = 'bite';
+    fishing.windowEnd = Date.now() + windowMs;
+    showFishingUI("❗ TAP! Something's biting!");
+    // The bobber dips for the bite window.
+    const fm = fishingMarkers.find((m) => m.spot === spot);
+    if (fm) fm.bobber.position.y = STREAM.waterY - 0.18;
+    fishing.timer = setTimeout(() => {
+      if (fishing.phase === 'bite') {
+        endFishing(false, 'It slipped away… the pond keeps its secrets. 🌱');
+      }
+    }, windowMs);
+  }, waitMs);
+}
+
+function reelFishing() {
+  if (!fishing.active) return;
+  if (fishing.phase === 'waiting') {
+    endFishing(false, 'Too early — you startled it. 😅');
+    return;
+  }
+  if (fishing.phase === 'bite') {
+    const fish = rollFish();
+    const isBoot = fish.id === 'boot';
+    endFishing(
+      !isBoot,
+      isBoot
+        ? '🥾 You reeled in an old boot! The pond respects your honesty.'
+        : `🎣 You caught a ${fish.name}!${fish.rarity === 'rare' ? ' ✨' : ''}`
+    );
+    net.send({ t: MSG.INTERACT, kind: 'fishCatch', payload: { species: fish.id } });
+  }
+}
+
+function endFishing(caught, message) {
+  clearTimeout(fishing.timer);
+  fishing.active = false;
+  fishing.phase = null;
+  hideFishingUI();
+  const fm = fishingMarkers.find((m) => m.spot === fishing.spot);
+  if (fm) fm.bobber.position.y = STREAM.waterY + 0.1;
+  fishing.spot = null;
+  ui.toast(message, caught ? 5000 : 4000);
 }
 
 // --- commons -------------------------------------------------------------------
@@ -695,6 +890,11 @@ function distToMyAvatar(pos) {
 
 input.onTap = (clientX, clientY) => {
   if (!state.joined || !state.me) return;
+  // While a line is cast, any tap is the reel — no world interaction.
+  if (fishing.active) {
+    reelFishing();
+    return;
+  }
   pointer.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
 
@@ -715,8 +915,12 @@ input.onTap = (clientX, clientY) => {
     return;
   }
 
-  // 2) Communal buildings: shed, kitchen, picnic table.
-  const buildingHits = raycaster.intersectObjects([shed, kitchen, picnic, stall], true);
+  // 2) Communal buildings + fishing docks.
+  const docks = [];
+  for (const child of scene.children) {
+    if (child.userData.isTarget === 'fish') docks.push(child);
+  }
+  const buildingHits = raycaster.intersectObjects([shed, kitchen, picnic, stall, ...docks], true);
   const buildingHit = buildingHits[0];
   if (buildingHit) {
     let obj = buildingHit.object;
@@ -724,6 +928,10 @@ input.onTap = (clientX, clientY) => {
     const kind = obj?.userData.isTarget;
     if (distToMyAvatar(buildingHit.point) > 6) {
       ui.toast('Walk a little closer. 🚶');
+      return;
+    }
+    if (kind === 'fish') {
+      startFishing(obj.userData.spot);
       return;
     }
     if (kind === 'shed') ui.openSheetSafe('shed-panel', () => ui.renderShed());
@@ -869,7 +1077,8 @@ function animate() {
     while (dr > Math.PI) dr -= Math.PI * 2;
     while (dr < -Math.PI) dr += Math.PI * 2;
     g.rotation.y += dr * Math.min(1, dt * 10);
-    g.position.y = Math.sin(t * 2 + g.position.x) * 0.03; // gentle idle bob
+    // Ride the terrain (flat in the neighborhood, uphill on the hills).
+    g.position.y = heightAt(g.position.x, g.position.z) + Math.sin(t * 2 + g.position.x) * 0.03;
     if (av.emote && performance.now() > av.emoteUntil) {
       g.remove(av.emote);
       av.emote = null;
@@ -881,7 +1090,11 @@ function animate() {
   input.updateCamera(dt);
   const me = avatars.get(state.me?.id);
   if (me) {
-    const camTarget = new THREE.Vector3(me.group.position.x, 1.2, me.group.position.z);
+    const camTarget = new THREE.Vector3(
+      me.group.position.x,
+      me.group.position.y + 1.2,
+      me.group.position.z
+    );
     const { yaw, pitch, dist } = input.camera;
     const horiz = Math.cos(pitch) * dist;
     const offset = new THREE.Vector3(
@@ -1022,4 +1235,14 @@ function updateHighlight() {
 animate();
 
 // Debug handle for devtools/tests (harmless in production: read-only conveniences).
-window.__dg = { state, net, input, avatars };
+window.__dg = {
+  state,
+  net,
+  input,
+  avatars,
+  // Debug/testing handles for the terrain + fishing features.
+  fishingSpots,
+  startFishing,
+  reelFishing,
+  fishing,
+};
