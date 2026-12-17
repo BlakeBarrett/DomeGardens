@@ -61,9 +61,10 @@ export class UI {
     $('sheet-backdrop').addEventListener('click', () => this.closeAllSheets());
     applyToDom();
     document.documentElement.lang = getLang();
-    // The cook bar ticks while the recipe book is open.
+    // The cook bar ticks while the recipe book is open — in place, never a
+    // full re-render: swapping DOM nodes mid-click eats button presses.
     this.cookTick = setInterval(() => {
-      if (!$('recipe-panel').hidden) this.renderRecipes();
+      if (!$('recipe-panel').hidden) this.updateCookBars();
     }, 1000);
   }
 
@@ -438,6 +439,23 @@ export class UI {
     $('neighbor-invite').textContent = t('neighbor.invite');
     $('neighbor-whisper').textContent = t('neighbor.whisper');
     this.openSheet('neighbor-panel');
+  }
+
+  /** Refresh cooking progress bars without touching anything else. */
+  updateCookBars() {
+    for (const bar of document.querySelectorAll('.cook-bar')) {
+      const start = Number(bar.dataset.cookStart);
+      const end = Number(bar.dataset.cookEnd);
+      if (!start || !end) continue;
+      const pct = Math.max(0, Math.min(100, ((Date.now() - start) / (end - start || 1)) * 100));
+      const inner = bar.firstElementChild;
+      if (inner) inner.style.width = `${pct.toFixed(1)}%`;
+      const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      const lbl = bar.nextElementSibling;
+      if (lbl && lbl.classList.contains('cook-left')) {
+        lbl.textContent = t('recipes.cookingLeft', { s: left });
+      }
+    }
   }
 
   openDm(id, name) {
@@ -1091,10 +1109,12 @@ export class UI {
         const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
         const bar = document.createElement('div');
         bar.className = 'bar cook-bar';
+        bar.dataset.cookStart = String(start);
+        bar.dataset.cookEnd = String(end);
         bar.innerHTML = `<span style="width:${pct.toFixed(1)}%"></span>`;
         card.appendChild(bar);
         const lbl = document.createElement('div');
-        lbl.className = 'dropoff-label';
+        lbl.className = 'dropoff-label cook-left';
         lbl.textContent = t('recipes.cookingLeft', { s: left });
         card.appendChild(lbl);
       } else if (prog.cookable) {
