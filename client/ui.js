@@ -284,6 +284,7 @@ export class UI {
     this.items = items || { seeds: {}, tools: {} };
     this.renderInventoryBar();
     if (!$('shed-panel').hidden) this.renderShed();
+    if (!$('crop-picker').hidden) this.buildCropPicker();
   }
 
   setShedStash(stash) {
@@ -788,9 +789,14 @@ export class UI {
     options.innerHTML = '';
     for (const id of CROP_IDS) {
       const crop = CROPS[id];
+      const seeds = this.items?.seeds?.[id] || 0;
       const btn = document.createElement('button');
-      btn.className = 'crop-btn';
-      btn.innerHTML = `<span class="swatch" style="background:#${crop.color.toString(16).padStart(6, '0')}"></span>${cropName(id)} <small>~${crop.growSeconds}s</small>`;
+      btn.className = 'crop-btn' + (seeds > 0 ? '' : ' crop-btn-empty');
+      const meta =
+        seeds > 0
+          ? `~${crop.growSeconds}s · 🌰 ×${seeds}`
+          : `~${crop.growSeconds}s · ${t('crop.noSeeds')}`;
+      btn.innerHTML = `<span class="swatch" style="background:#${crop.color.toString(16).padStart(6, '0')}"></span>${cropName(id)} <small>${meta}</small>`;
       btn.addEventListener('click', () => {
         if (this.pendingCell !== null && this.pendingCell !== undefined) {
           this.h.onInteract('plant', { cell: this.pendingCell, crop: id });
@@ -804,6 +810,7 @@ export class UI {
 
   pickCropForCell(cellIndex) {
     this.pendingCell = cellIndex;
+    this.buildCropPicker(); // seed counts are current the moment you tap
     this.openSheet('crop-picker');
   }
 
@@ -1059,7 +1066,8 @@ export class UI {
       <span class="story-stat">${t('profile.harvests', { n: harvestTotal })}</span>
       <span class="story-stat">${t('profile.donated', { n: stats.donated })}</span>
       <span class="story-stat">${t('profile.given', { n: stats.contributed })}</span>
-      <span class="story-stat">${t('profile.fish', { n: fishTotal, rares: rares ? t('profile.fishRares', { n: rares }) : '' })}</span>`;
+      <span class="story-stat">${t('profile.fish', { n: fishTotal, rares: rares ? t('profile.fishRares', { n: rares }) : '' })}</span>
+      <span class="story-stat">${t('profile.hunger', { n: Math.floor(stats.hungry || 0) })}</span>`;
     $('story-meals').innerHTML = stats.meals.length
       ? stats.meals.map((m) => `<span class="story-chip">🍲 ${escapeText(m)}</span>`).join(' ')
       : `<span class="hint">${t('profile.noFeasts')}</span>`;
@@ -1152,5 +1160,55 @@ export class UI {
     const recipe = RECIPES.find((r) => r.id === recipeId);
     const what = recipe ? recipeName(recipe.id, recipe.name) : t('common.theFeast');
     this.toast(t('notice.feastEnded', { what }));
+    // TA-DA: the soup is ready. Confetti, banner, and a little joy.
+    this.celebrate(t('celebrate.tada', { what }));
+  }
+
+  /** Celebratory confetti burst + bouncing banner. Pure delight, no stakes. */
+  celebrate(text) {
+    const banner = document.createElement('div');
+    banner.className = 'tada-banner';
+    banner.textContent = text;
+    document.body.appendChild(banner);
+    setTimeout(() => banner.remove(), 3400);
+
+    const cv = document.createElement('canvas');
+    cv.className = 'tada-confetti';
+    cv.width = window.innerWidth;
+    cv.height = window.innerHeight;
+    document.body.appendChild(cv);
+    const ctx = cv.getContext('2d');
+    const colors = ['#2a9d8f', '#e9c46a', '#e76f51', '#69c9a8', '#f4a259', '#8ecae6'];
+    const parts = Array.from({ length: 140 }, () => ({
+      x: cv.width / 2 + (Math.random() - 0.5) * cv.width * 0.7,
+      y: cv.height * 0.35 + (Math.random() - 0.5) * 80,
+      vx: (Math.random() - 0.5) * 6,
+      vy: -Math.random() * 7 - 2,
+      s: 4 + Math.random() * 6,
+      r: Math.random() * Math.PI,
+      vr: (Math.random() - 0.5) * 0.3,
+      c: colors[Math.floor(Math.random() * colors.length)],
+    }));
+    const t0 = performance.now();
+    const step = (now) => {
+      const el = (now - t0) / 1000;
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      for (const p of parts) {
+        p.vy += 0.18;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.r += p.vr;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.r);
+        ctx.fillStyle = p.c;
+        ctx.globalAlpha = Math.max(0, 1 - el / 2.8);
+        ctx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6);
+        ctx.restore();
+      }
+      if (el < 2.8) requestAnimationFrame(step);
+      else cv.remove();
+    };
+    requestAnimationFrame(step);
   }
 }

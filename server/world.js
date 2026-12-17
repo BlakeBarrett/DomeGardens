@@ -42,6 +42,12 @@ import {
   needsStarterKit,
 } from './items.js';
 
+// Hungriness: a slow creep (one point per two minutes, capped) that only a
+// seat at a community feast resets. Cozy by design — nothing bad happens at
+// ten; the number just invites you to the table.
+const HUNGRINESS_MAX = 10;
+const HUNGRINESS_SECONDS = 120;
+
 const PLOT_RING_RADIUS = 15;
 const PLOT_RING_TWO = 23;
 const MAX_PLOTS_PER_RING = 8;
@@ -67,6 +73,8 @@ export class World extends EventEmitter {
     this.stats = new Map();
     /** Seeds neighbors have stocked in the shed: take anytime, no ration. */
     this.shedStash = Object.fromEntries(CROP_IDS.map((c) => [c, 0]));
+    /** Players who took a seat at the current feast's table. */
+    this.feastGathered = new Set();
     this.market.on('inventory', ({ playerId, inventory }) =>
       this.emit('inventory', { playerId, inventory })
     );
@@ -274,6 +282,15 @@ export class World extends EventEmitter {
         av.z *= WORLD_RADIUS / r;
       }
     }
+    // Hungriness creeps up for every human neighbor, one point at a time.
+    for (const p of this.players.byToken.values()) {
+      if (p.isBot || p.isAgent) continue;
+      const s = this.statsOf(p.id);
+      if (s.hungry >= HUNGRINESS_MAX) continue;
+      const before = Math.floor(s.hungry);
+      s.hungry = Math.min(HUNGRINESS_MAX, s.hungry + dt / HUNGRINESS_SECONDS);
+      if (Math.floor(s.hungry) !== before) this.emit('hungry', { playerId: p.id, hungry: s.hungry });
+    }
     for (const feast of this.recipes.finishCooks(now)) {
       // Every contributor to a completed feast shares in bushels, and the
       // meal joins their personal story.
@@ -281,6 +298,19 @@ export class World extends EventEmitter {
         this.market.earn(contributorId, 'feastShare');
         this.statsOf(contributorId).meals.push(feast.name);
       }
+      // Everyone who took a seat at the table eats: hungriness resets.
+      for (const id of this.feastGathered) {
+        this.statsOf(id).hungry = 0;
+        this.emit('hungry', { playerId: id, hungry: 0 });
+        const who = this.players.byId(id)?.nickname;
+        if (who)
+          this.emit('notice', {
+            key: 'notice.feastFed',
+            params: { who },
+            text: `${who} feasted at the table — hungriness eased. 🍲`,
+          });
+      }
+      this.feastGathered.clear();
       this.emit('feastEnded', { recipeId: feast.recipeId, name: feast.name });
     }
   }
@@ -296,6 +326,7 @@ export class World extends EventEmitter {
         contributed: 0,
         helped: {}, // playerId -> acts of help this player gave them
         helpedBy: {}, // playerId -> acts of help they gave this player
+        hungry: 0, // Hungriness: creeps up; a seat at a feast resets it
       });
     }
     return this.stats.get(playerId);
@@ -756,6 +787,16 @@ export class World extends EventEmitter {
         }
         this.persist?.appendAction({ type: 'fishCatch', playerId: player.id, species });
         return { ok: true, fish: fish.name };
+      }
+      case 'gather': {
+        // Take a seat at the table while a feast cooks; the reset lands
+        // when the meal is ready.
+        const cooking = this.recipes
+          .allProgress(this.now())
+          .some((p) => p.cooking);
+        if (!cooking) return { ok: false, code: 'no-feast' };
+        this.feastGathered.add(player.id);
+        return { ok: true };
       }
       default:
         return { ok: false, code: 'unknown-kind' };

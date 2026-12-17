@@ -570,3 +570,30 @@ test('shed stash: neighbors stock seeds and take from the shelf', () => {
     'not-enough'
   );
 });
+
+test('hungriness creeps up and a seat at the feast resets it', () => {
+  const { world, advance } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  const b = world.join({ nickname: 'Juniper' }).player;
+  world.tick(120);
+  assert.ok(world.statsOf(a.id).hungry >= 1, 'creeps up over time');
+  assert.equal(world.interact(a, 'gather', null, {}).code, 'no-feast', 'no feast yet');
+  // Neighborhood Soup: tomato 3 + wheat 3 from two gardens.
+  world.inventoryOf(a.id).tomato = 3;
+  world.inventoryOf(b.id).wheat = 3;
+  assert.equal(
+    world.interact(a, 'contribute', null, { recipeId: 'neighborhood-soup', crop: 'tomato', count: 3 }).ok,
+    true
+  );
+  assert.equal(
+    world.interact(b, 'contribute', null, { recipeId: 'neighborhood-soup', crop: 'wheat', count: 3 }).ok,
+    true
+  );
+  assert.equal(world.interact(a, 'cook', null, { recipeId: 'neighborhood-soup' }).ok, true);
+  world.interact(a, 'gather', null, {});
+  world.interact(b, 'gather', null, {});
+  advance(61_000);
+  world.tick(1);
+  assert.equal(world.statsOf(a.id).hungry, 0, 'the feast resets hungriness');
+  assert.equal(world.statsOf(b.id).hungry, 0);
+});

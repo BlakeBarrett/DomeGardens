@@ -215,6 +215,15 @@ for (const spot of fishingSpots()) {
   dock.userData.isTarget = 'fish';
   dock.userData.spot = spot;
   scene.add(dock);
+  // A generous invisible bubble around the dock: taps near the water count.
+  const dockHit = new THREE.Mesh(
+    new THREE.SphereGeometry(1.8, 8, 6),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  dockHit.position.set(dockX, heightAt(dockX, dockZ) + 0.6, dockZ);
+  dockHit.userData.isTarget = 'fish';
+  dockHit.userData.spot = spot;
+  scene.add(dockHit);
   // The bobber floats at the spot itself.
   const bobber = new THREE.Group();
   const bBottom = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), bobberMat);
@@ -233,6 +242,65 @@ for (const spot of fishingSpots()) {
   marker.userData.spot = spot;
   scene.add(marker);
   fishingMarkers.push({ marker, bobber, spot });
+}
+
+// --- ambient fish: the stream should look like it has fish in it ---------------
+// A few species cruise the current, wiggle along their lane, and jump now and
+// then. Pure scenery — the minigame rolls its own catches from shared/fishing.
+const FISH_SCENERY_COLORS = [0xbfc9d4, 0xe9c46a, 0xe76f51, 0x69c9a8, 0xf4a259, 0x8ecae6];
+const ambientFish = [];
+for (let i = 0; i < 9; i++) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({
+    color: FISH_SCENERY_COLORS[i % FISH_SCENERY_COLORS.length],
+  });
+  const body = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 6), mat);
+  body.rotation.x = Math.PI / 2; // tip toward +z, the direction of travel
+  g.add(body);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.24, 4), mat);
+  tail.rotation.x = -Math.PI / 2;
+  tail.position.z = -0.34;
+  g.add(tail);
+  scene.add(g);
+  ambientFish.push({
+    g,
+    t: Math.random(),
+    speed: 0.01 + Math.random() * 0.014, // stream fractions per second
+    lane: (Math.random() - 0.5) * 2.6,
+    wiggle: 1.5 + Math.random() * 1.5,
+    phase: Math.random() * Math.PI * 2,
+    nextJump: 6 + Math.random() * 24,
+    jumpT: -1,
+  });
+}
+
+function updateFish(f, t, dt) {
+  f.t += f.speed * dt;
+  if (f.t > 1) f.t -= 1;
+  const p = streamPoint(f.t);
+  const prev = streamPoint(Math.max(0, f.t - 0.01));
+  const tx = p.x - prev.x;
+  const tz = p.z - prev.z;
+  const len = Math.hypot(tx, tz) || 1;
+  const nx = -tz / len;
+  const nz = tx / len;
+  const lat = f.lane + Math.sin(t * f.wiggle + f.phase) * 0.5;
+  let y = STREAM.waterY - 0.2 + Math.sin(t * 1.7 + f.phase) * 0.05;
+  // Now and then: an arc above the surface, nose up then down.
+  if (f.jumpT < 0 && t > f.nextJump) f.jumpT = 0;
+  if (f.jumpT >= 0) {
+    f.jumpT += dt;
+    const prog = f.jumpT / 0.9;
+    if (prog >= 1) {
+      f.jumpT = -1;
+      f.nextJump = t + 15 + Math.random() * 30;
+    } else {
+      y += Math.sin(prog * Math.PI) * 1.1;
+    }
+  }
+  f.g.position.set(p.x + nx * lat, y, p.z + nz * lat);
+  const ahead = streamPoint(Math.min(1, f.t + 0.02));
+  f.g.lookAt(ahead.x + nx * lat, y, ahead.z + nz * lat);
 }
 
 // --- fishing minigame ------------------------------------------------------------
@@ -460,6 +528,14 @@ function createAvatar(id, nickname, x, z, rot, profile = {}) {
   const head = new THREE.Mesh(headGeo, headMat);
   head.position.y = 1.75;
   group.add(head);
+  // Invisible fat hit-zone: a capsule is a tiny tap on a phone screen.
+  const hitZone = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.8, 0.8, 2.3, 8),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  hitZone.position.y = 1.15;
+  hitZone.userData.playerId = id;
+  group.add(hitZone);
   const tag = nameSprite(tagText(nickname, profile.pronouns));
   group.add(tag);
   group.position.set(x, 0, z);
@@ -864,6 +940,14 @@ function handleMessage(msg) {
       ui.setShedStash(msg.shedStash);
       break;
     }
+    case MSG.HUNGRY: {
+      if (state.me && msg.playerId === state.me.id) {
+        state.me.stats = state.me.stats || {};
+        state.me.stats.hungry = msg.hungry;
+        if (!document.getElementById('profile-panel').hidden) ui.renderStory(ui.me);
+      }
+      break;
+    }
     case MSG.PLOT_CHANGED: {
       addPlot(msg.plot);
       break;
@@ -887,6 +971,8 @@ function handleMessage(msg) {
       chat.addLine(null, t('notice.feastStarted', { who: msg.startedBy }), {
         system: true,
       });
+      // A gentle nudge, never a nag: hungriness eases at the table.
+      if ((state.me?.stats?.hungry ?? 0) > 0) ui.toast(t('hint.hungerFeast'), 5000);
       break;
     }
     case MSG.FEAST_ENDED: {
@@ -946,9 +1032,33 @@ input.onTap = (clientX, clientY) => {
     [...avatars.values()].map((a) => a.group),
     true
   );
-  const personHit = avatarHits.find((h) => h.object.userData.playerId);
+  let personHit = avatarHits.find((h) => h.object.userData.playerId);
+  let personHitId = personHit ? personHit.object.userData.playerId : null;
+  // Screen-space fallback: on small screens a neighbor can be a few pixels
+  // wide, so taps within ~48px of one count as tapping them.
+  if (!personHit) {
+    let bestId = null;
+    let bestD = 48;
+    for (const [id, av] of avatars) {
+      if (id === state.me.id) continue;
+      const v = new THREE.Vector3(av.group.position.x, 1.2, av.group.position.z).project(camera);
+      if (v.z > 1) continue; // behind the camera
+      const sx = ((v.x + 1) / 2) * window.innerWidth;
+      const sy = ((-v.y + 1) / 2) * window.innerHeight;
+      const d = Math.hypot(sx - clientX, sy - clientY);
+      if (d < bestD) {
+        bestD = d;
+        bestId = id;
+      }
+    }
+    if (bestId) {
+      const av = avatars.get(bestId);
+      personHit = { point: av.group.position };
+      personHitId = bestId;
+    }
+  }
   if (personHit) {
-    const id = personHit.object.userData.playerId;
+    const id = personHitId;
     if (id === state.me.id) return;
     if (distToMyAvatar(personHit.point) > 5) {
       ui.toast(t('hint.walkToShare'));
@@ -1122,6 +1232,9 @@ function animate() {
     }
   }
 
+  // Ambient fish cruise the stream every frame.
+  for (const f of ambientFish) updateFish(f, t, dt);
+
   // Camera: orbit/zoom controlled, eased toward the player. The default
   // yaw/pitch/dist *is* the classic 3/4 view; 🧭 recenter eases back to it.
   input.updateCamera(dt);
@@ -1275,6 +1388,8 @@ window.__dg = {
   net,
   input,
   avatars,
+  camera,
+  ui,
   // Debug/testing handles for the terrain + fishing features.
   fishingSpots,
   startFishing,

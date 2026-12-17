@@ -20,6 +20,7 @@ export const MSG = {
   INVENTORY: 'inventory', // { inventory } for you
   ITEMS_CHANGED: 'itemsChanged', // { items } shed items for you (seeds, tools, rations)
   SHED_STASH: 'shedStash', // { shedStash } seeds neighbors stocked in the shed
+  HUNGRY: 'hungry', // { playerId, hungry } Hungriness update for one player
   PLOT_CHANGED: 'plotChanged', // { plot }
   COMMONS_CHANGED: 'commonsChanged', // { commons }
   RECIPES_CHANGED: 'recipesChanged', // { recipes, cookbook }

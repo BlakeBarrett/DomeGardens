@@ -1017,6 +1017,9 @@ world.on('commonsChanged', ({ commons }) =>
 world.on('shedStashChanged', ({ shedStash }) =>
   broadcast(() => true, { t: MSG.SHED_STASH, shedStash })
 );
+world.on('hungry', ({ playerId, hungry }) =>
+  broadcast((c) => c.player?.id === playerId, { t: MSG.HUNGRY, playerId, hungry })
+);
 world.on('recipesChanged', ({ recipes }) =>
   broadcast(() => true, { t: MSG.RECIPES_CHANGED, recipes, cookbook: world.recipes.cookbook })
 );
