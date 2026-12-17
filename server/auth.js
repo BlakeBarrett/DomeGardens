@@ -87,10 +87,17 @@ export class AuthStore {
    * player currently connected (if any); `nickname` is used to create a
    * fresh player when nobody is connected.
    */
-  requestMagicLink({ email, playerId = null, nickname = null, guestToken = null }) {
+  requestMagicLink({
+    email,
+    playerId = null,
+    nickname = null,
+    guestToken = null,
+    mode = 'signup',
+    force = false,
+  }) {
     const now = Date.now();
     const last = this.lastRequested.get(email) || 0;
-    if (now - last < REQUEST_COOLDOWN_MS) {
+    if (!force && now - last < REQUEST_COOLDOWN_MS) {
       return { ok: false, code: 'slow-down' };
     }
     this.lastRequested.set(email, now);
@@ -100,9 +107,15 @@ export class AuthStore {
       playerId,
       nickname,
       guestToken,
+      mode,
       expiresAt: now + TOKEN_TTL_MS,
     });
     return { ok: true, token };
+  }
+
+  /** The account for an email, if one exists (sign-in vs sign-up routing). */
+  accountFor(email) {
+    return this.accounts.get(email) || null;
   }
 
   /** Non-consuming look at a pending token (for pre-checks). */

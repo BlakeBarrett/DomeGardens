@@ -83,3 +83,22 @@ test('serialize/load round-trip', () => {
   auth2.load(auth.serialize());
   assert.equal(auth2.sessionPlayer(ver.session), 9);
 });
+
+test('sign-in vs sign-up routing: accountFor + mode carries through verify', () => {
+  const auth = new AuthStore();
+  const req1 = auth.requestMagicLink({ email: 'route@dev.co', playerId: 3, nickname: 'Route', mode: 'signup' });
+  auth.verify(req1.token);
+  assert.ok(auth.accountFor('route@dev.co'), 'account exists after verify');
+  assert.equal(auth.accountFor('nobody@dev.co'), null);
+  const req2 = auth.requestMagicLink({ email: 'route@dev.co', playerId: 3, mode: 'signin', force: true });
+  const ver = auth.verify(req2.token);
+  assert.equal(ver.ok, true);
+  assert.equal(ver.playerId, 3);
+});
+
+test('force bypasses the per-email cooldown (admin rescue)', () => {
+  const auth = new AuthStore();
+  assert.equal(auth.requestMagicLink({ email: 'cool@dev.co' }).ok, true);
+  assert.equal(auth.requestMagicLink({ email: 'cool@dev.co' }).code, 'slow-down');
+  assert.equal(auth.requestMagicLink({ email: 'cool@dev.co', force: true }).ok, true);
+});

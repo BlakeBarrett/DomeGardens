@@ -41,6 +41,10 @@ const DICT = {
     'auth.sentDev': 'Dev mode: the link is in the server log. (Set RESEND_API_KEY for real email.)',
     'auth.signedIn': 'Signed in — welcome back. 💌',
     'auth.errEmail': 'That email does not look quite right.',
+    'auth.errNoAccount':
+      'That email does not have an account yet — create one first. 🌱',
+    'auth.errEmailExists':
+      'That email already has a character — sign in instead. 💌',
     'auth.errNameTaken':
       'That name is already a neighbor — pick a different name, or use the email you signed up with before.',
     'auth.errSend': 'Hmm, could not send the link. Give it a minute and try again.',
@@ -391,6 +395,8 @@ const DICT = {
       'Modo dev: el enlace está en el registro del servidor. (Configura RESEND_API_KEY para correo real.)',
     'auth.signedIn': 'Sesión iniciada — bienvenido de nuevo. 💌',
     'auth.errEmail': 'Ese correo no parece correcto.',
+    'auth.errNoAccount': 'Ese correo aún no tiene cuenta — crea una primero. 🌱',
+    'auth.errEmailExists': 'Ese correo ya tiene un personaje — inicia sesión en su lugar. 💌',
     'auth.errNameTaken':
       'Ese nombre ya es de un vecino — elige otro, o usa el correo con el que te registraste antes.',
     'auth.errSend': 'No pudimos enviar el enlace. Espera un minuto e inténtalo de nuevo.',

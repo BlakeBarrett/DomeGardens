@@ -602,12 +602,12 @@ const ui = new UI({
     const id = loadIdentity();
     net.connect(nickname, token, false, id.session, state.invitedBy);
   },
-  onSignInRequest: async ({ email, nickname }) => {
+  onSignInRequest: async ({ email, nickname, mode }) => {
     try {
       const r = await fetch('/api/auth/request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, nickname, token: loadIdentity().token }),
+        body: JSON.stringify({ email, nickname, mode, token: loadIdentity().token }),
       });
       const data = await r.json();
       if (r.ok) {
@@ -619,7 +619,11 @@ const ui = new UI({
           ? t('auth.errEmail')
           : data.error === 'name-taken'
             ? t('auth.errNameTaken')
-            : t('auth.errSend')
+            : data.error === 'no-account'
+              ? t('auth.errNoAccount')
+              : data.error === 'email-exists'
+                ? t('auth.errEmailExists')
+                : t('auth.errSend')
       );
       return { ok: false };
     } catch {

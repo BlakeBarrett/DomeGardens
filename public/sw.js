@@ -1,7 +1,7 @@
 // Service worker: cache-first app shell so the game *loads* offline.
 // World state needs the connection — that's fine and cozy.
 
-const SHELL = 'dome-gardens-shell-v10';
+const SHELL = 'dome-gardens-shell-v11';
 const ASSETS = [
   '/',
   '/style.css',
@@ -49,6 +49,20 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   // Never cache websocket or API traffic.
   if (url.pathname.startsWith('/ws') || url.pathname.startsWith('/api/')) return;
+  // Navigations are network-first: a deploy must never strand a visitor on
+  // a stale HTML/JS mix (that once swallowed a sign-in link click).
+  if (e.request.mode === 'navigate') {
+    e.respondWith(
+      fetch(e.request)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(SHELL).then((c) => c.put(e.request, copy));
+          return res;
+        })
+        .catch(() => caches.match(e.request).then((hit) => hit || caches.match('/')))
+    );
+    return;
+  }
   e.respondWith(
     caches.match(e.request).then(
       (hit) =>

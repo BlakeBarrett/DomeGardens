@@ -263,6 +263,50 @@ const server = http.createServer((req, res) => {
       sendJson(res, 200, { players }, req.correlationId);
       return;
     }
+    if (req.method === 'POST' && url.pathname === '/api/admin/mint-link') {
+      let body = '';
+      req.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > 4096) req.destroy();
+      });
+      req.on('end', async () => {
+        try {
+          const { email } = JSON.parse(body || '{}');
+          if (!isValidEmail(email)) {
+            sendJson(res, 400, { error: 'invalid-email' }, req.correlationId);
+            return;
+          }
+          const email_l = email.toLowerCase();
+          const account = world.auth.accountFor(email_l);
+          if (!account) {
+            sendJson(res, 404, { error: 'no-account' }, req.correlationId);
+            return;
+          }
+          // Bypass the per-email cooldown: this is a rescue, not a signup.
+          const nickname = account.playerId
+            ? world.players.byId(account.playerId)?.nickname || null
+            : null;
+          const result = world.auth.requestMagicLink({
+            email: email_l,
+            playerId: account.playerId,
+            nickname,
+            mode: 'signin',
+            force: true,
+          });
+          const base = `https://${req.headers.host || 'localhost'}`;
+          const sent = await sendMagicLink({
+            to: email_l,
+            link: `${base}/?auth=${result.token}`,
+            nickname,
+          });
+          log.info('admin minted sign-in link', { email: email_l, sent: sent.ok === true });
+          sendJson(res, 200, { ok: sent.ok === true, dev: sent.dev === true }, req.correlationId);
+        } catch {
+          sendJson(res, 400, { error: 'bad json' }, req.correlationId);
+        }
+      });
+      return;
+    }
     if (req.method === 'POST' && url.pathname === '/api/admin/rename-player') {
       let body = '';
       req.on('data', (chunk) => {
@@ -326,32 +370,52 @@ const server = http.createServer((req, res) => {
     });
     req.on('end', async () => {
       try {
-        const { email, nickname, token } = JSON.parse(body || '{}');
+        const { email, nickname, token, mode } = JSON.parse(body || '{}');
         if (!isValidEmail(email)) {
           sendJson(res, 400, { error: 'invalid-email' }, req.correlationId);
           return;
         }
+        // Sign in and sign up are distinct routes: signin only reaches
+        // existing accounts, signup only reaches new ones. Each refuses with
+        // guidance pointing at the other route.
+        const authMode = mode === 'signin' ? 'signin' : 'signup';
+        const email_l = email.toLowerCase();
+        const account = world.auth.accountFor(email_l);
         // If the requester is playing as a guest, tie the request to them.
         let playerId = null;
         if (typeof token === 'string' && token.length > 10) {
           const p = world.players.byToken.get(token);
           if (p) playerId = p.id;
         }
-        // Brand-new signups choose a name now: refuse taken names here
-        // (before any email goes out) instead of suffixing later.
-        if (
-          !playerId &&
-          typeof nickname === 'string' &&
-          nickname.trim() &&
-          world.players.isNameTaken(nickname)
-        ) {
-          sendJson(res, 409, { error: 'name-taken' }, req.correlationId);
-          return;
+        let name = typeof nickname === 'string' ? nickname.slice(0, 20).trim() : null;
+        if (authMode === 'signin') {
+          if (!account) {
+            sendJson(res, 404, { error: 'no-account' }, req.correlationId);
+            return;
+          }
+        } else {
+          if (account) {
+            sendJson(res, 409, { error: 'email-exists' }, req.correlationId);
+            return;
+          }
+          // A guest signing up keeps the name they play under.
+          if (!name && playerId) name = world.players.byId(playerId)?.nickname || null;
+          // Brand-new signups choose a name now: refuse taken names here
+          // (before any email goes out) instead of suffixing later.
+          if (!playerId && name && world.players.isNameTaken(name)) {
+            sendJson(res, 409, { error: 'name-taken' }, req.correlationId);
+            return;
+          }
+          if (!playerId && !name) {
+            sendJson(res, 400, { error: 'name-needed' }, req.correlationId);
+            return;
+          }
         }
         const result = world.auth.requestMagicLink({
-          email: email.toLowerCase(),
+          email: email_l,
           playerId,
-          nickname: typeof nickname === 'string' ? nickname.slice(0, 20) : null,
+          nickname: name || null,
+          mode: authMode,
         });
         if (!result.ok) {
           sendJson(res, 429, { error: result.code }, req.correlationId);
@@ -359,11 +423,16 @@ const server = http.createServer((req, res) => {
         }
         const base = `https://${req.headers.host || 'localhost'}`;
         const sent = await sendMagicLink({
-          to: email.toLowerCase(),
+          to: email_l,
           link: `${base}/?auth=${result.token}`,
-          nickname,
+          nickname: name,
         });
-        log.info('magic link requested', { playerId, emailSent: sent.ok === true });
+        // Never claim success when the mail did not go out.
+        if (sent.ok !== true) {
+          sendJson(res, 502, { error: 'send-failed' }, req.correlationId);
+          return;
+        }
+        log.info('magic link requested', { playerId, mode: authMode });
         sendJson(res, 200, { ok: true, dev: sent.dev === true }, req.correlationId);
       } catch {
         sendJson(res, 400, { error: 'bad json' }, req.correlationId);

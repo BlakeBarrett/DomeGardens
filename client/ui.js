@@ -43,6 +43,7 @@ export class UI {
     this.market = null; // { you, public, bulletin, prices }
     this.cart = new Map(); // listingId -> { listing, qty } (client-side basket)
     this.bushels = 0;
+    this.authMode = 'signin'; // join-screen auth route: 'signin' | 'signup'
 
     this.bindJoin();
     this.bindSheets();
@@ -81,6 +82,7 @@ export class UI {
 
   showAuthMode(mode) {
     const signin = mode === 'signin';
+    this.authMode = mode;
     $('join-guest-mode').hidden = true;
     $('join-auth-mode').hidden = false;
     $('auth-mode-title').textContent = t(signin ? 'join.signInTitle' : 'join.signUpTitle');
@@ -117,7 +119,7 @@ export class UI {
     }
   }
 
-  async requestSignIn(emailId, nickId, statusId) {
+  async requestSignIn(emailId, nickId, statusId, mode = this.authMode || 'signup') {
     const email = $(emailId).value.trim();
     const nickEl = $(nickId);
     const nickname = nickEl && !nickEl.closest('[hidden]') ? nickEl.value.trim() : null;
@@ -126,8 +128,12 @@ export class UI {
       status.textContent = t('auth.needEmail');
       return;
     }
+    if (mode === 'signup' && nickEl && !nickEl.closest('[hidden]') && !nickname) {
+      status.textContent = t('auth.nameNeeded');
+      return;
+    }
     status.textContent = t('auth.sending');
-    const res = await this.h.onSignInRequest({ email, nickname });
+    const res = await this.h.onSignInRequest({ email, nickname, mode });
     if (res?.ok) {
       status.textContent = res.dev ? t('auth.sentDev') : t('auth.sent');
     } else {
@@ -227,7 +233,12 @@ export class UI {
     $('btn-profile').addEventListener('click', () => this.openProfile(this.me || {}));
     $('profile-save').addEventListener('click', () => this.saveProfile());
     $('profile-signin').addEventListener('click', () =>
-      this.requestSignIn('profile-email', null, 'profile-signin-status')
+      this.requestSignIn(
+        'profile-email',
+        null,
+        'profile-signin-status',
+        this.me?.hasAccount ? 'signin' : 'signup'
+      )
     );
     $('profile-slug-save').addEventListener('click', () => {
       const slug = $('profile-slug').value.trim();
