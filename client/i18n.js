@@ -10,7 +10,7 @@ const LANG_KEY = 'dg-lang';
 
 export const LANGS = [
   { id: 'en', label: 'English' },
-  { id: 'es', label: 'Español', flag: '🇪🇸' },
+  { id: 'es', label: 'Español' },
 ];
 
 const DICT = {
@@ -93,6 +93,11 @@ const DICT = {
     'shed.borrowAnother': 'Borrow another',
     'shed.youHave': 'you have one 💛',
     'shed.noneYet': 'none yet',
+    'shed.donateBtn': 'Give 1 to the shed 💛',
+    'shed.stashRow': '{crop} seeds ×{n} — from neighbors',
+    'shed.takeStash': 'Take 1',
+    'notice.shedDonated': '{who} stocked the shed with {n} {crop} seed{s}. 💛',
+    'err.shed-empty': 'That shelf is empty — neighbors restock it. 🛖',
     // market panel
     'market.title': 'Neighborhood market 🏪',
     'market.hint':
@@ -447,6 +452,11 @@ const DICT = {
     'shed.borrowAnother': 'Pedir otra',
     'shed.youHave': 'tienes una 💛',
     'shed.noneYet': 'ninguna aún',
+    'shed.donateBtn': 'Dar 1 al cobertizo 💛',
+    'shed.stashRow': 'semillas de {crop} ×{n} — de los vecinos',
+    'shed.takeStash': 'Tomar 1',
+    'notice.shedDonated': '{who} llenó el cobertizo con {n} {sem} de {crop}. 💛',
+    'err.shed-empty': 'Ese estante está vacío — los vecinos lo reponen. 🛖',
     'market.title': 'Mercado del vecindario 🏪',
     'market.hint':
       'Precios justos, cantidades honestas. Las espigas 🌾 se ganan compartiendo — nunca ganando.',
@@ -799,8 +809,16 @@ export function has(key) {
 let lang = null;
 
 function detectLang() {
-  const nav = typeof navigator !== 'undefined' ? navigator.language || 'en' : 'en';
-  return nav.toLowerCase().startsWith('es') ? 'es' : 'en';
+  const nav = typeof navigator !== 'undefined' ? navigator : null;
+  // Read the browser's locale list in preference order; first supported wins.
+  const langs =
+    nav && nav.languages && nav.languages.length ? nav.languages : [nav?.language || 'en'];
+  for (const l of langs) {
+    const code = String(l).toLowerCase();
+    if (code.startsWith('es')) return 'es';
+    if (code.startsWith('en')) return 'en';
+  }
+  return 'en';
 }
 
 export function getLang() {

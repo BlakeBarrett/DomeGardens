@@ -1014,6 +1014,9 @@ world.on('plotChanged', ({ plot }) => broadcast(() => true, { t: MSG.PLOT_CHANGE
 world.on('commonsChanged', ({ commons }) =>
   broadcast(() => true, { t: MSG.COMMONS_CHANGED, commons })
 );
+world.on('shedStashChanged', ({ shedStash }) =>
+  broadcast(() => true, { t: MSG.SHED_STASH, shedStash })
+);
 world.on('recipesChanged', ({ recipes }) =>
   broadcast(() => true, { t: MSG.RECIPES_CHANGED, recipes, cookbook: world.recipes.cookbook })
 );

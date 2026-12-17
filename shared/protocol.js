@@ -19,6 +19,7 @@ export const MSG = {
   PLAYER_STATES: 'playerStates', // { states: [{id, x, z, rot}] } batched ~10 Hz
   INVENTORY: 'inventory', // { inventory } for you
   ITEMS_CHANGED: 'itemsChanged', // { items } shed items for you (seeds, tools, rations)
+  SHED_STASH: 'shedStash', // { shedStash } seeds neighbors stocked in the shed
   PLOT_CHANGED: 'plotChanged', // { plot }
   COMMONS_CHANGED: 'commonsChanged', // { commons }
   RECIPES_CHANGED: 'recipesChanged', // { recipes, cookbook }
@@ -40,6 +41,7 @@ export const INTERACT_KINDS = [
   'gather', // join the feast at the table
   'paintDome', // { color } repaint your own dome (palette color hex)
   'shed', // { item: 'seed:<crop>' | 'tool:<can|shovel>' } daily shed ration / tool borrow
+  'shedDonate', // { crop, count } stock the shed's neighbor shelf with seeds
   'updateProfile', // { nickname?, pronouns?, bodyColor?, skinTone? } customize yourself
   'setSlug', // { slug } claim your public profile URL (account holders only)
   'fishCatch', // { species } log a catch from the stream

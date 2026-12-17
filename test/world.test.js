@@ -544,3 +544,29 @@ test('adminRenamePlayer: free names only, account link survives', () => {
   // The account stays linked to the renamed character.
   assert.equal(world.auth.accounts.get('m2@dev.co').playerId, a.id);
 });
+
+test('shed stash: neighbors stock seeds and take from the shelf', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  const b = world.join({ nickname: 'Juniper' }).player;
+  // a stocks 2 tomato seeds on the neighbor shelf
+  assert.equal(world.interact(a, 'shedDonate', null, { crop: 'tomato', count: 2 }).ok, true);
+  assert.equal(world.shedStash.tomato, 2);
+  assert.equal(world.itemsOf(a.id).seeds.tomato, 0, 'starter seeds moved to the shelf');
+  // b takes from the shelf — beyond the daily ration
+  assert.equal(world.interact(b, 'shed', null, { item: 'seed:tomato', fromStash: true }).ok, true);
+  assert.equal(world.shedStash.tomato, 1);
+  assert.equal(world.itemsOf(b.id).seeds.tomato, 3, 'ration (2) + shelf (1)');
+  // an empty shelf refuses gently
+  world.shedStash.tomato = 0;
+  assert.equal(
+    world.interact(b, 'shed', null, { item: 'seed:tomato', fromStash: true }).code,
+    'shed-empty'
+  );
+  // stocking needs seeds in hand (the starter kit gives two of every crop)
+  world.itemsOf(b.id).seeds.pumpkin = 0;
+  assert.equal(
+    world.interact(b, 'shedDonate', null, { crop: 'pumpkin', count: 1 }).code,
+    'not-enough'
+  );
+});

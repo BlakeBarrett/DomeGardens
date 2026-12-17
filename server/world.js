@@ -26,6 +26,7 @@ import {
   sanitizeNickname,
 } from '../shared/protocol.js';
 import { getGrowthScale } from './garden.js';
+import { CROP_IDS, isCropId } from '../shared/crops.js';
 import {
   starterKit,
   takeRationSeed,
@@ -64,6 +65,8 @@ export class World extends EventEmitter {
     this.auth = new AuthStore();
     /** playerId -> personal story stats (meals, harvests, helping ledger). */
     this.stats = new Map();
+    /** Seeds neighbors have stocked in the shed: take anytime, no ration. */
+    this.shedStash = Object.fromEntries(CROP_IDS.map((c) => [c, 0]));
     this.market.on('inventory', ({ playerId, inventory }) =>
       this.emit('inventory', { playerId, inventory })
     );
@@ -98,6 +101,7 @@ export class World extends EventEmitter {
     this.market.load(snap.market);
     this.auth.load(snap.auth);
     for (const [id, s] of snap.stats || []) this.stats.set(Number(id), s);
+    Object.assign(this.shedStash, snap.shedStash || {});
     // Avatars are intentionally NOT restored: they represent live connections.
     // Players get a fresh avatar when they join (see join()).
     this.joinedOrder = snap.joinedOrder || [];
@@ -117,6 +121,7 @@ export class World extends EventEmitter {
       plots: [...this.plots.values()],
       inventories: [...this.inventories.entries()],
       items: [...this.items.entries()],
+      shedStash: this.shedStash,
       joinedOrder: this.joinedOrder,
     });
     if (result && typeof result.catch === 'function') {
@@ -401,10 +406,19 @@ export class World extends EventEmitter {
   }
 
   /** The shared shed: daily seed rations + free tool borrowing. */
-  shedTake(player, item) {
+  shedTake(player, item, fromStash = false) {
     const items = this.itemsOf(player.id);
     let res;
-    if (typeof item === 'string' && item.startsWith('seed:')) {
+    if (typeof item === 'string' && item.startsWith('seed:') && fromStash) {
+      // The neighbor-stocked shelf: take anytime, beyond the daily ration.
+      const crop = item.slice(5);
+      if (!isCropId(crop) || (this.shedStash[crop] || 0) < 1)
+        return { ok: false, code: 'shed-empty' };
+      this.shedStash[crop] -= 1;
+      gainSeed(items, crop, 1);
+      res = { ok: true };
+      this.emit('shedStashChanged', { shedStash: { ...this.shedStash } });
+    } else if (typeof item === 'string' && item.startsWith('seed:')) {
       res = takeRationSeed(items, item.slice(5), this.now());
     } else if (typeof item === 'string' && item.startsWith('tool:')) {
       res = borrowTool(items, item.slice(5));
@@ -565,7 +579,27 @@ export class World extends EventEmitter {
         return res;
       }
       case 'shed': {
-        return this.shedTake(player, payload.item);
+        return this.shedTake(player, payload.item, payload.fromStash);
+      }
+      case 'shedDonate': {
+        const { crop, count = 1 } = payload;
+        if (!isCropId(crop)) return { ok: false, code: 'bad-crop' };
+        if (!Number.isInteger(count) || count < 1 || count > 10)
+          return { ok: false, code: 'bad-count' };
+        const items = this.itemsOf(player.id);
+        if ((items.seeds[crop] || 0) < count) return { ok: false, code: 'not-enough' };
+        items.seeds[crop] -= count;
+        this.shedStash[crop] += count;
+        this.market.earn(player.id, 'donate', count);
+        this.emit('itemsChanged', { playerId: player.id, items: itemsSnapshot(items) });
+        this.emit('shedStashChanged', { shedStash: { ...this.shedStash } });
+        this.emit('notice', {
+          key: 'notice.shedDonated',
+          params: { who: player.nickname, n: count, crop },
+          text: `${player.nickname} stocked the shed with ${count} ${crop} seeds. 💛`,
+        });
+        this.persist?.appendAction({ type: 'shedDonate', playerId: player.id, crop, count });
+        return { ok: true };
       }
       case 'donate': {
         const inv = this.inventoryOf(player.id);
@@ -775,6 +809,7 @@ export class World extends EventEmitter {
         plot: this.plotOf(player.id),
         items: itemsSnapshot(this.itemsOf(player.id)),
       },
+      shedStash: { ...this.shedStash },
       world: {
         commons: this.commons.snapshot(),
         recipes: this.recipes.allProgress(now),

@@ -712,6 +712,10 @@ function localize(key, params) {
   if (p.fish) p.what = content('fish', p.fish, p.fish);
   if (p.tool) p.what = t(p.tool === 'can' ? 'shed.toolCan' : 'shed.toolShovel');
   if (p.recipeId) p.recipe = content('recipe', p.recipeId, p.recipe);
+  if (typeof p.n === 'number') {
+    p.s = p.n > 1 ? 's' : '';
+    p.sem = getLang() === 'es' ? (p.n > 1 ? 'semillas' : 'semilla') : '';
+  }
   return t(key, p);
 }
 
@@ -750,6 +754,7 @@ function handleMessage(msg) {
       ui.setMe(state.me.id);
       ui.setInventory(state.me.inventory);
       ui.setItems(state.me.items);
+      ui.setShedStash(msg.shedStash);
       ui.setCommons(state.commons);
       ui.setRecipes(state.recipes);
       ui.setCookbook(msg.world.cookbook);
@@ -853,6 +858,10 @@ function handleMessage(msg) {
         state.me.items = msg.items;
         ui.setItems(msg.items);
       }
+      break;
+    }
+    case MSG.SHED_STASH: {
+      ui.setShedStash(msg.shedStash);
       break;
     }
     case MSG.PLOT_CHANGED: {

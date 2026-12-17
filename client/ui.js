@@ -44,6 +44,7 @@ export class UI {
     this.cart = new Map(); // listingId -> { listing, qty } (client-side basket)
     this.bushels = 0;
     this.authMode = 'signin'; // join-screen auth route: 'signin' | 'signup'
+    this.shedStash = {}; // seeds neighbors stocked in the shed
 
     this.bindJoin();
     this.bindSheets();
@@ -99,23 +100,21 @@ export class UI {
     $('join-guest-mode').hidden = false;
   }
 
-  /** Language chips on the join card + profile panel. */
+  /** Language chips in the profile panel (the join card follows the browser). */
   renderLangPickers() {
-    for (const elId of ['join-lang', 'profile-lang']) {
-      const el = $(elId);
-      if (!el) continue;
-      el.innerHTML = '';
-      for (const l of LANGS) {
-        const chip = document.createElement('button');
-        chip.className = 'pick-chip' + (getLang() === l.id ? ' picked' : '');
-        chip.textContent = l.flag ? `${l.flag} ${l.label}` : l.label;
-        chip.addEventListener('click', () => {
-          setLang(l.id);
-          document.documentElement.lang = l.id;
-          this.renderLangPickers();
-        });
-        el.appendChild(chip);
-      }
+    const el = $('profile-lang');
+    if (!el) return;
+    el.innerHTML = '';
+    for (const l of LANGS) {
+      const chip = document.createElement('button');
+      chip.className = 'pick-chip' + (getLang() === l.id ? ' picked' : '');
+      chip.textContent = l.label;
+      chip.addEventListener('click', () => {
+        setLang(l.id);
+        document.documentElement.lang = l.id;
+        this.renderLangPickers();
+      });
+      el.appendChild(chip);
     }
   }
 
@@ -287,6 +286,11 @@ export class UI {
     if (!$('shed-panel').hidden) this.renderShed();
   }
 
+  setShedStash(stash) {
+    this.shedStash = stash || {};
+    if (!$('shed-panel').hidden) this.renderShed();
+  }
+
   setInventory(inv) {
     this.inventory = inv || {};
     this.renderInventoryBar();
@@ -363,6 +367,31 @@ export class UI {
       btn.textContent = left > 0 ? t('shed.take', { n: left }) : t('shed.restock');
       btn.disabled = left <= 0;
       btn.addEventListener('click', () => this.h.onInteract('shed', { item: `seed:${crop}` }));
+      row.appendChild(btn);
+      // Give surplus seeds back: the shed shelf others can take from.
+      if (held > 0) {
+        const give = document.createElement('button');
+        give.className = 'takeback-btn';
+        give.textContent = t('shed.donateBtn');
+        give.addEventListener('click', () =>
+          this.h.onInteract('shedDonate', { crop, count: 1 })
+        );
+        row.appendChild(give);
+      }
+      seedsEl.appendChild(row);
+    }
+    // The neighbor-stocked shelf: seeds given back, free for the taking.
+    const stocked = CROP_IDS.filter((c) => (this.shedStash?.[c] || 0) > 0);
+    for (const c of stocked) {
+      const row = document.createElement('div');
+      row.className = 'commons-row';
+      row.innerHTML = `<span class="swatch" style="background:#${CROPS[c].color.toString(16).padStart(6, '0')}"></span>
+        ${t('shed.stashRow', { crop: cropName(c), n: this.shedStash[c] })}`;
+      const btn = document.createElement('button');
+      btn.textContent = t('shed.takeStash');
+      btn.addEventListener('click', () =>
+        this.h.onInteract('shed', { item: `seed:${c}`, fromStash: true })
+      );
       row.appendChild(btn);
       seedsEl.appendChild(row);
     }
