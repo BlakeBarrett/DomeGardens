@@ -408,6 +408,8 @@ const DICT = {
       'The picnic table — feasts happen here when a recipe is complete. 🎉',
     'hint.seatTap':
       '🍲 You take a seat at the pagoda table — hungriness eases when the meal is ready.',
+    'hint.insideTap':
+      'Cozy. Drag to look around; 🚪 steps outside whenever you like.',
     'shed.cropSeeds': '{crop} seeds',
     'shed.toolCan': 'Watering can',
     'shed.toolShovel': 'Shovel',
@@ -790,6 +792,8 @@ const DICT = {
     'hint.tableInfo': 'La mesa de picnic — aquí ocurren los festines cuando una receta está completa. 🎉',
     'hint.seatTap':
       '🍲 Tomas asiento en la mesa de la pagoda — la hambrecita se calma al estar lista la comida.',
+    'hint.insideTap':
+      'Acogedor. Arrastra para mirar alrededor; 🚪 sale cuando quieras.',
     'shed.cropSeeds': 'semillas de {crop}',
     'shed.toolCan': 'Regadera',
     'shed.toolShovel': 'Pala',

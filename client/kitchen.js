@@ -380,6 +380,7 @@ export function createDomeInterior(radius = 3.4) {
   );
   bulb.position.y = radius * 0.9;
   group.add(bulb);
+  group.userData.isTarget = 'room';
   const glow = new THREE.PointLight(0xffd98e, 12, radius * 3);
   glow.position.y = radius * 0.9;
   group.add(glow);

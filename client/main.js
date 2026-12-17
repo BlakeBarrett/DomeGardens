@@ -641,6 +641,9 @@ function enterDome(ownerId) {
   // The outer shell would stand between us and our own room from within:
   // hide the house while we're inside it.
   dome.visible = false;
+  // A comfortable opening pose: mid-room, looking across the table.
+  input.target.dist = 2.6;
+  input.target.pitch = 0.35;
   document.getElementById('btn-exit-dome').hidden = false;
   ui.toast(t('toast.insideDome'), 5000);
 }
@@ -1194,25 +1197,34 @@ input.onTap = (clientX, clientY) => {
   for (const child of scene.children) {
     if (child.userData.isTarget === 'fish') docks.push(child);
   }
-  const buildingHits = raycaster.intersectObjects(
-    [
-      shed,
-      kitchen,
-      picnic,
-      stall,
-      ...docks,
-      kitchenMarker,
-      shedMarker,
-      stallMarker,
-      ...domes.values(),
-    ],
-    true
-  );
+  // Inside a room, only the room answers taps — the world outside is a
+  // picture on the wall and nothing else should intercept your finger.
+  const tapTargets =
+    state.inside != null
+      ? [interiors.get(state.inside)].filter(Boolean)
+      : [
+          shed,
+          kitchen,
+          picnic,
+          stall,
+          ...docks,
+          kitchenMarker,
+          shedMarker,
+          stallMarker,
+          ...[...domes.values()].filter((d) => d.visible),
+        ];
+  const buildingHits = raycaster.intersectObjects(tapTargets, true);
   const buildingHit = buildingHits[0];
   if (buildingHit) {
     let obj = buildingHit.object;
     while (obj && !obj.userData.isTarget) obj = obj.parent;
     const kind = obj?.userData.isTarget;
+    // Inside a room the avatar parks outside the dome: the room answers
+    // taps regardless of where the body stands.
+    if (kind === 'room') {
+      ui.toast(t('hint.insideTap'), 4000);
+      return;
+    }
     if (distToMyAvatar(buildingHit.point) > 6) {
       ui.toast(t('hint.closer'));
       return;
@@ -1227,6 +1239,10 @@ input.onTap = (clientX, clientY) => {
       if (ownerId === state.me.id) return enterDome(ownerId);
       // Someone else's dome: only invited neighbors may step inside.
       net.send({ t: MSG.INTERACT, kind: 'domeEnter', payload: { ownerId } });
+      return;
+    }
+    if (kind === 'room') {
+      ui.toast(t('hint.insideTap'), 4000);
       return;
     }
     if (kind === 'shed') ui.openSheetSafe('shed-panel', () => ui.renderShed());
@@ -1386,10 +1402,13 @@ function animate() {
   // Camera: orbit/zoom controlled, eased toward the player. The default
   // yaw/pitch/dist *is* the classic 3/4 view; 🧭 recenter eases back to it.
   input.updateCamera(dt);
-  // Inside a dome the camera must stay within the shell, zoom included.
+  // Inside a dome the camera must stay within the shell: close orbit,
+  // gentle pitch band — look around, but never through a wall.
   if (state.inside != null) {
-    input.target.dist = Math.min(input.target.dist, 3);
-    input.camera.dist = Math.min(input.camera.dist, 3);
+    input.target.dist = Math.min(Math.max(input.target.dist, 1.4), 3);
+    input.camera.dist = Math.min(Math.max(input.camera.dist, 1.4), 3);
+    input.target.pitch = Math.min(Math.max(input.target.pitch, 0.05), 0.9);
+    input.camera.pitch = Math.min(Math.max(input.camera.pitch, 0.05), 0.9);
   }
   const me = avatars.get(state.me?.id);
   // Inside a dome, the camera orbits the room instead of the avatar.
@@ -1404,15 +1423,7 @@ function animate() {
       me.group.position.z
     );
   }
-  if (insideDome) {
-    // A composed pose: hover at the doorway, looking across the table.
-    const rot = insideDome.rotation.y;
-    const px = insideDome.position.x + Math.sin(rot) * 2.6;
-    const pz = insideDome.position.z + Math.cos(rot) * 2.6;
-    const baseY = insideDome.position.y;
-    camera.position.lerp(new THREE.Vector3(px, baseY + 2.1, pz), Math.min(1, dt * 6));
-    camera.lookAt(insideDome.position.x, baseY + 0.7, insideDome.position.z);
-  } else if (camTarget) {
+  if (camTarget) {
     const { yaw, pitch, dist } = input.camera;
     const horiz = Math.cos(pitch) * dist;
     const offset = new THREE.Vector3(
