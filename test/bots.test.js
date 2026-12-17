@@ -65,3 +65,16 @@ test('neighbors answer chat, and name crops back', () => {
   assert.equal(reply.key, 'bot.cropYes');
   assert.equal(reply.params.crop, 'tomato');
 });
+test('a whisper to a bot gets a private answer', () => {
+  const { world } = makeWorld();
+  const roster = new BotRoster(world, 2);
+  const human = world.join({ nickname: 'Verity' }).player;
+  const bot = world.players.byId(world.joinedOrder.find((id) => id !== human.id));
+  roster.noteDm(human, bot, 'psst, hello');
+  const base = Date.now();
+  const events = roster.update(base + 5000, 0.1, [human]);
+  const dm = events.find((e) => e.type === 'botDm');
+  assert.ok(dm, 'a bot answers privately');
+  assert.equal(dm.toId, human.id);
+  assert.ok(dm.text.length > 0);
+});

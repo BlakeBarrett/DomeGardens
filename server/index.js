@@ -741,6 +741,8 @@ wss.on('connection', (ws) => {
         } else if (msg.kind === 'setSlug' && res.ok) {
           // Claiming a slug deserves a visible thank-you.
           send({ t: MSG.NOTICE, key: 'notice.slugClaimed', params: { slug: res.slug } });
+        } else if (msg.kind === 'domeEnter' && res.ok) {
+          send({ t: MSG.DOME_ENTER_OK, ownerId: res.ownerId });
         }
         break;
       }
@@ -757,6 +759,23 @@ wss.on('connection', (ws) => {
         chatTimes.push(now);
         const text = sanitizeChatText(msg.text);
         if (!text) return;
+        // A whisper goes to exactly one neighbor — not the whole plaza.
+        const toId = msg.toId ? Number(msg.toId) : null;
+        if (toId && toId !== player.id) {
+          const target = world.players.byId(toId);
+          if (!target) return send({ t: MSG.ERROR, code: 'no-neighbor' });
+          persist.appendAction({ type: 'whisper', playerId: player.id, toId, text });
+          broadcast((c) => c.player?.id === toId, {
+            t: MSG.CHAT,
+            dm: true,
+            fromId: player.id,
+            nickname: player.nickname,
+            text,
+            at: now,
+          });
+          if (target.isBot) bots?.noteDm(player, target, text);
+          break;
+        }
         persist.appendAction({ type: 'chat', playerId: player.id, text });
         broadcast(() => true, {
           t: MSG.CHAT,
@@ -990,6 +1009,17 @@ setInterval(() => {
         // Neighbor chatter: key+params translate, text is the fallback.
         broadcast(() => true, {
           t: MSG.CHAT,
+          nickname: ev.nickname,
+          text: ev.text,
+          key: ev.key,
+          params: ev.params,
+        });
+      else if (ev.type === 'botDm')
+        // A bot answers a whisper, privately.
+        broadcast((c) => c.player?.id === ev.toId, {
+          t: MSG.CHAT,
+          dm: true,
+          fromId: ev.fromId,
           nickname: ev.nickname,
           text: ev.text,
           key: ev.key,

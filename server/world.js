@@ -815,6 +815,32 @@ export class World extends EventEmitter {
         this.feastGathered.add(player.id);
         return { ok: true };
       }
+      case 'inviteDome': {
+        // Open the door: the invitee may step inside from now on. The list
+        // of permitted guests lives on the OWNER's record.
+        const to = this.players.byId(Number(payload.toId));
+        if (!to || to.id === player.id) return { ok: false, code: 'no-neighbor' };
+        player.domeGuests = Array.isArray(player.domeGuests) ? player.domeGuests : [];
+        if (!player.domeGuests.includes(to.id)) player.domeGuests.push(to.id);
+        this.emit('notice', {
+          key: 'notice.domeInvite',
+          params: { who: player.nickname, name: to.nickname },
+          text: `👋 ${player.nickname} invited ${to.nickname} to their dome — tap their dome to visit! 💛`,
+        });
+        this.persist?.appendAction({
+          type: 'inviteDome',
+          playerId: player.id,
+          toId: to.id,
+        });
+        return { ok: true };
+      }
+      case 'domeEnter': {
+        const owner = this.players.byId(Number(payload.ownerId));
+        if (!owner) return { ok: false, code: 'no-neighbor' };
+        if (owner.id === player.id || (owner.domeGuests || []).includes(player.id))
+          return { ok: true, ownerId: owner.id };
+        return { ok: false, code: 'not-invited' };
+      }
       default:
         return { ok: false, code: 'unknown-kind' };
     }
@@ -849,6 +875,18 @@ export class World extends EventEmitter {
   }
 
   /** Full state for a newly joined client. */
+  /** Friendly public summary of a player's story, for neighbor cards. */
+  publicStats(playerId) {
+    const s = this.statsOf(playerId);
+    return {
+      meals: (s.meals || []).length,
+      harvests: Object.values(s.harvests || {}).reduce((a, b) => a + b, 0),
+      donated: s.donated || 0,
+      contributed: s.contributed || 0,
+      fish: Object.values(s.fish || {}).reduce((a, b) => a + b, 0),
+    };
+  }
+
   welcome(player) {
     const now = this.now();
     return {
@@ -884,6 +922,7 @@ export class World extends EventEmitter {
           pronouns: p?.pronouns || null,
           bodyColor: p?.bodyColor || null,
           skinTone: p?.skinTone || null,
+          stats: this.publicStats(id),
           x: av.x,
           z: av.z,
           rot: av.rot,

@@ -270,3 +270,117 @@ export function createMarketStall() {
   group.add(c2);
   return group;
 }
+
+/** The central dining area, crowned: a two-tier pagoda over the picnic table. */
+export function createPagoda() {
+  const group = new THREE.Group();
+  const postGeo = new THREE.CylinderGeometry(0.12, 0.16, 3.2, 6);
+  for (const [px, pz] of [
+    [-2.4, -2.4],
+    [2.4, -2.4],
+    [-2.4, 2.4],
+    [2.4, 2.4],
+  ]) {
+    const post = new THREE.Mesh(postGeo, woodMat);
+    post.position.set(px, 1.6, pz);
+    post.castShadow = true;
+    group.add(post);
+  }
+  // Two flared tiers: wide eaves, warm tiles, a gold finial.
+  const eaveMat = new THREE.MeshLambertMaterial({ color: 0x2a9d8f, flatShading: true });
+  const eaveMat2 = new THREE.MeshLambertMaterial({ color: 0x1f7a70, flatShading: true });
+  const tier1 = new THREE.Mesh(new THREE.ConeGeometry(3.9, 1.1, 8), eaveMat);
+  tier1.position.y = 3.5;
+  tier1.castShadow = true;
+  group.add(tier1);
+  const tier2 = new THREE.Mesh(new THREE.ConeGeometry(2.5, 0.9, 8), eaveMat2);
+  tier2.position.y = 4.5;
+  tier2.castShadow = true;
+  group.add(tier2);
+  const finial = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 8, 6),
+    new THREE.MeshLambertMaterial({ color: 0xe9c46a })
+  );
+  finial.position.y = 5.1;
+  group.add(finial);
+  // Paper lanterns hanging at two corners.
+  const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffd98e });
+  for (const [px, pz] of [
+    [-2.4, 2.4],
+    [2.4, -2.4],
+  ]) {
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), lanternMat);
+    lantern.position.set(px * 0.85, 2.9, pz * 0.85);
+    group.add(lantern);
+  }
+  return group;
+}
+
+/** The cozy room inside a dome: warm shell, rug, table, shelf, lamplight.
+ *  Hidden until a neighbor steps inside. */
+export function createDomeInterior(radius = 3.4) {
+  const group = new THREE.Group();
+  // The room itself: one warm sky-dome sphere encloses everything seen
+  // from within — walls and ceiling in a single predictable surface.
+  const shellIn = new THREE.Mesh(
+    new THREE.SphereGeometry(radius * 0.95, 24, 16),
+    new THREE.MeshLambertMaterial({ color: 0xfff2d0, side: THREE.BackSide })
+  );
+  shellIn.position.y = radius * 0.5;
+  shellIn.scale.y = 0.95;
+  group.add(shellIn);
+  // Floor + rug.
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(radius * 0.85, 20),
+    new THREE.MeshLambertMaterial({ color: 0xd9b98a })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.02;
+  group.add(floor);
+  const rug = new THREE.Mesh(
+    new THREE.CircleGeometry(radius * 0.5, 18),
+    new THREE.MeshBasicMaterial({ color: 0x69c9a8 })
+  );
+  rug.rotation.x = -Math.PI / 2;
+  rug.position.y = 0.04;
+  group.add(rug);
+  // Table + two stools.
+  const table = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.45, 0.12, 10), woodMat);
+  table.position.y = 0.75;
+  group.add(table);
+  const tableLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.75, 6), woodMat);
+  tableLeg.position.y = 0.37;
+  group.add(tableLeg);
+  for (const [sx, sz] of [
+    [1.1, 0.4],
+    [-1.0, -0.5],
+  ]) {
+    const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 0.5, 8), woodMat);
+    stool.position.set(sx, 0.25, sz);
+    group.add(stool);
+  }
+  // Shelf with preserves.
+  const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 0.4), woodMat);
+  shelf.position.set(-radius * 0.55, 1.1, 0);
+  group.add(shelf);
+  const jarColors = [0xe76f51, 0xe9c46a, 0x2a9d8f];
+  jarColors.forEach((c, i) => {
+    const jar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.09, 0.09, 0.22, 6),
+      new THREE.MeshLambertMaterial({ color: c })
+    );
+    jar.position.set(-radius * 0.55 - 0.4 + i * 0.4, 1.26, 0);
+    group.add(jar);
+  });
+  // Lamplight: a glowing bulb plus a real light while inside.
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 8, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffe9b0 })
+  );
+  bulb.position.y = radius * 0.9;
+  group.add(bulb);
+  const glow = new THREE.PointLight(0xffd98e, 12, radius * 3);
+  glow.position.y = radius * 0.9;
+  group.add(glow);
+  return group;
+}

@@ -450,4 +450,46 @@ export class BotRoster {
     }
     free.replies.push({ at: now + 1200 + Math.random() * 2300, event });
   }
+
+  /** A whisper to a bot: it answers privately, a beat later. */
+  noteDm(human, target, text) {
+    const now = Date.now();
+    const bot =
+      this.bots.find((b) => b.player.id === target.id && now >= b.nextReplyAt) ||
+      this.bots.filter((b) => now >= b.nextReplyAt)[0];
+    if (!bot) return;
+    bot.nextReplyAt = now + 20000;
+    const low = text.toLowerCase();
+    const crop = CROP_IDS.find((c) => low.includes(c) || low.includes(`${c}s`));
+    let event;
+    if (crop) {
+      event = {
+        key: 'bot.cropYes',
+        params: { crop },
+        text: `I could use some ${crop} too — grow lots! 🌱`,
+      };
+    } else if (Math.random() < 0.5) {
+      event = {
+        key: 'bot.hi',
+        params: { name: human.nickname },
+        text: `Hi ${human.nickname}! 💛`,
+      };
+    } else {
+      event = {
+        key: 'bot.echo',
+        params: { text },
+        text: `"${text}" — yes! 💛`,
+      };
+    }
+    bot.replies.push({
+      at: now + 1200 + Math.random() * 2300,
+      event: {
+        type: 'botDm',
+        fromId: bot.player.id,
+        toId: human.id,
+        nickname: bot.player.nickname,
+        ...event,
+      },
+    });
+  }
 }

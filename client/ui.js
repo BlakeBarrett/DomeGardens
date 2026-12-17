@@ -45,6 +45,11 @@ export class UI {
     this.bushels = 0;
     this.authMode = 'signin'; // join-screen auth route: 'signin' | 'signup'
     this.shedStash = {}; // seeds neighbors stocked in the shed
+    this.playerStats = new Map(); // id -> public story summary
+    this.playerPronouns = new Map(); // id -> pronouns
+    this.neighborTarget = null; // id shown in the neighbor card
+    this.dmPeer = null; // id of the current whisper
+    this.dmLog = new Map(); // id -> [{ who: 'me'|'them', text }]
 
     this.bindJoin();
     this.bindSheets();
@@ -53,6 +58,10 @@ export class UI {
     this.buildPalette();
     applyToDom();
     document.documentElement.lang = getLang();
+    // The cook bar ticks while the recipe book is open.
+    this.cookTick = setInterval(() => {
+      if (!$('recipe-panel').hidden) this.renderRecipes();
+    }, 1000);
   }
 
   // --- join ---
@@ -255,6 +264,43 @@ export class UI {
       }
     });
     $('btn-recenter').addEventListener('click', () => this.h.onRecenter?.());
+    $('btn-exit-dome').addEventListener('click', () => this.h.onExitDome?.());
+    $('btn-dome-door').addEventListener('click', () => {
+      const btn = $('btn-dome-door');
+      const ownerId = Number(btn.dataset.owner);
+      if (btn.dataset.mode === 'enter') this.h.onEnterDome?.(ownerId);
+      else this.h.onRequestDome?.(ownerId);
+    });
+    // Neighbor card: share, invite, or whisper.
+    $('neighbor-gift').addEventListener('click', () => {
+      const id = this.neighborTarget;
+      if (id == null) return;
+      this.openGift(id, this.playerNames.get(id) || t('common.aNeighbor'));
+    });
+    $('neighbor-invite').addEventListener('click', () => {
+      const id = this.neighborTarget;
+      if (id == null) return;
+      this.h.onInteract('inviteDome', { toId: id });
+      $('neighbor-panel').hidden = true;
+      this.toast(
+        t('gift.invitedSent', { name: this.playerNames.get(id) || t('common.aNeighbor') })
+      );
+    });
+    $('neighbor-whisper').addEventListener('click', () => {
+      if (this.neighborTarget == null) return;
+      this.openDm(
+        this.neighborTarget,
+        this.playerNames.get(this.neighborTarget) || t('common.aNeighbor')
+      );
+    });
+    $('dm-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = $('dm-input').value.trim();
+      if (!text || this.dmPeer == null) return;
+      $('dm-input').value = '';
+      this.h.onDm?.(this.dmPeer, text);
+      this.noteDm(this.dmPeer, 'me', text);
+    });
     $('photo-input').addEventListener('change', (e) => {
       const file = e.target.files?.[0];
       if (file) this.h.onPhotoDome?.(file);
@@ -290,6 +336,92 @@ export class UI {
   setShedStash(stash) {
     this.shedStash = stash || {};
     if (!$('shed-panel').hidden) this.renderShed();
+  }
+
+  /** The dome-door button: enter your own, visit one you were invited to. */
+  setDomeDoor(desc) {
+    const btn = $('btn-dome-door');
+    if (!btn) return;
+    if (!desc) {
+      btn.hidden = true;
+      return;
+    }
+    btn.hidden = false;
+    btn.textContent =
+      desc.mode === 'enter' ? t('hud.enterDome') : t('hud.visitDome', { name: desc.name });
+    btn.dataset.owner = String(desc.ownerId);
+    btn.dataset.mode = desc.mode;
+  }
+
+  setPlayerStats(id, stats) {
+    if (!stats) return;
+    this.playerStats.set(id, stats);
+    if (!$('neighbor-panel').hidden && this.neighborTarget === id) {
+      this.openNeighbor(id, this.playerNames.get(id));
+    }
+  }
+
+  setPlayerPronouns(id, pronouns) {
+    this.playerPronouns.set(id, pronouns || '');
+    if (!$('neighbor-panel').hidden && this.neighborTarget === id) {
+      this.openNeighbor(id, this.playerNames.get(id));
+    }
+  }
+
+  /** Tap a person: who they are, what they've grown, and how to reach them. */
+  openNeighbor(id, name) {
+    this.neighborTarget = id;
+    const display = name || this.playerNames.get(id) || t('common.aNeighbor');
+    $('neighbor-title').textContent = t('neighbor.title', { name: display });
+    const pronouns = this.playerPronouns.get(id);
+    $('neighbor-identity').textContent = pronouns ? pronouns : '';
+    const s = this.playerStats.get(id) || {
+      meals: 0,
+      harvests: 0,
+      donated: 0,
+      contributed: 0,
+      fish: 0,
+    };
+    $('neighbor-stats').innerHTML = `
+      <span class="story-stat">${t('profile.feasts', { n: s.meals })}</span>
+      <span class="story-stat">${t('profile.harvests', { n: s.harvests })}</span>
+      <span class="story-stat">${t('profile.donated', { n: s.donated })}</span>
+      <span class="story-stat">${t('profile.given', { n: s.contributed })}</span>
+      <span class="story-stat">${t('profile.fish', { n: s.fish, rares: '' })}</span>`;
+    $('neighbor-gift').textContent = t('neighbor.gift');
+    $('neighbor-invite').textContent = t('neighbor.invite');
+    $('neighbor-whisper').textContent = t('neighbor.whisper');
+    this.openSheet('neighbor-panel');
+  }
+
+  openDm(id, name) {
+    this.dmPeer = id;
+    $('dm-title').textContent = t('dm.title', { name: name || this.playerNames.get(id) });
+    this.renderDm();
+    this.openSheet('dm-panel');
+    $('dm-input').focus();
+  }
+
+  renderDm() {
+    const log = $('dm-log');
+    log.innerHTML = '';
+    for (const line of this.dmLog.get(this.dmPeer) || []) {
+      const div = document.createElement('div');
+      div.className = 'chat-line';
+      div.textContent = line.who === 'me' ? `→ ${line.text}` : line.text;
+      log.appendChild(div);
+    }
+    log.scrollTop = log.scrollHeight;
+  }
+
+  noteDm(peerId, who, text) {
+    const list = this.dmLog.get(peerId) || [];
+    list.push({ who, text });
+    this.dmLog.set(peerId, list);
+    if (!$('dm-panel').hidden && this.dmPeer === peerId) this.renderDm();
+    else if (who === 'them') {
+      this.toast(t('toast.dm', { name: this.playerNames.get(peerId) || t('common.aNeighbor') }), 5000);
+    }
   }
 
   setInventory(inv) {
@@ -780,7 +912,18 @@ export class UI {
     if (!any) {
       list.innerHTML = `<p class="hint">${t('gift.empty')}</p>`;
     }
-    void targetName;
+    // Open the door: invite this neighbor inside your dome.
+    const inviteRow = document.createElement('div');
+    inviteRow.className = 'contribute-row';
+    const inviteBtn = document.createElement('button');
+    inviteBtn.textContent = t('gift.inviteDome');
+    inviteBtn.addEventListener('click', () => {
+      this.h.onInteract('inviteDome', { toId: targetId });
+      $('gift-panel').hidden = true;
+      this.toast(t('gift.invitedSent', { name: targetName }));
+    });
+    inviteRow.appendChild(inviteBtn);
+    list.appendChild(inviteRow);
   }
 
   // --- crop picker ---
@@ -879,6 +1022,19 @@ export class UI {
         btn.className = 'cook-btn';
         btn.textContent = t('recipes.onStove');
         card.appendChild(btn);
+        // Live progress: how much pot is left until it's ready.
+        const start = prog.cooking.startedAt ?? Date.now();
+        const end = prog.cooking.endsAt ?? start;
+        const pct = Math.max(0, Math.min(100, ((Date.now() - start) / (end - start || 1)) * 100));
+        const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+        const bar = document.createElement('div');
+        bar.className = 'bar cook-bar';
+        bar.innerHTML = `<span style="width:${pct.toFixed(1)}%"></span>`;
+        card.appendChild(bar);
+        const lbl = document.createElement('div');
+        lbl.className = 'dropoff-label';
+        lbl.textContent = t('recipes.cookingLeft', { s: left });
+        card.appendChild(lbl);
       } else if (prog.cookable) {
         const btn = document.createElement('button');
         btn.className = 'cook-btn cook-ready';

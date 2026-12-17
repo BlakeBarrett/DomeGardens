@@ -1181,3 +1181,60 @@ body.compact #walkpad-label {
 .crop-btn-empty {
   opacity: 0.55;
 }
+
+/* step-outside button (visible only while inside a dome) */
+.exit-dome-btn {
+  position: fixed;
+  left: 50%;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 25;
+  border: none;
+  border-radius: 14px;
+  background: var(--gold);
+  color: var(--ink);
+  padding: 0.6rem 1.2rem;
+  font-size: 0.95rem;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+
+/* cook progress bar on recipe cards */
+.cook-bar {
+  margin-top: 0.5rem;
+}
+
+/* --- whisper (1:1) panel --- */
+#dm-log {
+  max-height: 32vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0.4rem 0 0.6rem;
+  text-align: left;
+}
+#dm-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 0.4rem;
+}
+#dm-form input {
+  flex: 1;
+  min-width: 0;
+  border: 2px solid var(--turquoise);
+  border-radius: 10px;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.95rem;
+  background: #fff;
+  color: var(--ink);
+}
+#dm-form button {
+  border: none;
+  border-radius: 10px;
+  background: var(--turquoise);
+  color: #fff;
+  padding: 0.5rem 0.9rem;
+  cursor: pointer;
+  white-space: nowrap;
+}

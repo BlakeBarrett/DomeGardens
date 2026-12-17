@@ -628,3 +628,21 @@ test('plots grow in rings as the neighborhood grows', () => {
   const p24 = world.plotOf(world.joinedOrder[24]);
   assert.ok(Math.abs(Math.hypot(p24.x, p24.z) - 30) < 0.01, 'ring three starts at slot 24');
 });
+
+test('dome invites open the door, strangers stay outside', () => {
+  const { world } = makeWorld();
+  const owner = world.join({ nickname: 'Maple' }).player;
+  const friend = world.join({ nickname: 'Juniper' }).player;
+  const stranger = world.join({ nickname: 'Rowan' }).player;
+  assert.equal(
+    world.interact(friend, 'domeEnter', null, { ownerId: owner.id }).code,
+    'not-invited'
+  );
+  assert.equal(world.interact(owner, 'inviteDome', null, { toId: friend.id }).ok, true);
+  assert.equal(world.interact(friend, 'domeEnter', null, { ownerId: owner.id }).ok, true);
+  assert.equal(world.interact(owner, 'domeEnter', null, { ownerId: owner.id }).ok, true, 'own dome always open');
+  assert.equal(
+    world.interact(stranger, 'domeEnter', null, { ownerId: owner.id }).code,
+    'not-invited'
+  );
+});

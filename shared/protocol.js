@@ -21,6 +21,7 @@ export const MSG = {
   ITEMS_CHANGED: 'itemsChanged', // { items } shed items for you (seeds, tools, rations)
   SHED_STASH: 'shedStash', // { shedStash } seeds neighbors stocked in the shed
   HUNGRY: 'hungry', // { playerId, hungry } Hungriness update for one player
+  DOME_ENTER_OK: 'domeEnterOk', // { ownerId } the server says: step on in
   PLOT_CHANGED: 'plotChanged', // { plot }
   COMMONS_CHANGED: 'commonsChanged', // { commons }
   RECIPES_CHANGED: 'recipesChanged', // { recipes, cookbook }
@@ -40,6 +41,8 @@ export const INTERACT_KINDS = [
   'withdraw', // { recipeId, crop, count } take your contribution back before cooking
   'cook', // { recipeId } start the cook when board is complete
   'gather', // join the feast at the table
+  'inviteDome', // { toId } invite a neighbor inside your dome
+  'domeEnter', // { ownerId } ask to step inside someone's dome
   'paintDome', // { color } repaint your own dome (palette color hex)
   'shed', // { item: 'seed:<crop>' | 'tool:<can|shovel>' } daily shed ration / tool borrow
   'shedDonate', // { crop, count } stock the shed's neighbor shelf with seeds

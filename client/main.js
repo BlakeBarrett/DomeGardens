@@ -12,6 +12,8 @@ import {
   createStringLights,
   createShed,
   createMarketStall,
+  createPagoda,
+  createDomeInterior,
   floatingMarker,
   applyDomeStyle,
 } from './kitchen.js';
@@ -163,6 +165,7 @@ scene.add(plaza);
 const trunkMat = new THREE.MeshLambertMaterial({ color: 0x8a5a3b });
 const leafMat = new THREE.MeshLambertMaterial({ color: 0x4dbb8f, flatShading: true });
 const leafMat2 = new THREE.MeshLambertMaterial({ color: 0x69c9a8, flatShading: true });
+const trees = []; // { group, x, z } — domes claim their clearing
 for (let i = 0; i < 14; i++) {
   const a = (i / 14) * Math.PI * 2 + (i % 3) * 0.2;
   const r = 34 + (i % 4) * 4;
@@ -182,6 +185,7 @@ for (let i = 0; i < 14; i++) {
   tree.add(leaves);
   tree.position.set(x, heightAt(x, z), z);
   scene.add(tree);
+  trees.push({ group: tree, x, z });
 }
 
 // --- fishing spots: docks on the banks, bobbers on the water --------------------
@@ -384,6 +388,11 @@ const picnic = createPicnicTable();
 picnic.position.set(0, 0, 2.5);
 scene.add(picnic);
 
+// The dining area wears a pagoda: feasts happen under eaves and lanterns.
+const pagoda = createPagoda();
+pagoda.position.set(0, 0, 2.5);
+scene.add(pagoda);
+
 // The neighborhood market stall (Clean Food Network, cozy edition).
 const stall = createMarketStall();
 stall.position.set(-5.5, 0, 3.5);
@@ -392,6 +401,7 @@ stall.userData.isTarget = 'market';
 scene.add(stall);
 const stallMarker = floatingMarker('🏪');
 stallMarker.position.set(-5.5, 3.4, 3.5);
+stallMarker.userData.isTarget = 'market';
 scene.add(stallMarker);
 
 const shelf = new CommonsShelf();
@@ -417,9 +427,11 @@ scene.add(shed);
 // Floating discoverability markers over the communal buildings.
 const shedMarker = floatingMarker('🛖');
 shedMarker.position.set(5.5, 3.6, 3.8);
+shedMarker.userData.isTarget = 'shed';
 scene.add(shedMarker);
 const kitchenMarker = floatingMarker('🍲');
 kitchenMarker.position.set(0, 4.6, -4.5);
+kitchenMarker.userData.isTarget = 'kitchen';
 scene.add(kitchenMarker);
 kitchen.userData.isTarget = 'kitchen';
 picnic.userData.isTarget = 'table';
@@ -589,6 +601,32 @@ function showEmote(id, kind) {
 const plots = new Map(); // ownerId -> plot data (mirrored from server)
 const plotGroups = new Map(); // ownerId -> mesh group
 const domes = new Map(); // ownerId -> dome mesh
+const interiors = new Map(); // ownerId -> hidden room inside the dome
+
+/** Step inside a dome (yours, or one you were invited to). */
+function enterDome(ownerId) {
+  const interior = interiors.get(ownerId);
+  const dome = domes.get(ownerId);
+  if (!interior || !dome) return;
+  for (const [id, room] of interiors) room.visible = id === ownerId;
+  state.inside = ownerId;
+  // The outer shell would stand between us and our own room from within:
+  // hide the house while we're inside it.
+  dome.visible = false;
+  document.getElementById('btn-exit-dome').hidden = false;
+  ui.toast(t('toast.insideDome'), 5000);
+}
+
+/** Step back outside: the neighborhood misses you. */
+function exitDome() {
+  if (state.inside == null) return;
+  const dome = domes.get(state.inside);
+  if (dome) dome.visible = true;
+  state.inside = null;
+  for (const room of interiors.values()) room.visible = false;
+  document.getElementById('btn-exit-dome').hidden = true;
+  input.recenter();
+}
 
 function addPlot(plot) {
   plots.set(plot.ownerId, plot);
@@ -606,8 +644,26 @@ function addPlot(plot) {
     const dz = plot.z * 1.38;
     dome.position.set(dx, 0, dz);
     dome.rotation.y = Math.atan2(-dx, -dz);
+    dome.userData.isTarget = 'dome';
+    dome.userData.ownerId = plot.ownerId;
+    // Homes sit on the hills where they belong, not buried in them.
+    const groundY = heightAt(dx, dz);
+    dome.position.y = groundY;
     scene.add(dome);
     domes.set(plot.ownerId, dome);
+    // A dome clears its own patch of hillside: no tree inside the yard.
+    for (let i = trees.length - 1; i >= 0; i--) {
+      if (Math.hypot(trees[i].x - dx, trees[i].z - dz) < 6) {
+        scene.remove(trees[i].group);
+        trees.splice(i, 1);
+      }
+    }
+    // The room inside, hidden until someone steps in.
+    const interior = createDomeInterior(3.4);
+    interior.position.set(dx, groundY, dz);
+    interior.visible = false;
+    scene.add(interior);
+    interiors.set(plot.ownerId, interior);
   }
   applyDomeStyleFor(plot);
   updatePlotVisuals(g, plot, Date.now(), state.growthScale);
@@ -629,17 +685,19 @@ function markMyDome() {
   if (!dome || dome.userData.marked || !plot) return;
   dome.userData.marked = true;
 
+  // Pole rises clear of the shell (its top sits at ~4.4 for a 3.4 dome);
+  // a flag buried in the roofline reads as a stray edge, so it flies high.
   const pole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.05, 0.05, 2.2, 5),
+    new THREE.CylinderGeometry(0.05, 0.05, 2.4, 5),
     new THREE.MeshLambertMaterial({ color: 0xa9744f })
   );
-  pole.position.y = 3.4;
+  pole.position.y = 5.2;
   dome.add(pole);
   const flag = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.1, 0.6),
+    new THREE.PlaneGeometry(1.2, 0.65),
     new THREE.MeshBasicMaterial({ color: 0xe9c46a, side: THREE.DoubleSide })
   );
-  flag.position.set(0.58, 4.2, 0);
+  flag.position.set(0.62, 5.9, 0);
   dome.add(flag);
   dome.userData.flag = flag;
 
@@ -672,6 +730,7 @@ const state = {
   growthScale: 1,
   joined: false,
   feastActive: false,
+  inside: null, // ownerId of the dome we're standing inside, or null
   sentNickname: null, // what the player typed at the join screen
   savedNickname: null, // what auto-rejoin will send (set at startup)
   market: null, // neighborhood market state
@@ -720,6 +779,11 @@ const ui = new UI({
   onPhotoDome: uploadDomePhoto,
   onClearDomeTexture: () => postDomeTexture(null),
   onMarket: (msg) => net.send({ t: MSG.MARKET, ...msg }),
+  onExitDome: () => exitDome(),
+  onEnterDome: (ownerId) => enterDome(ownerId),
+  onRequestDome: (ownerId) =>
+    net.send({ t: MSG.INTERACT, kind: 'domeEnter', payload: { ownerId } }),
+  onDm: (peerId, text) => net.send({ t: MSG.CHAT, text, toId: peerId }),
 });
 
 /** Downscale a photo to a dome-friendly JPEG data URL, then upload it. */
@@ -819,6 +883,8 @@ function handleMessage(msg) {
       for (const plot of msg.plots) addPlot(plot);
       for (const p of msg.players) {
         ui.playerNames.set(p.id, p.nickname);
+        ui.setPlayerStats(p.id, p.stats);
+        ui.setPlayerPronouns(p.id, p.pronouns);
         if (!avatars.has(p.id))
           createAvatar(p.id, p.nickname, p.x, p.z, p.rot, {
             pronouns: p.pronouns,
@@ -867,6 +933,8 @@ function handleMessage(msg) {
     case MSG.PLAYER_JOINED: {
       const p = msg.player;
       ui.playerNames.set(p.id, p.nickname);
+      ui.setPlayerStats(p.id, p.stats);
+      ui.setPlayerPronouns(p.id, p.pronouns);
       if (!avatars.has(p.id))
         createAvatar(p.id, p.nickname, p.x, p.z, p.rot, {
           pronouns: p.pronouns,
@@ -877,6 +945,8 @@ function handleMessage(msg) {
     }
     case MSG.PLAYER_PROFILE: {
       applyAvatarProfile(msg.id, msg);
+      ui.playerNames.set(msg.id, msg.nickname ?? ui.playerNames.get(msg.id));
+      ui.setPlayerPronouns(msg.id, msg.pronouns);
       if (state.me && msg.id === state.me.id) {
         Object.assign(state.me, {
           nickname: msg.nickname ?? state.me.nickname,
@@ -949,6 +1019,10 @@ function handleMessage(msg) {
       }
       break;
     }
+    case MSG.DOME_ENTER_OK: {
+      enterDome(msg.ownerId);
+      break;
+    }
     case MSG.PLOT_CHANGED: {
       addPlot(msg.plot);
       break;
@@ -984,7 +1058,12 @@ function handleMessage(msg) {
       break;
     }
     case MSG.CHAT: {
-      // Bot neighbors chat through keys so their lines translate too.
+      // Whispers arrive privately; public chat stays in the plaza log.
+      if (msg.dm) {
+        const text = msg.key ? localize(msg.key, msg.params) : msg.text;
+        ui.noteDm(msg.fromId, 'them', text);
+        break;
+      }
       const text = msg.key ? localize(msg.key, msg.params) : msg.text;
       chat.addLine(msg.nickname, text);
       break;
@@ -1065,16 +1144,30 @@ input.onTap = (clientX, clientY) => {
       ui.toast(t('hint.walkToShare'));
       return;
     }
-    ui.openGift(id, ui.playerNames.get(id) || t('common.aNeighbor'));
+    // Tapping a person opens their card: stats, share, invite, whisper.
+    ui.openNeighbor(id, ui.playerNames.get(id) || t('common.aNeighbor'));
     return;
   }
 
-  // 2) Communal buildings + fishing docks.
+  // 2) Communal buildings, floating markers, fishing docks, and domes.
   const docks = [];
   for (const child of scene.children) {
     if (child.userData.isTarget === 'fish') docks.push(child);
   }
-  const buildingHits = raycaster.intersectObjects([shed, kitchen, picnic, stall, ...docks], true);
+  const buildingHits = raycaster.intersectObjects(
+    [
+      shed,
+      kitchen,
+      picnic,
+      stall,
+      ...docks,
+      kitchenMarker,
+      shedMarker,
+      stallMarker,
+      ...domes.values(),
+    ],
+    true
+  );
   const buildingHit = buildingHits[0];
   if (buildingHit) {
     let obj = buildingHit.object;
@@ -1086,6 +1179,14 @@ input.onTap = (clientX, clientY) => {
     }
     if (kind === 'fish') {
       startFishing(obj.userData.spot);
+      return;
+    }
+    if (kind === 'dome') {
+      const ownerId = obj.userData.ownerId;
+      if (state.inside === ownerId) return exitDome();
+      if (ownerId === state.me.id) return enterDome(ownerId);
+      // Someone else's dome: only invited neighbors may step inside.
+      net.send({ t: MSG.INTERACT, kind: 'domeEnter', payload: { ownerId } });
       return;
     }
     if (kind === 'shed') ui.openSheetSafe('shed-panel', () => ui.renderShed());
@@ -1156,7 +1257,7 @@ input.onTap = (clientX, clientY) => {
 
 // Send direction at 10 Hz.
 setInterval(() => {
-  if (!state.joined) return;
+  if (!state.joined || state.inside != null) return; // inside: look, don't wander
   const d = input.getDirection();
   net.send({ t: MSG.MOVE, dx: +d.x.toFixed(2), dz: +d.z.toFixed(2) });
 }, 100);
@@ -1239,13 +1340,33 @@ function animate() {
   // Camera: orbit/zoom controlled, eased toward the player. The default
   // yaw/pitch/dist *is* the classic 3/4 view; 🧭 recenter eases back to it.
   input.updateCamera(dt);
+  // Inside a dome the camera must stay within the shell, zoom included.
+  if (state.inside != null) {
+    input.target.dist = Math.min(input.target.dist, 3);
+    input.camera.dist = Math.min(input.camera.dist, 3);
+  }
   const me = avatars.get(state.me?.id);
-  if (me) {
-    const camTarget = new THREE.Vector3(
+  // Inside a dome, the camera orbits the room instead of the avatar.
+  const insideDome = state.inside != null ? domes.get(state.inside) : null;
+  let camTarget;
+  if (insideDome) {
+    camTarget = new THREE.Vector3(insideDome.position.x, 1.0, insideDome.position.z);
+  } else if (me) {
+    camTarget = new THREE.Vector3(
       me.group.position.x,
       me.group.position.y + 1.2,
       me.group.position.z
     );
+  }
+  if (insideDome) {
+    // A composed pose: hover at the doorway, looking across the table.
+    const rot = insideDome.rotation.y;
+    const px = insideDome.position.x + Math.sin(rot) * 2.6;
+    const pz = insideDome.position.z + Math.cos(rot) * 2.6;
+    const baseY = insideDome.position.y;
+    camera.position.lerp(new THREE.Vector3(px, baseY + 2.1, pz), Math.min(1, dt * 6));
+    camera.lookAt(insideDome.position.x, baseY + 0.7, insideDome.position.z);
+  } else if (camTarget) {
     const { yaw, pitch, dist } = input.camera;
     const horiz = Math.cos(pitch) * dist;
     const offset = new THREE.Vector3(
@@ -1258,6 +1379,51 @@ function animate() {
   } else {
     camera.position.set(0, 18, 24);
     camera.lookAt(0, 0, 0);
+  }
+
+  // A dome between the camera and the player fades so it never walls you in.
+  const focus = insideDome
+    ? new THREE.Vector3(insideDome.position.x, insideDome.position.y + 1.2, insideDome.position.z)
+    : me
+      ? me.group.position.clone().setY(me.group.position.y + 1.2)
+      : null;
+  if (focus) {
+    const a = camera.position;
+    const b = focus;
+    for (const [ownerId, dome] of domes) {
+      if (ownerId === state.inside) continue;
+      const c = new THREE.Vector3(dome.position.x, 1.9, dome.position.z);
+      const ab = b.clone().sub(a);
+      const tParam = Math.max(0, Math.min(1, c.clone().sub(a).dot(ab) / (ab.lengthSq() || 1)));
+      const closest = a.clone().add(ab.multiplyScalar(tParam));
+      const blocking = closest.distanceTo(c) < 3.1;
+      const shell = dome.userData.shell;
+      if (shell && dome.userData.faded !== blocking) {
+        dome.userData.faded = blocking;
+        shell.material.transparent = blocking;
+        shell.material.opacity = blocking ? 0.32 : 1;
+        shell.material.needsUpdate = true;
+      }
+    }
+  }
+  // The home flag flutters.
+  const myDome = state.me ? domes.get(state.me.id) : null;
+  if (myDome?.userData.flag) {
+    myDome.userData.flag.rotation.y = Math.sin(t * 2.2) * 0.22;
+  }
+  // Inside a room, neighbors walking past the doorway would fill the view
+  // with a capsule wall — tuck anyone inside the room volume away.
+  if (insideDome) {
+    for (const av of avatars.values()) {
+      const near =
+        Math.hypot(
+          av.group.position.x - insideDome.position.x,
+          av.group.position.z - insideDome.position.z
+        ) < 4.6; // the doorway camera is ~2.5 out; anything closer fills the view
+      av.group.visible = !near;
+    }
+  } else {
+    for (const av of avatars.values()) av.group.visible = true;
   }
 
   // Refresh crop visuals + proximity highlight ~4 Hz.
@@ -1291,6 +1457,10 @@ function updateHighlight() {
   if (!state.joined || !state.me) {
     highlightRing.visible = false;
     hintEl.hidden = true;
+    if (updateHighlight.lastDoorSig) {
+      updateHighlight.lastDoorSig = '';
+      ui.setDomeDoor(null);
+    }
     return;
   }
   const me = avatars.get(state.me.id);
@@ -1361,6 +1531,35 @@ function updateHighlight() {
     });
   }
 
+  // The door button: stand beside any dome and it offers itself (your own
+  // dome sits behind you at the default camera angle, so tapping can't find it).
+  let doorId = null;
+  let doorD = 6.5; // dome centers sit 0.38×plot-radius behind the garden edge
+  for (const [ownerId, dome] of domes) {
+    const d = Math.hypot(dome.position.x - mx, dome.position.z - mz);
+    if (d < doorD) {
+      doorD = d;
+      doorId = ownerId;
+    }
+  }
+  const doorSig =
+    state.inside != null || doorId == null
+      ? '' // already inside: the exit button speaks for itself
+      : doorId === state.me.id
+        ? `enter:${doorId}`
+        : `visit:${doorId}:${ui.playerNames.get(doorId) || ''}`;
+  if (doorSig !== updateHighlight.lastDoorSig) {
+    updateHighlight.lastDoorSig = doorSig;
+    if (!doorSig) ui.setDomeDoor(null);
+    else if (doorSig.startsWith('enter')) ui.setDomeDoor({ mode: 'enter', ownerId: doorId });
+    else
+      ui.setDomeDoor({
+        mode: 'visit',
+        ownerId: doorId,
+        name: ui.playerNames.get(doorId) || t('common.aNeighbor'),
+      });
+  }
+
   let best = null;
   let bestDist = Infinity;
   for (const c of candidates) {
@@ -1391,6 +1590,11 @@ window.__dg = {
   avatars,
   camera,
   ui,
+  scene,
+  domes,
+  interiors,
+  enterDome,
+  exitDome,
   // Debug/testing handles for the terrain + fishing features.
   fishingSpots,
   startFishing,

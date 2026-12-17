@@ -129,6 +129,10 @@
           </button>
         </span>
       </div>
+      <button id="btn-dome-door" class="exit-dome-btn" hidden></button>
+      <button id="btn-exit-dome" class="exit-dome-btn" hidden data-i18n="hud.exitDome">
+        🚪 step outside
+      </button>
       <div id="chat-area">
         <div id="chat-log" aria-live="polite"></div>
         <form id="chat-form" hidden>
@@ -233,6 +237,37 @@
       <h2 id="gift-title">Share with a neighbor</h2>
       <p class="hint" data-i18n="gift.hint">Gifts are optional and never expected — just joy.</p>
       <div id="gift-list"></div>
+      <button class="close-sheet" data-i18n="common.close">Close</button>
+    </div>
+
+    <!-- A neighbor's card: tap a person to see who they are -->
+    <div id="neighbor-panel" class="sheet" hidden>
+      <h2 id="neighbor-title">Neighbor</h2>
+      <p id="neighbor-identity" class="identity-line"></p>
+      <div id="neighbor-stats" class="story-stats"></div>
+      <div class="contribute-row">
+        <button id="neighbor-gift"></button>
+        <button id="neighbor-invite"></button>
+        <button id="neighbor-whisper"></button>
+      </div>
+      <button class="close-sheet" data-i18n="common.close">Close</button>
+    </div>
+
+    <!-- 1:1 whispers -->
+    <div id="dm-panel" class="sheet" hidden>
+      <h2 id="dm-title">Whisper</h2>
+      <div id="dm-log"></div>
+      <form id="dm-form">
+        <input
+          id="dm-input"
+          type="text"
+          maxlength="140"
+          autocomplete="off"
+          data-i18n-ph="hud.chatPlaceholder"
+          placeholder="say something kind…"
+        />
+        <button type="submit" data-i18n="hud.send">Send</button>
+      </form>
       <button class="close-sheet" data-i18n="common.close">Close</button>
     </div>
 

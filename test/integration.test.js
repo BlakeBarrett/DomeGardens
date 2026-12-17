@@ -356,3 +356,33 @@ test('magic-link auth: request -> verify -> session join -> slug -> profile page
     ws.close();
   }
 });
+
+test('whispers stay between the two neighbors', async () => {
+  const a = await connect();
+  const b = await connect();
+  const c = await connect();
+  const ids = {};
+  for (const [ws, name] of [
+    [a, 'Ava'],
+    [b, 'Ben'],
+    [c, 'Cy'],
+  ]) {
+    send(ws, { t: 'join', nickname: name });
+    const welcome = await waitFor(ws, (m) => m.t === 'welcome');
+    for (const p of welcome.players) ids[p.nickname] = p.id;
+    ids[`${name}-self`] = welcome.you.id;
+  }
+  send(a, { t: 'chat', text: 'psst, secret', toId: ids['Ben'] });
+  const dm = await waitFor(b, (m) => m.t === 'chat' && m.dm);
+  assert.equal(dm.text, 'psst, secret');
+  assert.equal(dm.fromId, ids['Ava']);
+  // A bystander never hears it.
+  assert.equal(
+    c.messages.some((m) => m.t === 'chat' && (m.dm || m.text === 'psst, secret')),
+    false
+  );
+  // Public chat still reaches everyone.
+  send(a, { t: 'chat', text: 'hello plaza' });
+  await waitFor(c, (m) => m.t === 'chat' && !m.dm && m.text === 'hello plaza');
+  for (const ws of [a, b, c]) ws.close();
+});
