@@ -144,6 +144,14 @@ body {
   color: #6b8f89;
 }
 
+/* click-away backdrop under the sheets (z 29), above the HUD (z 20) */
+#sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  background: rgba(31, 122, 112, 0.16);
+}
+
 /* --- HUD --- */
 #hud {
   position: fixed;

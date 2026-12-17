@@ -58,6 +58,7 @@ export class UI {
     this.bindActionBar();
     this.buildCropPicker();
     this.buildPalette();
+    $('sheet-backdrop').addEventListener('click', () => this.closeAllSheets());
     applyToDom();
     document.documentElement.lang = getLang();
     // The cook bar ticks while the recipe book is open.
@@ -188,13 +189,33 @@ export class UI {
   // --- sheets ---
   bindSheets() {
     for (const btn of document.querySelectorAll('.close-sheet')) {
-      btn.addEventListener('click', () => (btn.closest('.sheet').hidden = true));
+      btn.addEventListener('click', () => this.closeSheet(btn.closest('.sheet')));
     }
   }
 
   openSheet(id) {
     for (const s of document.querySelectorAll('.sheet')) s.hidden = true;
     $(id).hidden = false;
+    this.refreshBackdrop();
+  }
+
+  /** Close one sheet and keep the backdrop in sync. */
+  closeSheet(el) {
+    if (!el) return;
+    el.hidden = true;
+    this.refreshBackdrop();
+  }
+
+  closeAllSheets() {
+    for (const s of document.querySelectorAll('.sheet')) s.hidden = true;
+    this.refreshBackdrop();
+  }
+
+  /** The backdrop shows while any sheet is open; tapping it closes all. */
+  refreshBackdrop() {
+    const bd = $('sheet-backdrop');
+    if (!bd) return;
+    bd.hidden = ![...document.querySelectorAll('.sheet')].some((s) => !s.hidden);
   }
 
   /** Open a sheet after refreshing its contents (tap-on-building path). */
@@ -228,15 +249,16 @@ export class UI {
       this.h.onMarket?.({ action: 'pledge' });
       // Optimistic: the server confirms via marketState a moment later.
       if (this.market?.you) this.market.you.isProducer = true;
-      $('pledge-panel').hidden = true;
+      this.closeSheet($('pledge-panel'));
       this.renderMarket();
       this.openSheet('market-panel');
     });
     $('btn-paint').addEventListener('click', () => this.openSheet('paint-panel'));
     $('btn-help').addEventListener('click', () => this.openSheet('help-panel'));
     $('btn-feedback').addEventListener('click', () => {
-      for (const s of document.querySelectorAll('.sheet')) s.hidden = true;
+      this.closeAllSheets();
       $('feedback-panel').hidden = false;
+      this.refreshBackdrop();
       $('feedback-text').focus();
     });
     $('feedback-send').addEventListener('click', () => this.sendFeedback());
@@ -283,7 +305,7 @@ export class UI {
       const id = this.neighborTarget;
       if (id == null) return;
       this.h.onInteract('inviteDome', { toId: id });
-      $('neighbor-panel').hidden = true;
+      this.closeSheet($('neighbor-panel'));
       this.toast(
         t('gift.invitedSent', { name: this.playerNames.get(id) || t('common.aNeighbor') })
       );
@@ -296,12 +318,12 @@ export class UI {
       );
     });
     $('pier-cast').addEventListener('click', () => {
-      $('pier-panel').hidden = true;
+      this.closeSheet($('pier-panel'));
       this.h.onPierCast?.(this.pierSpot);
     });
     $('pier-feed').addEventListener('click', () => {
       this.h.onInteract('feedFish', {});
-      $('pier-panel').hidden = true;
+      this.closeSheet($('pier-panel'));
     });
     $('dm-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -956,7 +978,7 @@ export class UI {
     inviteBtn.textContent = t('gift.inviteDome');
     inviteBtn.addEventListener('click', () => {
       this.h.onInteract('inviteDome', { toId: targetId });
-      $('gift-panel').hidden = true;
+      this.closeSheet($('gift-panel'));
       this.toast(t('gift.invitedSent', { name: targetName }));
     });
     inviteRow.appendChild(inviteBtn);
@@ -982,7 +1004,7 @@ export class UI {
           this.h.onInteract('plant', { cell: this.pendingCell, crop: id });
         }
         this.pendingCell = null;
-        $('crop-picker').hidden = true;
+        this.closeSheet($('crop-picker'));
       });
       options.appendChild(btn);
     }
@@ -1239,6 +1261,13 @@ export class UI {
     $('account-signed-out').hidden = signedIn;
     if (signedIn) {
       $('profile-slug').value = me.slug || '';
+      // Claimed slugs are forever: the field locks, the button says so.
+      const locked = !!me.slug;
+      $('profile-slug').disabled = locked;
+      $('profile-slug-save').disabled = locked;
+      $('profile-slug-save').textContent = locked
+        ? t('profile.claimed')
+        : t('profile.claim');
     }
   }
 
@@ -1312,7 +1341,7 @@ export class UI {
       });
       if (r.ok) {
         $('feedback-text').value = '';
-        $('feedback-panel').hidden = true;
+        this.closeSheet($('feedback-panel'));
         this.toast(t('feedback.thanks'));
       } else {
         this.toast(t('feedback.err'));

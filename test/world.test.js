@@ -679,3 +679,11 @@ test('feeding the fish from the pier spends a seed and buys luck', () => {
   assert.equal(world.itemsOf(a.id).seeds.herb, 0, 'the seed went to the fish');
   assert.ok(world.players.byId(a.id).fedUntil > world.now(), 'luck window open');
 });
+
+test('a claimed slug is forever', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  world.auth.accounts.set('maple@dev.co', { playerId: a.id, sessions: [] });
+  assert.equal(world.interact(a, 'setSlug', null, { slug: 'maple' }).ok, true);
+  assert.equal(world.interact(a, 'setSlug', null, { slug: 'other' }).code, 'slug-locked');
+});

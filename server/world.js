@@ -777,6 +777,8 @@ export class World extends EventEmitter {
       case 'setSlug': {
         // Slugs are an account perk: they need a verified email behind them.
         if (!this.auth.hasAccount(player.id)) return { ok: false, code: 'account-required' };
+        // Once claimed, a slug is forever — names on the map shouldn't move.
+        if (player.slug) return { ok: false, code: 'slug-locked' };
         const cleaned = sanitizeSlug(payload.slug);
         if (cleaned === 'reserved') return { ok: false, code: 'reserved-slug' };
         if (!cleaned) return { ok: false, code: 'bad-slug' };
