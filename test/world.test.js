@@ -66,7 +66,8 @@ test('full solo loop: plant -> water -> harvest -> surplus flows to commons', ()
   // tomato: 140s base, watered -> 105s
   advance(106_000);
   assert.equal(world.interact(player, 'harvest', { cell: 0 }, {}).ok, true);
-  assert.equal(world.inventoryOf(player.id).tomato, 2);
+  // Starter harvests (2 tomato) + this harvest's yield (2).
+  assert.equal(world.inventoryOf(player.id).tomato, 4);
 
   // Harvest past the soft cap: surplus auto-flows to commons.
   // (Starter kit holds 2 tomato seeds; the first harvest returned one, and
@@ -93,7 +94,7 @@ test('donate and gift: optional sharing moves crops, never loses them', () => {
   assert.equal(world.interact(a, 'donate', null, { crop: 'tomato', count: 2 }).ok, true);
   assert.equal(world.commons.inventory.tomato, 2);
   assert.equal(world.interact(a, 'gift', null, { toId: b.id, crop: 'tomato', count: 1 }).ok, true);
-  assert.equal(world.inventoryOf(b.id).tomato, 1);
+  assert.equal(world.inventoryOf(b.id).tomato, 3); // Juniper's starter harvests (2) + gift (1)
   assert.equal(world.inventoryOf(a.id).tomato, 2);
   assert.equal(
     world.interact(a, 'gift', null, { toId: 999, crop: 'tomato', count: 1 }).code,
@@ -305,7 +306,8 @@ test('giftItem: crops, seeds, and tools travel between neighbors', () => {
   assert.equal(mine.tools.can, 0);
   assert.equal(theirs.tools.can, 2); // starter kit had one
 
-  assert.equal(world.giftItem(a, b.id, { type: 'crop', crop: 'wheat' }, 1).code, 'not-enough');
+  // (a holds starter harvests of tomato/wheat/carrot; pumpkin is the empty one)
+  assert.equal(world.giftItem(a, b.id, { type: 'crop', crop: 'pumpkin' }, 1).code, 'not-enough');
   assert.equal(world.giftItem(a, 999, { type: 'seed', crop: 'tomato' }, 1).code, 'no-neighbor');
   assert.equal(world.giftItem(a, b.id, { type: 'moon' }, 1).code, 'bad-gift');
 });

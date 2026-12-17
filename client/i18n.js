@@ -354,6 +354,12 @@ const DICT = {
       'Your basket and shed are empty right now — garden a little, then come back with something to share. 💛',
     'common.none': 'none',
     'cookbook.neighborhood': 'the neighborhood',
+    // neighbor chatter (bots chat through keys so it translates)
+    'bot.askCrop':
+      "Hi {name}! I'm gathering {n} {crop} for the {recipe} — your basket has some, right? 💛",
+    'bot.hi': 'Hi {name}! Welcome to the neighborhood 💛',
+    'bot.echo': '"{text}" — yes! 💛',
+    'bot.cropYes': 'I could use some {crop} too — grow lots! 🌱',
     'feedback.err': 'Hmm, the note did not send. Try again?',
     'hint.walkToShare': 'Walk up to your neighbor to share. 💛',
     'hint.feastNear': 'Gather close — the feast is almost ready! 🍲',
@@ -690,6 +696,11 @@ const DICT = {
       'Tu cesta y el cobertizo están vacíos ahora mismo — jardina un poco y vuelve con algo para compartir. 💛',
     'common.none': 'ninguno',
     'cookbook.neighborhood': 'el vecindario',
+    'bot.askCrop':
+      '¡Hola {name}! Estoy juntando {n} {crop} para la {recipe} — ¿tienes en tu cesta? 💛',
+    'bot.hi': '¡Hola {name}! Bienvenido al vecindario 💛',
+    'bot.echo': '«{text}» — ¡sí! 💛',
+    'bot.cropYes': 'Yo también necesitaría {crop} — ¡cultiva mucho! 🌱',
     'feedback.err': 'Hmm, la nota no se envió. ¿Intentar de nuevo?',
     'hint.walkToShare': 'Acércate a tu vecino para compartir. 💛',
     'hint.feastNear': 'Acércate — ¡el festín está casi listo! 🍲',

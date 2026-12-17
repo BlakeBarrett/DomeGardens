@@ -12,6 +12,9 @@ const MIN_PITCH = 0.25; // don't go under the ground
 const MAX_PITCH = 1.35;
 const MIN_DIST = 7;
 const MAX_DIST = 34;
+// The default "1/4 view": low and a touch further out than the old 3/4.
+const DEFAULT_PITCH = 0.42;
+const DEFAULT_DIST = 20;
 
 export class Input {
   constructor(canvas) {
@@ -24,10 +27,12 @@ export class Input {
     this.tapMoved = false;
 
     // Camera state lives here; main.js reads it every frame.
+    // Default is the low "1/4 view": near-horizontal, a little further out
+    // than the old top-down 3/4 — the neighborhood reads like a diorama.
     this.camera = {
       yaw: 0, // 0 = behind the player, looking toward -z... see main.js
-      pitch: 0.9,
-      dist: 17,
+      pitch: DEFAULT_PITCH,
+      dist: DEFAULT_DIST,
     };
     // Eased targets, set by recenter() or by dragging.
     this.target = { ...this.camera };
@@ -157,12 +162,12 @@ export class Input {
     this.target.dist = clamp(this.target.dist * factor, MIN_DIST, MAX_DIST);
   }
 
-  /** Ease the camera back to the classic 3/4 view (shortest yaw arc). */
+  /** Ease the camera back to the default view (shortest yaw arc). */
   recenter() {
     const turns = Math.round(this.target.yaw / (Math.PI * 2));
     this.target.yaw = turns * Math.PI * 2; // nearest full turn to "behind"
-    this.target.pitch = 0.9;
-    this.target.dist = 17;
+    this.target.pitch = DEFAULT_PITCH;
+    this.target.dist = DEFAULT_DIST;
   }
 
   /** Called each frame by main.js: ease camera toward targets. */

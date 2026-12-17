@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { World } from '../server/world.js';
+import { BotRoster, askFor } from '../server/bots.js';
+
+function makeWorld() {
+  let clock = 1_000_000;
+  const world = new World({ now: () => clock });
+  return { world, advance: (ms) => (clock += ms) };
+}
+
+test('new neighbors arrive with a few harvests to share', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' });
+  const inv = world.inventoryOf(a.player.id);
+  assert.equal(inv.tomato, 2, 'a couple of tomatoes to start');
+  assert.equal(inv.wheat, 2);
+  assert.equal(inv.carrot, 1, 'and a little of a third — enough to help');
+});
+
+test('askFor finds the first recipe gap the human holds', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' });
+  world.inventoryOf(a.player.id).tomato = 2;
+  const boards = [
+    {
+      recipe: { id: 'soup', name: 'Soup' },
+      prog: { ingredients: [{ crop: 'wheat', have: 3, need: 3 }, { crop: 'tomato', have: 1, need: 4 }] },
+    },
+  ];
+  const ask = askFor(world, { id: a.player.id, nickname: 'Maple' }, boards);
+  assert.deepEqual(ask, { recipeId: 'soup', recipe: 'Soup', crop: 'tomato', n: 3 });
+  // Nothing held that a board needs → no ask.
+  const none = askFor(world, { id: a.player.id, nickname: 'Maple' }, [
+    { recipe: { id: 'pie', name: 'Pie' }, prog: { ingredients: [{ crop: 'pumpkin', have: 0, need: 2 }] } },
+  ]);
+  assert.equal(none, null);
+});
+
+test('roster greets new humans when there is nothing to ask for', () => {
+  const { world } = makeWorld();
+  const roster = new BotRoster(world, 1);
+  const human = { id: 99, nickname: 'Verity' }; // inventoryOf creates an empty basket
+  roster.noteHumanJoined(human);
+  const base = Date.now();
+  // Not due yet: silence.
+  let events = roster.update(base + 5000, 0.1, [human]);
+  assert.equal(events.filter((e) => e.type === 'botChat').length, 0);
+  // Due: a hello (this human holds nothing a board needs).
+  events = roster.update(base + 40000, 0.1, [human]);
+  const hi = events.find((e) => e.type === 'botChat');
+  assert.ok(hi, 'a neighbor says hello');
+  assert.equal(hi.key, 'bot.hi');
+  assert.equal(hi.params.name, 'Verity');
+});
+
+test('neighbors answer chat, and name crops back', () => {
+  const { world } = makeWorld();
+  const roster = new BotRoster(world, 1);
+  roster.noteChat({ id: 99, nickname: 'Verity' }, 'loving the tomatoes this season');
+  const base = Date.now();
+  const events = roster.update(base + 40000, 0.1, []);
+  const reply = events.find((e) => e.type === 'botChat');
+  assert.ok(reply, 'a neighbor answers');
+  assert.equal(reply.key, 'bot.cropYes');
+  assert.equal(reply.params.crop, 'tomato');
+});

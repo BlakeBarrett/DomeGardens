@@ -222,9 +222,15 @@ for (const spot of fishingSpots()) {
   bTop.position.y = 0.14;
   bobber.add(bBottom, bTop);
   bobber.position.set(spot.x, STREAM.waterY + 0.1, spot.z);
+  // The bobber and the floating 🎣 are tap targets too: people aim at what
+  // they see, and the dock platform alone is a small miss waiting to happen.
+  bobber.userData.isTarget = 'fish';
+  bobber.userData.spot = spot;
   scene.add(bobber);
   const marker = floatingMarker('🎣', 0.9);
   marker.position.set(dockX, heightAt(dockX, dockZ) + 2.2, dockZ);
+  marker.userData.isTarget = 'fish';
+  marker.userData.spot = spot;
   scene.add(marker);
   fishingMarkers.push({ marker, bobber, spot });
 }
@@ -698,15 +704,19 @@ const net = new Net({
   onMessage: (msg) => handleMessage(msg),
 });
 
-/** Translate a server notice: key + semantic params, text as fallback. */
-function noticeText(msg) {
-  if (!msg.key) return msg.text;
-  const p = { ...(msg.params || {}) };
+/** Translate server-generated lines: key + semantic params, text fallback. */
+function localize(key, params) {
+  if (!key) return params?.text;
+  const p = { ...(params || {}) };
   if (p.crop) p.crop = content('crop', p.crop, p.crop);
   if (p.fish) p.what = content('fish', p.fish, p.fish);
   if (p.tool) p.what = t(p.tool === 'can' ? 'shed.toolCan' : 'shed.toolShovel');
   if (p.recipeId) p.recipe = content('recipe', p.recipeId, p.recipe);
-  return t(msg.key, p);
+  return t(key, p);
+}
+
+function noticeText(msg) {
+  return msg.key ? localize(msg.key, msg.params) : msg.text;
 }
 
 function handleMessage(msg) {
@@ -878,7 +888,9 @@ function handleMessage(msg) {
       break;
     }
     case MSG.CHAT: {
-      chat.addLine(msg.nickname, msg.text);
+      // Bot neighbors chat through keys so their lines translate too.
+      const text = msg.key ? localize(msg.key, msg.params) : msg.text;
+      chat.addLine(msg.nickname, text);
       break;
     }
     case MSG.EMOTE: {

@@ -702,6 +702,8 @@ wss.on('connection', (ws) => {
         isNew: res.created,
         isAgent: player.isAgent === true,
       });
+      // Neighbors notice new humans: someone greets or asks them a beat later.
+      if (bots && !player.isBot && player.isAgent !== true) bots.noteHumanJoined(player);
       send({ t: MSG.WELCOME, ...world.welcome(player), token: player.token });
       if (res.created) {
         broadcast((c) => c !== ws, {
@@ -760,6 +762,8 @@ wss.on('connection', (ws) => {
           text,
           at: now,
         });
+        // A neighbor answers — the world is never a monologue.
+        bots?.noteChat(player, text);
         break;
       }
       case MSG.EMOTE: {
@@ -946,12 +950,11 @@ function friendlyError(code) {
 let lastTick = Date.now();
 let botsDormant = false;
 
-/** True when at least one human player is connected (bots and agents don't count). */
-function humanOnline() {
-  for (const c of wss.clients) {
-    if (c.player && !c.player.isAgent) return true;
-  }
-  return false;
+/** Connected human players (bots and agents don't count). */
+function humansOnline() {
+  return [...wss.clients]
+    .filter((c) => c.player && !c.player.isAgent && !c.player.isBot)
+    .map((c) => ({ id: c.player.id, nickname: c.player.nickname }));
 }
 
 setInterval(() => {
@@ -963,12 +966,13 @@ setInterval(() => {
     // Neighbors are only active while humans are in the game: an empty
     // world means the bots rest (their gardens keep growing — nothing
     // withers — they just stop acting until someone arrives).
-    const active = humanOnline();
+    const humans = humansOnline();
+    const active = humans.length > 0;
     if (bots && active !== !botsDormant) {
       botsDormant = !active;
       log.info(botsDormant ? 'bots resting (no humans online)' : 'bots awake (a human arrived)');
     }
-    const botEvents = bots && active ? bots.update(now, dt) : [];
+    const botEvents = bots && active ? bots.update(now, dt, humans) : [];
     // Batched player state at tick rate.
     const states = [...world.avatars.entries()].map(([id, av]) => ({
       id,
@@ -979,6 +983,15 @@ setInterval(() => {
     broadcast(() => true, { t: MSG.PLAYER_STATES, states });
     for (const ev of botEvents) {
       if (ev.type === 'emote') broadcast(() => true, { t: MSG.EMOTE, id: ev.id, kind: ev.kind });
+      else if (ev.type === 'botChat')
+        // Neighbor chatter: key+params translate, text is the fallback.
+        broadcast(() => true, {
+          t: MSG.CHAT,
+          nickname: ev.nickname,
+          text: ev.text,
+          key: ev.key,
+          params: ev.params,
+        });
       else if (ev.type === 'botAction') {
         // Gentle visibility: bots' helpful acts are noticed, never ranked.
         if (ev.action === 'donate' || ev.action === 'contribute') {

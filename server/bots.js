@@ -50,12 +50,65 @@ export class Bot {
     this.goal = null;
     this.nextThinkAt = Date.now() + 2000 + Math.random() * 4000;
     this.emoteCooldown = 0;
+    // Chatty-neighbor layer: asks for help, replies to chat.
+    this.nextAskAt = Date.now() + 20000 + Math.random() * 40000;
+    this.askHold = null; // { until } — one ask at a time, never naggy
+    this.nextReplyAt = 0;
+    this.replies = []; // { at, event }
+  }
+
+  /** Recipe boards in progress that a neighbor could still feed. */
+  activeBoards(now) {
+    const active = [];
+    for (const recipe of RECIPES) {
+      const prog = this.world.recipes.progress(recipe.id, now);
+      if (!prog || prog.cooking || prog.cookable || prog.gardens < 1) continue;
+      active.push({ recipe, prog });
+    }
+    return active;
   }
 
   /** Advance the routine. `now` in ms. Returns world events to broadcast. */
-  update(now, dt) {
+  update(now, dt, humans = []) {
     const events = [];
     const w = this.world;
+
+    // Scheduled replies to neighbors' chat land here, a beat later.
+    for (let i = this.replies.length - 1; i >= 0; i--) {
+      if (now >= this.replies[i].at) {
+        events.push(this.replies[i].event);
+        this.replies.splice(i, 1);
+      }
+    }
+
+    // Asking for help: a neighbor notices what someone in the world could
+    // share, and asks kindly. One ask per bot at a time, then a long rest.
+    if (this.askHold && now > this.askHold.until) this.askHold = null;
+    if (humans.length && now >= this.nextAskAt && !this.askHold) {
+      const boards = this.activeBoards(now);
+      const shuffled = [...humans].sort(() => Math.random() - 0.5);
+      for (const human of shuffled) {
+        const ask = askFor(w, human, boards);
+        if (ask) {
+          this.askHold = { until: now + 180000 };
+          events.push({
+            type: 'botChat',
+            nickname: this.player.nickname,
+            key: 'bot.askCrop',
+            params: {
+              name: human.nickname,
+              n: ask.n,
+              crop: ask.crop,
+              recipeId: ask.recipeId,
+              recipe: ask.recipe,
+            },
+            text: `Hi ${human.nickname}! I'm gathering ${ask.n} ${ask.crop} for the ${ask.recipe} — your basket has some, right? 💛`,
+          });
+          break;
+        }
+      }
+      this.nextAskAt = now + 100000 + Math.random() * 100000;
+    }
 
     // Move toward goal.
     if (this.goal) {
@@ -101,12 +154,7 @@ export class Bot {
 
     // Recipe boards in progress (started, not cooking, not yet cookable).
     // Computed up front: garden-tending and sharing both defer to them.
-    const active = [];
-    for (const recipe of RECIPES) {
-      const prog = w.recipes.progress(recipe.id, now);
-      if (!prog || prog.cooking || prog.cookable || prog.gardens < 1) continue;
-      active.push({ recipe, prog });
-    }
+    const active = this.activeBoards(now);
     const boardNeeds = (crop) =>
       active.find((a) => {
         const ing = a.prog.ingredients.find((i) => i.crop === crop);
@@ -295,14 +343,111 @@ export class Bot {
   }
 }
 
+/** What could this human share right now? The first recipe gap they hold. */
+export function askFor(world, human, boards) {
+  const inv = world.inventoryOf(human.id) || {};
+  for (const { recipe, prog } of boards) {
+    for (const ing of prog.ingredients) {
+      const gap = ing.need - ing.have;
+      if (gap > 0 && (inv[ing.crop] || 0) >= 1) {
+        return { recipeId: recipe.id, recipe: recipe.name, crop: ing.crop, n: gap };
+      }
+    }
+  }
+  return null;
+}
+
 export class BotRoster {
   constructor(world, count = 4) {
+    this.world = world;
     this.bots = BOT_SEEDS.slice(0, count).map((seed) => new Bot(world, seed));
+    this.joinAsks = []; // { id, nickname, at } — welcome asks for new humans
   }
 
-  update(now, dt) {
+  update(now, dt, humans = []) {
     const events = [];
-    for (const bot of this.bots) events.push(...bot.update(now, dt));
+    // New neighbors get noticed: a bot asks them for what they can share
+    // (or says hi when there is nothing to ask for yet).
+    for (let i = this.joinAsks.length - 1; i >= 0; i--) {
+      const q = this.joinAsks[i];
+      if (now < q.at) continue;
+      this.joinAsks.splice(i, 1);
+      const bot = this.bots.find((b) => !b.askHold) || this.bots[0];
+      const ask = askFor(this.world, q, bot.activeBoards(now));
+      if (ask) {
+        bot.askHold = { until: now + 180000 };
+        events.push({
+          type: 'botChat',
+          nickname: bot.player.nickname,
+          key: 'bot.askCrop',
+          params: {
+            name: q.nickname,
+            n: ask.n,
+            crop: ask.crop,
+            recipeId: ask.recipeId,
+            recipe: ask.recipe,
+          },
+          text: `Hi ${q.nickname}! I'm gathering ${ask.n} ${ask.crop} for the ${ask.recipe} — your basket has some, right? 💛`,
+        });
+      } else {
+        events.push({
+          type: 'botChat',
+          nickname: bot.player.nickname,
+          key: 'bot.hi',
+          params: { name: q.nickname },
+          text: `Hi ${q.nickname}! Welcome to the neighborhood 💛`,
+        });
+      }
+    }
+    for (const bot of this.bots) events.push(...bot.update(now, dt, humans));
     return events;
+  }
+
+  /** A human arrived: someone greets (or asks) them a beat later. */
+  noteHumanJoined(player) {
+    this.joinAsks.push({
+      id: player.id,
+      nickname: player.nickname,
+      at: Date.now() + 12000 + Math.random() * 8000,
+    });
+  }
+
+  /** A human said something: a neighbor answers, like a real one would. */
+  noteChat(player, text) {
+    const now = Date.now();
+    const free = this.bots
+      .filter((b) => now >= b.nextReplyAt)
+      .sort((a, b) => a.nextReplyAt - b.nextReplyAt)[0];
+    if (!free) return;
+    free.nextReplyAt = now + 25000;
+    const low = text.toLowerCase();
+    const crop = CROP_IDS.find((c) => low.includes(c) || low.includes(`${c}s`));
+    let event;
+    if (crop) {
+      event = {
+        type: 'botChat',
+        nickname: free.player.nickname,
+        key: 'bot.cropYes',
+        params: { crop },
+        text: `I could use some ${crop} too — grow lots! 🌱`,
+      };
+    } else if (Math.random() < 0.5) {
+      event = {
+        type: 'botChat',
+        nickname: free.player.nickname,
+        key: 'bot.hi',
+        params: { name: player.nickname },
+        text: `Hi ${player.nickname}! 💛`,
+      };
+    } else {
+      event = {
+        type: 'botChat',
+        nickname: free.player.nickname,
+        key: 'bot.echo',
+        params: { text },
+        text: `"${text}" — yes! 💛`,
+      };
+    }
+    free.replies.push({ at: now + 1200 + Math.random() * 2300, event });
   }
 }

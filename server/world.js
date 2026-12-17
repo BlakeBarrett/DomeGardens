@@ -193,6 +193,12 @@ export class World extends EventEmitter {
       this.joinedOrder.push(player.id);
       this.plots.set(player.id, makePlot(player.id, x, z));
       this.inventories.set(player.id, emptyInventory());
+      // A few harvests to their name: new neighbors can help others from
+      // day one — and neighbors can ask them for the last few ingredients.
+      const starter = this.inventories.get(player.id);
+      starter.tomato = 2;
+      starter.wheat = 2;
+      starter.carrot = 1;
       // The shed welcomes every new neighbor with a starter kit…
       this.items.set(player.id, starterKit(makeItems()));
       // …and the market welcomes them with a few bushels to trade with.
