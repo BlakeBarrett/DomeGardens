@@ -514,10 +514,31 @@ test('adminDeletePlayer: removes the whole footprint, leaves others intact', () 
   assert.equal(world.market.balances.has(dupe.id), false);
   assert.equal(world.market.producers.has(dupe.id), false);
   assert.equal(world.market.listings.size, 0);
-  assert.equal(world.auth.accounts.has('dupe@dev.co'), false, 'duplicate account removed with the character');
+  assert.equal(
+    world.auth.accounts.has('dupe@dev.co'),
+    false,
+    'duplicate account removed with the character'
+  );
   assert.equal(world.joinedOrder.includes(dupe.id), false);
 
   // The keeper is untouched.
   assert.ok(world.plotOf(keeper.id));
   assert.equal(world.adminDeletePlayer('Nobody').code, 'not-found');
+});
+
+test('adminRenamePlayer: free names only, account link survives', () => {
+  const { world } = makeWorld();
+  world.join({ nickname: 'Maple' }); // so renaming to 'Maple' collides
+  const a = world.join({ nickname: 'Maple 2' }).player;
+  world.auth.accounts.set('m2@dev.co', { playerId: a.id, createdAt: 'now', sessions: [] });
+
+  assert.equal(world.adminRenamePlayer('Maple 2', 'Maple').ok, false, 'Maple is taken');
+  assert.equal(world.adminRenamePlayer('Maple 2', '').code, 'bad-nickname');
+  assert.equal(world.adminRenamePlayer('Ghost', 'Anyone').code, 'not-found');
+  const res = world.adminRenamePlayer('Maple 2', 'Schjlatah');
+  assert.equal(res.ok, true);
+  assert.equal(res.nickname, 'Schjlatah');
+  assert.equal(world.players.byId(a.id).nickname, 'Schjlatah');
+  // The account stays linked to the renamed character.
+  assert.equal(world.auth.accounts.get('m2@dev.co').playerId, a.id);
 });

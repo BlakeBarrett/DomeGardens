@@ -314,6 +314,34 @@ export class World extends EventEmitter {
   }
 
   /**
+   * Admin: rename a player (exact old nickname -> new name). The new name
+   * must be free — renames never collide-suffix either.
+   */
+  adminRenamePlayer(oldNickname, newNickname) {
+    let target = null;
+    for (const p of this.players.byToken.values()) {
+      if (p.nickname === oldNickname) {
+        target = p;
+        break;
+      }
+    }
+    if (!target) return { ok: false, code: 'not-found' };
+    const clean = sanitizeNickname(newNickname);
+    if (!clean) return { ok: false, code: 'bad-nickname' };
+    if (this.players.isNameTaken(clean)) return { ok: false, code: 'name-taken' };
+    const previous = target.nickname;
+    target.nickname = clean;
+    this.persist?.appendAction({
+      type: 'adminRenamePlayer',
+      playerId: target.id,
+      from: previous,
+      to: clean,
+    });
+    this.save();
+    return { ok: true, id: target.id, from: previous, nickname: clean };
+  }
+
+  /**
    * Admin: remove a player and everything attached to them (plot, basket,
    * shed, bushels, story, listings, orders involving them, account link).
    * Exact nickname match — this is a scalpel, not a sweep.

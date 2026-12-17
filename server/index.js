@@ -263,6 +263,35 @@ const server = http.createServer((req, res) => {
       sendJson(res, 200, { players }, req.correlationId);
       return;
     }
+    if (req.method === 'POST' && url.pathname === '/api/admin/rename-player') {
+      let body = '';
+      req.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > 4096) req.destroy();
+      });
+      req.on('end', () => {
+        try {
+          const { nickname, newNickname } = JSON.parse(body || '{}');
+          const result = world.adminRenamePlayer(
+            typeof nickname === 'string' ? nickname : '',
+            typeof newNickname === 'string' ? newNickname : ''
+          );
+          if (!result.ok) {
+            sendJson(res, 404, { error: result.code }, req.correlationId);
+            return;
+          }
+          log.info('admin renamed player', {
+            playerId: result.id,
+            from: result.from,
+            to: result.nickname,
+          });
+          sendJson(res, 200, result, req.correlationId);
+        } catch {
+          sendJson(res, 400, { error: 'bad json' }, req.correlationId);
+        }
+      });
+      return;
+    }
     if (req.method === 'POST' && url.pathname === '/api/admin/delete-player') {
       let body = '';
       req.on('data', (chunk) => {
