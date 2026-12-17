@@ -1,7 +1,7 @@
 // Service worker: cache-first app shell so the game *loads* offline.
 // World state needs the connection — that's fine and cozy.
 
-const SHELL = 'dome-gardens-shell-v14';
+const SHELL = 'dome-gardens-shell-v15';
 const ASSETS = [
   '/',
   '/style.css',
@@ -49,31 +49,22 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   // Never cache websocket or API traffic.
   if (url.pathname.startsWith('/ws') || url.pathname.startsWith('/api/')) return;
-  // Navigations are network-first: a deploy must never strand a visitor on
-  // a stale HTML/JS mix (that once swallowed a sign-in link click).
-  if (e.request.mode === 'navigate') {
-    e.respondWith(
-      fetch(e.request)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(SHELL).then((c) => c.put(e.request, copy));
-          return res;
-        })
-        .catch(() => caches.match(e.request).then((hit) => hit || caches.match('/')))
-    );
+  // The big stable vendor bundle stays cache-first; everything we own is
+  // network-first with a cache fallback, so a deploy never strands a
+  // visitor on a stale bundle (that bit us twice: a swallowed sign-in
+  // link click, and a camera default that never showed up). Offline
+  // still works — the cache is the fallback, not the primary.
+  const cacheFirst = url.pathname.startsWith('/vendor/');
+  const fromNetwork = () =>
+    fetch(e.request).then((res) => {
+      const copy = res.clone();
+      caches.open(SHELL).then((c) => c.put(e.request, copy));
+      return res;
+    });
+  const fromCache = () => caches.match(e.request).then((hit) => hit || caches.match('/'));
+  if (cacheFirst) {
+    e.respondWith(caches.match(e.request).then((hit) => hit || fromNetwork().catch(fromCache)));
     return;
   }
-  e.respondWith(
-    caches.match(e.request).then(
-      (hit) =>
-        hit ||
-        fetch(e.request)
-          .then((res) => {
-            const copy = res.clone();
-            caches.open(SHELL).then((c) => c.put(e.request, copy));
-            return res;
-          })
-          .catch(() => caches.match('/'))
-    )
-  );
+  e.respondWith(fromNetwork().catch(fromCache));
 });
