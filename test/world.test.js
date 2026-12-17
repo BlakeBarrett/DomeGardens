@@ -597,3 +597,34 @@ test('hungriness creeps up and a seat at the feast resets it', () => {
   assert.equal(world.statsOf(a.id).hungry, 0, 'the feast resets hungriness');
   assert.equal(world.statsOf(b.id).hungry, 0);
 });
+
+test('invitees spawn beside their inviter and get waved in', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  a.slug = 'maple';
+  const notices = [];
+  world.on('notice', (e) => notices.push(e));
+  const waves = [];
+  world.on('waveIn', (e) => waves.push(e));
+  const b = world.join({ nickname: 'Juniper', invitedBy: 'maple' }).player;
+  const pa = world.plotOf(a.id);
+  const pb = world.plotOf(b.id);
+  const aa = Math.atan2(pa.z, pa.x);
+  const ab = Math.atan2(pb.z, pb.x);
+  const diff = Math.abs(((ab - aa + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+  assert.ok(Math.abs(diff - 0.45) < 0.01, 'beside the inviter, not on top');
+  assert.ok(Math.abs(Math.hypot(pb.x, pb.z) - Math.hypot(pa.x, pa.z)) < 0.01, 'same ring');
+  assert.equal(waves.length, 1);
+  assert.equal(waves[0].fromId, a.id);
+  assert.ok(notices.some((n) => n.key === 'notice.wavedIn'), 'the world says hi');
+});
+
+test('plots grow in rings as the neighborhood grows', () => {
+  const { world } = makeWorld();
+  for (let i = 0; i < 13; i++) world.join({ nickname: `Grower${i}` });
+  const p12 = world.plotOf(world.joinedOrder[12]);
+  assert.ok(Math.abs(Math.hypot(p12.x, p12.z) - 23) < 0.01, 'ring two starts at slot 12');
+  for (let i = 13; i < 25; i++) world.join({ nickname: `Grower${i}` });
+  const p24 = world.plotOf(world.joinedOrder[24]);
+  assert.ok(Math.abs(Math.hypot(p24.x, p24.z) - 30) < 0.01, 'ring three starts at slot 24');
+});

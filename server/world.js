@@ -50,7 +50,8 @@ const HUNGRINESS_SECONDS = 120;
 
 const PLOT_RING_RADIUS = 15;
 const PLOT_RING_TWO = 23;
-const MAX_PLOTS_PER_RING = 8;
+const PLOT_RING_THREE = 30;
+const MAX_PLOTS_PER_RING = 12;
 
 /**
  * Authoritative world state. Cozy rules: no loss states, movement is
@@ -197,7 +198,14 @@ export class World extends EventEmitter {
         z = Math.sin(angle) * ring;
       } else {
         const slot = this.joinedOrder.length;
-        const ring = slot < MAX_PLOTS_PER_RING ? PLOT_RING_RADIUS : PLOT_RING_TWO;
+        // Rings grow outward as the neighborhood grows: 12 plots each,
+        // so the cozy crowd can keep multiplying without squatting.
+        const ring =
+          slot < MAX_PLOTS_PER_RING
+            ? PLOT_RING_RADIUS
+            : slot < MAX_PLOTS_PER_RING * 2
+              ? PLOT_RING_TWO
+              : PLOT_RING_THREE;
         const inRing = slot % MAX_PLOTS_PER_RING;
         const angle = (inRing / MAX_PLOTS_PER_RING) * Math.PI * 2 - Math.PI / 2;
         x = Math.cos(angle) * ring;
@@ -212,6 +220,15 @@ export class World extends EventEmitter {
       starter.tomato = 2;
       starter.wheat = 2;
       starter.carrot = 1;
+      // Waved in: the inviter waves hello, and the neighborhood says hi.
+      if (inviter && inviter.id !== player.id) {
+        this.emit('waveIn', { fromId: inviter.id, toId: player.id });
+        this.emit('notice', {
+          key: 'notice.wavedIn',
+          params: { who: inviter.nickname, newbie: player.nickname },
+          text: `👋 ${inviter.nickname} waved ${player.nickname} in — welcome, neighbor!`,
+        });
+      }
       // The shed welcomes every new neighbor with a starter kit…
       this.items.set(player.id, starterKit(makeItems()));
       // …and the market welcomes them with a few bushels to trade with.

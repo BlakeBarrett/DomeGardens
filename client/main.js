@@ -883,6 +883,7 @@ function handleMessage(msg) {
           pronouns: msg.pronouns,
           bodyColor: msg.bodyColor,
           skinTone: msg.skinTone,
+          slug: msg.slug ?? state.me.slug,
         });
         ui.me = state.me;
       }

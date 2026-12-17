@@ -738,6 +738,9 @@ wss.on('connection', (ws) => {
         const res = world.interact(player, msg.kind, msg.target, msg.payload || {});
         if (!res.ok && res.code) {
           send({ t: MSG.ERROR, code: res.code, message: friendlyError(res.code) });
+        } else if (msg.kind === 'setSlug' && res.ok) {
+          // Claiming a slug deserves a visible thank-you.
+          send({ t: MSG.NOTICE, key: 'notice.slugClaimed', params: { slug: res.slug } });
         }
         break;
       }
@@ -1019,6 +1022,10 @@ world.on('shedStashChanged', ({ shedStash }) =>
 );
 world.on('hungry', ({ playerId, hungry }) =>
   broadcast((c) => c.player?.id === playerId, { t: MSG.HUNGRY, playerId, hungry })
+);
+// Invited friends get waved in by whoever invited them.
+world.on('waveIn', ({ fromId }) =>
+  broadcast(() => true, { t: MSG.EMOTE, id: fromId, kind: 'wave' })
 );
 world.on('recipesChanged', ({ recipes }) =>
   broadcast(() => true, { t: MSG.RECIPES_CHANGED, recipes, cookbook: world.recipes.cookbook })
