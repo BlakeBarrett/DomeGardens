@@ -189,6 +189,8 @@ Rough scale: one thinking turn is ~300 prompt + ≤300 completion tokens, and
 turns only happen while humans are connected — a quiet day with a few players
 is a few thousand tokens; a busy evening might be tens of thousands. The
 workspace key lives in `~/.dome_gardens_alibaba` (see `tools/deploy-neighbor.sh`).
+The buckets live in memory, so the window resets on redeploy; for billing
+truth, the provider's console is the source of record.
 
 ## The neighborhood market 🏪
 
