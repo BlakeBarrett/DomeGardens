@@ -25,13 +25,18 @@ export function fishById(id) {
 }
 
 /** Weighted random catch. `rng` returns [0,1); injectable for tests. */
-export function rollFish(rng = Math.random) {
-  let roll = rng() * TOTAL_WEIGHT;
+export function rollFish(rng = Math.random, luck = 0) {
+  // luck (0..1+) favors the shy catches: feeding the fish from the pier
+  // makes uncommons and rares more likely, never commons less.
+  const weightOf = (f) =>
+    f.rarity === 'common' || f.rarity === 'curiosity' ? f.weight : f.weight * (1 + luck);
+  const total = FISH.reduce((sum, f) => sum + weightOf(f), 0);
+  let roll = rng() * total;
   for (const fish of FISH) {
-    roll -= fish.weight;
-    if (roll < 0) return fish;
+    roll -= weightOf(fish);
+    if (roll <= 0) return fish;
   }
-  return FISH[FISH.length - 1]; // float safety
+  return FISH[FISH.length - 1];
 }
 
 /**

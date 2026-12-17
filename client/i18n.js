@@ -69,6 +69,15 @@ const DICT = {
     'hud.emoteHeart': 'Heart',
     'hud.emoteDish': 'Share a dish',
     'hud.exitDome': '🚪 step outside',
+    'hud.hunger': '🍽️ {n}/10',
+    'pier.title': 'The pier 🎣',
+    'pier.hint':
+      "Cast off when you're ready — or scatter a seed and watch the shy ones come closer.",
+    'pier.cast': 'Cast off 🎣',
+    'pier.feed': 'Feed the fish 🌾 (1 seed)',
+    'toast.fed': 'The fish gather where you fed — luckier casts for five minutes. 🌾',
+    'inv.fish': '🐟 ×{n}',
+    'err.feed-no-seeds': 'No seeds to spare for the fish today — the shed restocks daily 🛖',
     'hud.enterDome': '🏡 step inside',
     'hud.visitDome': '🚪 visit {name}',
     // inventory chips
@@ -454,6 +463,14 @@ const DICT = {
     'hud.emoteHeart': 'Corazón',
     'hud.emoteDish': 'Compartir un plato',
     'hud.exitDome': '🚪 salir afuera',
+    'hud.hunger': '🍽️ {n}/10',
+    'pier.title': 'El muelle 🎣',
+    'pier.hint': 'Lanza cuando quieras — o esparce una semilla y mira acercarse a los tímidos.',
+    'pier.cast': 'Lanzar 🎣',
+    'pier.feed': 'Alimentar a los peces 🌾 (1 semilla)',
+    'toast.fed': 'Los peces se reúnen donde alimentaste — lanzas con suerte por cinco minutos. 🌾',
+    'inv.fish': '🐟 ×{n}',
+    'err.feed-no-seeds': 'Hoy no hay semillas que sobrar — el cobertizo repone a diario 🛖',
     'hud.enterDome': '🏡 entrar',
     'hud.visitDome': '🚪 visitar a {name}',
     'inv.seeds': '🌰 semillas de {crop} ×{n}',
@@ -775,6 +792,7 @@ const DICT = {
 const CONTENT = {
   crop: {
     herb: { en: 'Herbs', es: 'Hierbas' },
+    fish: { en: 'Fish', es: 'Pescado' },
     wheat: { en: 'Wheat', es: 'Trigo' },
     carrot: { en: 'Carrots', es: 'Zanahorias' },
     tomato: { en: 'Tomatoes', es: 'Tomates' },
@@ -803,6 +821,22 @@ const CONTENT = {
       desc: {
         en: 'The big one: wheat, tomatoes and carrots from every garden, shared at the long table.',
         es: 'El grande: trigo, tomates y zanahorias de todos los jardines, compartidos en la mesa larga.',
+      },
+    },
+    'harbor-chowder': {
+      en: 'Harbor Chowder',
+      es: 'Guiso del puerto',
+      desc: {
+        en: 'Fish from the pier and tomatoes from the garden — a briny hug in a bowl.',
+        es: 'Pescado del muelle y tomates del jardín — un abrazo salobre en un plato.',
+      },
+    },
+    'riverside-rice': {
+      en: 'Riverside Rice Bowl',
+      es: 'Tazón del arroyo',
+      desc: {
+        en: 'Fish, herbs and wheat simmered together beside the stream.',
+        es: 'Pescado, hierbas y trigo cocidos a fuego lento junto al arroyo.',
       },
     },
   },

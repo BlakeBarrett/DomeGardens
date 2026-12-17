@@ -40,6 +40,29 @@ export const RECIPES = [
     ],
     feastSeconds: 90,
   },
+  {
+    id: 'harbor-chowder',
+    name: 'Harbor Chowder',
+    description: 'Fish from the pier and tomatoes from the garden — a briny hug in a bowl.',
+    minGardens: 2,
+    ingredients: [
+      { crop: 'fish', count: 3 },
+      { crop: 'tomato', count: 2 },
+    ],
+    feastSeconds: 70,
+  },
+  {
+    id: 'riverside-rice',
+    name: 'Riverside Rice Bowl',
+    description: 'Fish, herbs and wheat simmered together beside the stream.',
+    minGardens: 2,
+    ingredients: [
+      { crop: 'fish', count: 2 },
+      { crop: 'herb', count: 2 },
+      { crop: 'wheat', count: 2 },
+    ],
+    feastSeconds: 80,
+  },
 ];
 
 export function getRecipe(id) {

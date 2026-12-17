@@ -19,7 +19,7 @@ import {
 } from './kitchen.js';
 import { cellStage as clientStage } from './growth.js';
 import { computeLayout } from './layout.js';
-import { heightAt, distanceToStream, streamPoint, fishingSpots, STREAM } from './terrain.js';
+import { heightAt, distanceToStream, streamPoint, fishingSpots, STREAM } from '../shared/terrain.js';
 import { rollFish, biteTiming } from '../shared/fishing.js';
 import { MSG } from '../shared/protocol.js';
 import { t, getLang, content, applyToDom, has } from './i18n.js';
@@ -353,7 +353,9 @@ function reelFishing() {
     return;
   }
   if (fishing.phase === 'bite') {
-    const fish = rollFish();
+    // Fed fish (from the pier) make the shy ones likelier for five minutes.
+    const luck = (state.fedUntil || 0) > Date.now() ? 1 : 0;
+    const fish = rollFish(Math.random, luck);
     const isBoot = fish.id === 'boot';
     endFishing(
       !isBoot,
@@ -784,6 +786,7 @@ const ui = new UI({
   onRequestDome: (ownerId) =>
     net.send({ t: MSG.INTERACT, kind: 'domeEnter', payload: { ownerId } }),
   onDm: (peerId, text) => net.send({ t: MSG.CHAT, text, toId: peerId }),
+  onPierCast: (spot) => startFishing(spot),
 });
 
 /** Downscale a photo to a dome-friendly JPEG data URL, then upload it. */
@@ -896,6 +899,7 @@ function handleMessage(msg) {
       ui.setMe(state.me.id);
       ui.setInventory(state.me.inventory);
       ui.setItems(state.me.items);
+      ui.setHunger(state.me.stats?.hungry ?? 0);
       ui.setShedStash(msg.shedStash);
       ui.setCommons(state.commons);
       ui.setRecipes(state.recipes);
@@ -1015,12 +1019,18 @@ function handleMessage(msg) {
       if (state.me && msg.playerId === state.me.id) {
         state.me.stats = state.me.stats || {};
         state.me.stats.hungry = msg.hungry;
+        ui.setHunger(msg.hungry);
         if (!document.getElementById('profile-panel').hidden) ui.renderStory(ui.me);
       }
       break;
     }
     case MSG.DOME_ENTER_OK: {
       enterDome(msg.ownerId);
+      break;
+    }
+    case MSG.FED: {
+      state.fedUntil = msg.fedUntil;
+      ui.toast(t('toast.fed'), 5000);
       break;
     }
     case MSG.PLOT_CHANGED: {
@@ -1178,7 +1188,7 @@ input.onTap = (clientX, clientY) => {
       return;
     }
     if (kind === 'fish') {
-      startFishing(obj.userData.spot);
+      ui.openPier(obj.userData.spot);
       return;
     }
     if (kind === 'dome') {
@@ -1406,6 +1416,18 @@ function animate() {
       }
     }
   }
+  // The pagoda fades when you stand under it, so the roof never hides you.
+  const underPagoda =
+    focus && Math.hypot(focus.x - pagoda.position.x, focus.z - pagoda.position.z) < 4.0;
+  if (pagoda.userData.faded !== underPagoda) {
+    pagoda.userData.faded = underPagoda;
+    for (const m of pagoda.userData.fadeMats) {
+      m.transparent = underPagoda;
+      m.opacity = underPagoda ? 0.3 : 1;
+      m.needsUpdate = true;
+    }
+  }
+
   // The home flag flutters.
   const myDome = state.me ? domes.get(state.me.id) : null;
   if (myDome?.userData.flag) {

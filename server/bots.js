@@ -1,5 +1,7 @@
 import { CROP_IDS } from '../shared/crops.js';
 import { RECIPES } from '../shared/recipes.js';
+import { fishingSpots } from '../shared/terrain.js';
+import { rollFish } from '../shared/fishing.js';
 
 // Bot neighbors: simple scripted routines so the world feels alive even solo.
 // Bots water, harvest, donate to the commons, visit, emote, and occasionally
@@ -52,6 +54,7 @@ export class Bot {
     this.emoteCooldown = 0;
     // Chatty-neighbor layer: asks for help, replies to chat.
     this.nextAskAt = Date.now() + 20000 + Math.random() * 40000;
+    this.nextFishAt = Date.now() + 30000 + Math.random() * 60000;
     this.askHold = null; // { until } — one ask at a time, never naggy
     this.nextReplyAt = 0;
     this.replies = []; // { at, event }
@@ -182,6 +185,19 @@ export class Bot {
           return;
         }
       }
+    }
+
+    // 0b) Go fishing: the pier calls. Bots catch, the world hears about
+    //     rare finds, and their baskets gain fish for the recipe boards.
+    if (roll < 0.16 && now >= this.nextFishAt) {
+      const spots = fishingSpots();
+      const spot = spots[Math.floor(Math.random() * spots.length)];
+      this.nextFishAt = now + 90000 + Math.random() * 90000;
+      this.goTo(spot.x + 1.6, spot.z + 1.6, () => {
+        const species = rollFish().id;
+        this.world.interact(this.player, 'fishCatch', null, { species });
+      });
+      return;
     }
 
     // 1) Tend the garden if anything needs it.

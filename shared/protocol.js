@@ -22,6 +22,7 @@ export const MSG = {
   SHED_STASH: 'shedStash', // { shedStash } seeds neighbors stocked in the shed
   HUNGRY: 'hungry', // { playerId, hungry } Hungriness update for one player
   DOME_ENTER_OK: 'domeEnterOk', // { ownerId } the server says: step on in
+  FED: 'fed', // { fedUntil } feeding the fish made the shy ones closer
   PLOT_CHANGED: 'plotChanged', // { plot }
   COMMONS_CHANGED: 'commonsChanged', // { commons }
   RECIPES_CHANGED: 'recipesChanged', // { recipes, cookbook }
@@ -49,6 +50,7 @@ export const INTERACT_KINDS = [
   'updateProfile', // { nickname?, pronouns?, bodyColor?, skinTone? } customize yourself
   'setSlug', // { slug } claim your public profile URL (account holders only)
   'fishCatch', // { species } log a catch from the stream
+  'feedFish', // {} scatter a seed from the pier: better catches for 5 min
 ];
 
 export const EMOTE_KINDS = ['wave', 'heart', 'dish'];

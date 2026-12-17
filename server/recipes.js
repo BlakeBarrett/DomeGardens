@@ -25,7 +25,8 @@ export class RecipeBoard {
   contribute(playerId, nickname, recipeId, crop, count, now = Date.now()) {
     const recipe = getRecipe(recipeId);
     if (!recipe) return { ok: false, code: 'unknown-recipe' };
-    if (!isCropId(crop)) return { ok: false, code: 'bad-crop' };
+    // 'fish' is a virtual crop: pier catches feed the recipe boards too.
+    if (!isCropId(crop) && crop !== 'fish') return { ok: false, code: 'bad-crop' };
     if (!Number.isInteger(count) || count < 1 || count > 10)
       return { ok: false, code: 'bad-count' };
     const board = this.boards.get(recipeId);
@@ -157,6 +158,11 @@ export class RecipeBoard {
 
   load(saved) {
     if (saved?.boards) this.boards = new Map(saved.boards);
+    // Recipes added after a snapshot was written still need a board, or
+    // their progress reads null and the market bulletin trips on it.
+    for (const r of RECIPES) {
+      if (!this.boards.has(r.id)) this.boards.set(r.id, { contributions: {}, cooking: null });
+    }
     if (saved?.cookbook) this.cookbook = saved.cookbook;
   }
 }

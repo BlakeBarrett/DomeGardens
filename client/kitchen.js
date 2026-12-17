@@ -303,6 +303,7 @@ export function createPagoda() {
   );
   finial.position.y = 5.1;
   group.add(finial);
+  group.userData.fadeMats = [tier1.material, tier2.material];
   // Paper lanterns hanging at two corners.
   const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffd98e });
   for (const [px, pz] of [

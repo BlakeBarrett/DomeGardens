@@ -646,3 +646,36 @@ test('dome invites open the door, strangers stay outside', () => {
     'not-invited'
   );
 });
+
+test('fish are an ingredient: catches join the basket and the boards', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  const b = world.join({ nickname: 'Juniper' }).player;
+  world.interact(a, 'fishCatch', null, { species: 'trout' });
+  world.interact(a, 'fishCatch', null, { species: 'minnow' });
+  world.interact(a, 'fishCatch', null, { species: 'perch' });
+  assert.equal(world.inventoryOf(a.id).fish, 3, 'catches land in the basket');
+  world.inventoryOf(b.id).tomato = 2;
+  assert.equal(
+    world.interact(a, 'contribute', null, { recipeId: 'harbor-chowder', crop: 'fish', count: 3 }).ok,
+    true
+  );
+  assert.equal(
+    world.interact(b, 'contribute', null, { recipeId: 'harbor-chowder', crop: 'tomato', count: 2 }).ok,
+    true
+  );
+  const prog = world.recipes.progress('harbor-chowder', world.now());
+  assert.equal(prog.cookable, true, 'fish chowder completes across gardens');
+});
+
+test('feeding the fish from the pier spends a seed and buys luck', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  const seeds = world.itemsOf(a.id).seeds;
+  for (const c of Object.keys(seeds)) seeds[c] = 0;
+  assert.equal(world.interact(a, 'feedFish', null, {}).code, 'feed-no-seeds');
+  seeds.herb = 1;
+  assert.equal(world.interact(a, 'feedFish', null, {}).ok, true);
+  assert.equal(world.itemsOf(a.id).seeds.herb, 0, 'the seed went to the fish');
+  assert.ok(world.players.byId(a.id).fedUntil > world.now(), 'luck window open');
+});

@@ -1238,3 +1238,18 @@ body.compact #walkpad-label {
   cursor: pointer;
   white-space: nowrap;
 }
+
+/* pier + neighbor-card actions: one comfortable column each */
+.pier-actions {
+  flex-direction: column;
+}
+.pier-actions button,
+#neighbor-panel .contribute-row button {
+  width: 100%;
+}
+#neighbor-panel .contribute-row {
+  flex-direction: column;
+}
+.hunger-chip {
+  border-color: var(--gold);
+}

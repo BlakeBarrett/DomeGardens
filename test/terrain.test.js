@@ -7,7 +7,7 @@ import {
   fishingSpots,
   WORLD_FLAT_RADIUS,
   STREAM,
-} from '../client/terrain.js';
+} from '../shared/terrain.js';
 import {
   FISH,
   TOTAL_WEIGHT,
@@ -126,4 +126,16 @@ test('bite timing stays in the cozy range', () => {
     assert.ok(waitMs >= 2000 && waitMs <= 6000, `wait ${waitMs}`);
     assert.ok(windowMs >= 1400 && windowMs <= 2800, `window ${windowMs}`);
   }
+});
+
+test('feeding the fish makes the shy catches likelier', () => {
+  const count = (luck) => {
+    let shy = 0;
+    for (let i = 0; i < 3000; i++) {
+      const f = rollFish(Math.random, luck);
+      if (f.rarity === 'uncommon' || f.rarity === 'rare') shy += 1;
+    }
+    return shy;
+  };
+  assert.ok(count(1) > count(0), 'luck shifts the odds toward uncommon/rare');
 });

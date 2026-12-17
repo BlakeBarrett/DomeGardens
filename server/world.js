@@ -794,6 +794,10 @@ export class World extends EventEmitter {
         const story = this.statsOf(player.id);
         story.fish = story.fish || {};
         story.fish[species] = (story.fish[species] || 0) + 1;
+        // Catches join the basket: fish are an ingredient, not just a story.
+        const inv = this.inventoryOf(player.id);
+        inv.fish = (inv.fish || 0) + 1;
+        this.emit('inventory', { playerId: player.id, inventory: inv });
         // Rare catches and curiosities are worth announcing; minnows are not.
         if (fish.rarity !== 'common') {
           this.emit('notice', {
@@ -804,6 +808,18 @@ export class World extends EventEmitter {
         }
         this.persist?.appendAction({ type: 'fishCatch', playerId: player.id, species });
         return { ok: true, fish: fish.name };
+      }
+      case 'feedFish': {
+        // A pinch of seed scattered from the pier: the shy ones come closer.
+        const items = this.itemsOf(player.id);
+        const crop = CROP_IDS.find((c) => (items.seeds[c] || 0) > 0);
+        if (!crop) return { ok: false, code: 'feed-no-seeds' };
+        consumeSeed(items, crop);
+        player.fedUntil = this.now() + 5 * 60 * 1000;
+        this.emit('fed', { playerId: player.id, fedUntil: player.fedUntil });
+        this.emit('itemsChanged', { playerId: player.id, items: itemsSnapshot(items) });
+        this.persist?.appendAction({ type: 'feedFish', playerId: player.id, crop });
+        return { ok: true, crop };
       }
       case 'gather': {
         // Take a seat at the table while a feast cooks; the reset lands

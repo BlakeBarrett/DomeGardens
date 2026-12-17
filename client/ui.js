@@ -50,6 +50,8 @@ export class UI {
     this.neighborTarget = null; // id shown in the neighbor card
     this.dmPeer = null; // id of the current whisper
     this.dmLog = new Map(); // id -> [{ who: 'me'|'them', text }]
+    this.pierSpot = null; // dock the pier panel is offering
+    this.hunger = 0;
 
     this.bindJoin();
     this.bindSheets();
@@ -293,6 +295,14 @@ export class UI {
         this.playerNames.get(this.neighborTarget) || t('common.aNeighbor')
       );
     });
+    $('pier-cast').addEventListener('click', () => {
+      $('pier-panel').hidden = true;
+      this.h.onPierCast?.(this.pierSpot);
+    });
+    $('pier-feed').addEventListener('click', () => {
+      this.h.onInteract('feedFish', {});
+      $('pier-panel').hidden = true;
+    });
     $('dm-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const text = $('dm-input').value.trim();
@@ -353,6 +363,19 @@ export class UI {
     btn.dataset.mode = desc.mode;
   }
 
+  /** The pier sheet: cast off, or feed the fish a seed. */
+  openPier(spot) {
+    this.pierSpot = spot;
+    $('pier-cast').textContent = t('pier.cast');
+    $('pier-feed').textContent = t('pier.feed');
+    this.openSheet('pier-panel');
+  }
+
+  setHunger(n) {
+    this.hunger = n;
+    this.renderInventoryBar();
+  }
+
   setPlayerStats(id, stats) {
     if (!stats) return;
     this.playerStats.set(id, stats);
@@ -375,6 +398,7 @@ export class UI {
     $('neighbor-title').textContent = t('neighbor.title', { name: display });
     const pronouns = this.playerPronouns.get(id);
     $('neighbor-identity').textContent = pronouns ? pronouns : '';
+    $('neighbor-identity').hidden = !pronouns;
     const s = this.playerStats.get(id) || {
       meals: 0,
       harvests: 0,
@@ -436,6 +460,12 @@ export class UI {
   renderInventoryBar() {
     const bar = $('inventory-bar');
     bar.innerHTML = '';
+    // Hungriness lives on screen, not buried in the profile.
+    const hunger = document.createElement('span');
+    hunger.className = 'inv-chip hunger-chip';
+    hunger.textContent = t('hud.hunger', { n: Math.floor(this.hunger || 0) });
+    hunger.title = t('hud.hunger');
+    bar.appendChild(hunger);
     // Bushels first: the market balance is always visible once you have any.
     if (this.bushels > 0) {
       const chip = document.createElement('span');
@@ -473,7 +503,14 @@ export class UI {
       chip.innerHTML = `<span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#${CROPS[crop].color.toString(16).padStart(6, '0')};margin-right:4px;"></span>${cropName(crop)} ×${n}`;
       bar.appendChild(chip);
     }
-    if (!bar.children.length) {
+    const fishN = this.inventory?.fish || 0;
+    if (fishN > 0) {
+      const chip = document.createElement('span');
+      chip.className = 'inv-chip';
+      chip.textContent = t('inv.fish', { n: fishN });
+      bar.appendChild(chip);
+    }
+    if (bar.children.length <= 2) {
       const chip = document.createElement('span');
       chip.className = 'inv-chip';
       chip.textContent = t('inv.basketEmpty');
@@ -976,7 +1013,10 @@ export class UI {
       const ingHtml = prog.ingredients
         .map((ing) => {
           const pct = Math.min(100, (ing.have / ing.need) * 100);
-          const color = `#${CROPS[ing.crop].color.toString(16).padStart(6, '0')}`;
+          const color =
+            ing.crop === 'fish'
+              ? '#53b8c9'
+              : `#${CROPS[ing.crop].color.toString(16).padStart(6, '0')}`;
           const given = mine[ing.crop] || 0;
           return `<div class="ingredient-row">
             <span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${color}"></span>
