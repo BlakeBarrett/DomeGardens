@@ -61,13 +61,48 @@ const log = (...args) => console.log(new Date().toISOString().slice(11, 19), ...
 // Locally PORT is usually unset, so nothing binds (no clash with the game
 // server on :8080).
 const status = { connected: false, joined: false, turns: 0, humans: 0, lastAction: null };
+
+// Token accounting: hourly buckets so the status endpoint can answer
+// "how many tokens did we spend in the last 24 hours?" at a glance.
+const usageHourly = new Map(); // ISO hour -> { prompt, completion, total, calls }
+function recordUsage(u) {
+  const key = new Date().toISOString().slice(0, 13);
+  const b = usageHourly.get(key) || { prompt: 0, completion: 0, total: 0, calls: 0 };
+  b.prompt += u.prompt_tokens || 0;
+  b.completion += u.completion_tokens || 0;
+  b.total += u.total_tokens || 0;
+  b.calls += 1;
+  usageHourly.set(key, b);
+  const cut = new Date(Date.now() - 48 * 3600 * 1000).toISOString().slice(0, 13);
+  for (const k of [...usageHourly.keys()]) if (k < cut) usageHourly.delete(k);
+}
+function usage24h() {
+  const cut = new Date(Date.now() - 24 * 3600 * 1000).toISOString().slice(0, 13);
+  let prompt = 0;
+  let completion = 0;
+  let total = 0;
+  let calls = 0;
+  for (const [k, b] of usageHourly) {
+    if (k < cut) continue;
+    prompt += b.prompt;
+    completion += b.completion;
+    total += b.total;
+    calls += b.calls;
+  }
+  return { prompt, completion, total, calls };
+}
 if (process.env.PORT) {
   const port = Number(process.env.PORT);
   http
     .createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(
-        JSON.stringify({ service: 'dome-gardens-neighbor', nickname: cfg.nickname, ...status })
+        JSON.stringify({
+          service: 'dome-gardens-neighbor',
+          nickname: cfg.nickname,
+          ...status,
+          usage24h: usage24h(),
+        })
       );
     })
     .listen(port, () => log(`status endpoint on :${port}`));
@@ -223,6 +258,7 @@ async function askLLM(history) {
   });
   if (!res.ok) throw new Error(`LLM ${res.status}`);
   const data = await res.json();
+  if (data.usage) recordUsage(data.usage);
   return data.choices?.[0]?.message?.content || '';
 }
 
