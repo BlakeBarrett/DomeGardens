@@ -406,6 +406,15 @@ scene.add(kitchen);
 const picnic = createPicnicTable();
 picnic.position.set(0, 0, 2.5);
 scene.add(picnic);
+// A generous invisible bubble: the table is small and the camera is low —
+// taps near it should count, not threads of geometry.
+const picnicHit = new THREE.Mesh(
+  new THREE.SphereGeometry(2.8, 10, 8),
+  new THREE.MeshBasicMaterial({ visible: false })
+);
+picnicHit.position.set(0, 1.2, 2.5);
+picnicHit.userData.isTarget = 'table';
+scene.add(picnicHit);
 
 // The dining area wears a pagoda: feasts happen under eaves and lanterns.
 const pagoda = createPagoda();
@@ -1224,7 +1233,13 @@ input.onTap = (clientX, clientY) => {
     else if (kind === 'market') ui.openSheetSafe('market-panel', () => ui.renderMarket());
     else if (kind === 'kitchen') ui.openSheetSafe('recipe-panel', () => ui.renderRecipes());
     else if (kind === 'table') {
-      ui.toast(state.feastActive ? t('hint.feastNear') : t('hint.tableInfo'));
+      if (state.feastActive) {
+        // Tapping the table takes your seat for real.
+        net.send({ t: MSG.INTERACT, kind: 'gather', payload: {} });
+        ui.toast(t('hint.seatTap'), 5000);
+      } else {
+        ui.toast(t('hint.tableInfo'));
+      }
     }
     return;
   }

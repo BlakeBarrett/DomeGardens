@@ -1055,6 +1055,9 @@ world.on('hungry', ({ playerId, hungry }) =>
   broadcast((c) => c.player?.id === playerId, { t: MSG.HUNGRY, playerId, hungry })
 );
 // Invited friends get waved in by whoever invited them.
+world.on('seated', ({ playerId }) =>
+  broadcast((c) => c.player?.id === playerId, { t: MSG.NOTICE, key: 'hint.seatTap' })
+);
 world.on('fed', ({ playerId, fedUntil }) =>
   broadcast((c) => c.player?.id === playerId, { t: MSG.FED, fedUntil })
 );

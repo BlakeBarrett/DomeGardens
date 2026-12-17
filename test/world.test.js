@@ -687,3 +687,26 @@ test('a claimed slug is forever', () => {
   assert.equal(world.interact(a, 'setSlug', null, { slug: 'maple' }).ok, true);
   assert.equal(world.interact(a, 'setSlug', null, { slug: 'other' }).code, 'slug-locked');
 });
+
+test('standing in the pagoda during a feast seats you automatically', () => {
+  const { world, advance } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  const b = world.join({ nickname: 'Juniper' }).player;
+  world.inventoryOf(a.id).fish = 3;
+  world.inventoryOf(b.id).tomato = 2;
+  world.interact(a, 'contribute', null, { recipeId: 'harbor-chowder', crop: 'fish', count: 3 });
+  world.interact(b, 'contribute', null, { recipeId: 'harbor-chowder', crop: 'tomato', count: 2 });
+  world.interact(a, 'cook', null, { recipeId: 'harbor-chowder' });
+  // Maple wanders into the pagoda; Juniper stays at the plaza edge.
+  world.avatars.get(a.id).x = 1;
+  world.avatars.get(a.id).z = 3;
+  world.avatars.get(b.id).x = 30;
+  world.avatars.get(b.id).z = 30;
+  world.tick(0.1);
+  assert.ok(world.feastGathered.has(a.id), 'standing in the pagoda seats you');
+  assert.ok(!world.feastGathered.has(b.id), 'the plaza edge does not seat you');
+  advance(70_000);
+  world.tick(0.1);
+  assert.equal(world.statsOf(a.id).hungry, 0, 'the seated eater resets');
+  assert.ok(world.statsOf(b.id).hungry > 0, 'the unseated keep creeping');
+});

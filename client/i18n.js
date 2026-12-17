@@ -406,6 +406,8 @@ const DICT = {
     'hint.feastNear': 'Gather close — the feast is almost ready! 🍲',
     'hint.tableInfo':
       'The picnic table — feasts happen here when a recipe is complete. 🎉',
+    'hint.seatTap':
+      '🍲 You take a seat at the pagoda table — hungriness eases when the meal is ready.',
     'shed.cropSeeds': '{crop} seeds',
     'shed.toolCan': 'Watering can',
     'shed.toolShovel': 'Shovel',
@@ -786,6 +788,8 @@ const DICT = {
     'hint.walkToShare': 'Acércate a tu vecino para compartir. 💛',
     'hint.feastNear': 'Acércate — ¡el festín está casi listo! 🍲',
     'hint.tableInfo': 'La mesa de picnic — aquí ocurren los festines cuando una receta está completa. 🎉',
+    'hint.seatTap':
+      '🍲 Tomas asiento en la mesa de la pagoda — la hambrecita se calma al estar lista la comida.',
     'shed.cropSeeds': 'semillas de {crop}',
     'shed.toolCan': 'Regadera',
     'shed.toolShovel': 'Pala',

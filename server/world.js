@@ -47,6 +47,11 @@ import {
 // ten; the number just invites you to the table.
 const HUNGRINESS_MAX = 10;
 const HUNGRINESS_SECONDS = 120;
+// The pagoda table's footprint (matches the client's plaza props): standing
+// here during a feast counts as taking a seat — no fiddly tap required.
+const FEAST_TABLE_X = 0;
+const FEAST_TABLE_Z = 2.5;
+const FEAST_TABLE_RADIUS = 4.5;
 
 const PLOT_RING_RADIUS = 15;
 const PLOT_RING_TWO = 23;
@@ -299,6 +304,22 @@ export class World extends EventEmitter {
         av.z *= WORLD_RADIUS / r;
       }
     }
+    // Being inside the pagoda during a feast seats you automatically.
+    const cookingNow = this.recipes.allProgress(now).some((p) => p.cooking);
+    if (cookingNow) {
+      for (const p of this.players.byToken.values()) {
+        if (p.isBot || p.isAgent) continue;
+        const av = this.avatars.get(p.id);
+        if (!av) continue;
+        const near =
+          Math.hypot(av.x - FEAST_TABLE_X, av.z - FEAST_TABLE_Z) < FEAST_TABLE_RADIUS;
+        if (near && !this.feastGathered.has(p.id)) {
+          this.feastGathered.add(p.id);
+          this.emit('seated', { playerId: p.id });
+        }
+      }
+    }
+
     // Hungriness creeps up for every human neighbor, one point at a time.
     for (const p of this.players.byToken.values()) {
       if (p.isBot || p.isAgent) continue;
