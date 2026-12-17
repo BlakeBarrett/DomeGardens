@@ -514,7 +514,7 @@ test('adminDeletePlayer: removes the whole footprint, leaves others intact', () 
   assert.equal(world.market.balances.has(dupe.id), false);
   assert.equal(world.market.producers.has(dupe.id), false);
   assert.equal(world.market.listings.size, 0);
-  assert.equal(world.auth.accounts.get('dupe@dev.co').playerId, null);
+  assert.equal(world.auth.accounts.has('dupe@dev.co'), false, 'duplicate account removed with the character');
   assert.equal(world.joinedOrder.includes(dupe.id), false);
 
   // The keeper is untouched.

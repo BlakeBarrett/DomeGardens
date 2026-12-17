@@ -156,7 +156,9 @@ export class World extends EventEmitter {
    * connects with the token.
    */
   join({ token, nickname, isAgent = false, connected = true, invitedBy = null }) {
-    const { player, created } = this.players.identify(token, nickname);
+    const identified = this.players.identify(token, nickname);
+    if (identified.error) return { error: identified.error };
+    const { player, created } = identified;
     if (!player) return { error: 'nickname-required' };
     if (isAgent) player.isAgent = true;
     this.players.touch(player);
@@ -346,9 +348,10 @@ export class World extends EventEmitter {
       if (o.buyerId === target.id || o.producerId === target.id) this.market.orders.delete(id);
     }
 
-    // Unlink any account that pointed at them (the account survives, inert).
-    for (const account of this.auth.accounts.values()) {
-      if (account.playerId === target.id) account.playerId = null;
+    // The account for this character goes with them (duplicate-account
+    // cleanup); any other account pointing here is unlinked.
+    for (const [email, account] of [...this.auth.accounts]) {
+      if (account.playerId === target.id) this.auth.accounts.delete(email);
     }
 
     this.persist?.appendAction({ type: 'adminDeletePlayer', playerId: target.id, nickname });

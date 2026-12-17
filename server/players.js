@@ -24,14 +24,22 @@ export class PlayerStore {
    * A caller-provided unused token becomes the player's key — this is how bot
    * neighbors keep stable identities across server restarts. (Tokens are
    * nickname handles, not security; see the build prompt.)
-   * Returns { player, created }.
+   *
+   * Names are never auto-suffixed ("Maple 2" confused real neighbors): a
+   * taken name is refused with 'name-taken' and the caller guides the
+   * player to pick another name or sign in.
+   * Returns { player, created } or { error }.
    */
   identify(token, nickname) {
     if (token && this.byToken.has(token)) {
       return { player: this.byToken.get(token), created: false };
     }
-    const name = this.uniquify(sanitizePlayerName(nickname || ''));
+    const name = sanitizePlayerName(nickname || '');
     if (!name) return { player: null, created: false };
+    const taken = [...this.byToken.values()].some(
+      (p) => p.nickname.toLowerCase() === name.toLowerCase()
+    );
+    if (taken) return { error: 'name-taken' };
     const key = token || newToken();
     const player = {
       id: this.nextId++,
@@ -45,22 +53,11 @@ export class PlayerStore {
     return { player, created: true };
   }
 
-  /**
-   * Two neighbors should not share a name — it makes the world confusing.
-   * A taken name gets a gentle numeric suffix ("Maple 2"), case-insensitively.
-   */
-  uniquify(name) {
-    if (!name) return name;
-    const taken = new Set([...this.byToken.values()].map((p) => p.nickname.toLowerCase()));
-    const existing = [...this.byToken.values()].find(
-      (p) => p.nickname.toLowerCase() === name.toLowerCase()
-    );
-    if (!existing) return name;
-    // Suffix off the *canonical* spelling of the first neighbor's name.
-    const base = existing.nickname;
-    let i = 2;
-    while (taken.has(`${base} ${i}`.toLowerCase())) i++;
-    return `${base} ${i}`;
+  /** True when a nickname (case-insensitive) is already taken. */
+  isNameTaken(nickname) {
+    const clean = sanitizePlayerName(nickname || '');
+    if (!clean) return false;
+    return [...this.byToken.values()].some((p) => p.nickname.toLowerCase() === clean.toLowerCase());
   }
 
   byId(id) {

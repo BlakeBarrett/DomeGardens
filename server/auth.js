@@ -105,6 +105,11 @@ export class AuthStore {
     return { ok: true, token };
   }
 
+  /** Non-consuming look at a pending token (for pre-checks). */
+  peek(token) {
+    return this.pending.get(token) || null;
+  }
+
   /** Step 2: exchange a magic token for a session. */
   verify(token) {
     const pending = this.pending.get(token);

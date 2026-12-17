@@ -308,6 +308,17 @@ const server = http.createServer((req, res) => {
           const p = world.players.byToken.get(token);
           if (p) playerId = p.id;
         }
+        // Brand-new signups choose a name now: refuse taken names here
+        // (before any email goes out) instead of suffixing later.
+        if (
+          !playerId &&
+          typeof nickname === 'string' &&
+          nickname.trim() &&
+          world.players.isNameTaken(nickname)
+        ) {
+          sendJson(res, 409, { error: 'name-taken' }, req.correlationId);
+          return;
+        }
         const result = world.auth.requestMagicLink({
           email: email.toLowerCase(),
           playerId,
@@ -345,9 +356,14 @@ const server = http.createServer((req, res) => {
           sendJson(res, 400, { error: result.code }, req.correlationId);
           return;
         }
-        // Sign-ups that began without a connected player get one now.
+        // Sign-ups that began without a connected player get one now. A name
+        // taken in the meantime is refused loudly (never suffix-ed).
         if (!result.playerId && result.nickname) {
           const joined = world.join({ nickname: result.nickname });
+          if (joined.error === 'name-taken') {
+            sendJson(res, 409, { error: 'name-taken' }, req.correlationId);
+            return;
+          }
           if (joined.player) {
             result.playerId = joined.player.id;
             world.auth.linkPlayer(result.email, result.playerId);
@@ -798,7 +814,8 @@ function friendlyError(code) {
     'nothing-contributed': 'You have not contributed that to this recipe.',
     'bad-tool': 'The shed did not recognize that tool.',
     'bad-color': 'Pick a color from the palette.',
-    'name-taken': 'That name is already a neighbor — try a variation!',
+    'name-taken':
+      'That name is already a neighbor — pick a different one, or sign in with your email to continue as your existing character.',
     'bad-nickname': 'Hmm, that name has characters we cannot show. Try again?',
     'not-a-producer': 'Take the honor-code pledge at your stall first! 🏪',
     'already-pledged': 'You already tend a stall — happy trading!',

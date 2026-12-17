@@ -36,19 +36,24 @@ test('sanitizePlayerName strips control chars and angle brackets, caps length', 
   assert.equal(sanitizePlayerName('a'.repeat(50)).length, 20);
 });
 
-test('uniquify: no two neighbors share a name', () => {
+test('taken names are refused, never suffixed', () => {
   const store = new PlayerStore();
   const a = store.identify(null, 'Maple');
   assert.equal(a.player.nickname, 'Maple');
-  const b = store.identify(null, 'maple'); // case-insensitive collision
-  assert.equal(b.player.nickname, 'Maple 2');
+  // Case-insensitive collision: refused with guidance, not "Maple 2".
+  const b = store.identify(null, 'maple');
+  assert.equal(b.error, 'name-taken');
+  assert.equal(b.player, undefined);
   const c = store.identify(null, 'Maple');
-  assert.equal(c.player.nickname, 'Maple 3');
+  assert.equal(c.error, 'name-taken');
+  // A genuinely free name still works.
   const d = store.identify(null, 'Maple 2');
-  assert.equal(d.player.nickname, 'Maple 2 2');
+  assert.equal(d.player.nickname, 'Maple 2');
   // Existing tokens keep their names.
   const again = store.identify(a.player.token, 'Whatever');
   assert.equal(again.player.nickname, 'Maple');
+  assert.equal(store.isNameTaken('MAPLE'), true);
+  assert.equal(store.isNameTaken('Sprout'), false);
 });
 
 test('byId and touch', () => {

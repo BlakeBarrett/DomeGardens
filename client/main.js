@@ -609,7 +609,9 @@ const ui = new UI({
       ui.toast(
         data.error === 'invalid-email'
           ? 'That email does not look quite right.'
-          : 'Hmm, could not send the link. Give it a minute and try again.'
+          : data.error === 'name-taken'
+            ? 'That name is already a neighbor — pick a different name, or use the email you signed up with before.'
+            : 'Hmm, could not send the link. Give it a minute and try again.'
       );
       return { ok: false };
     } catch {
@@ -700,9 +702,8 @@ function handleMessage(msg) {
       const wanted = state.sentNickname || state.savedNickname;
       if (wanted && msg.you.nickname !== wanted) {
         ui.toast(
-          `"${wanted}" was already a neighbor here — you're playing as "${msg.you.nickname}" as a guest. ` +
-            `If that's you, sign in (👤 Me → Email me a link) to return to your own character. 💛`,
-          10000
+          `Welcome back — you're playing as your account character "${msg.you.nickname}". 💛`,
+          6000
         );
       }
       state.sentNickname = null;
