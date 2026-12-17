@@ -4,3 +4,4 @@ coverage/
 *.log
 .DS_Store
 tools/llm-neighbor/.identity.json
+.admin-token

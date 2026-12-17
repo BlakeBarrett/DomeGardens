@@ -700,9 +700,9 @@ function handleMessage(msg) {
       const wanted = state.sentNickname || state.savedNickname;
       if (wanted && msg.you.nickname !== wanted) {
         ui.toast(
-          `"${wanted}" was already a neighbor here — you're playing as "${msg.you.nickname}". ` +
-            `Look for your name on the domes to find your home. 💛`,
-          9000
+          `"${wanted}" was already a neighbor here — you're playing as "${msg.you.nickname}" as a guest. ` +
+            `If that's you, sign in (👤 Me → Email me a link) to return to your own character. 💛`,
+          10000
         );
       }
       state.sentNickname = null;

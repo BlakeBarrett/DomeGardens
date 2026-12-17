@@ -243,6 +243,51 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
+  // --- admin (hidden unless ADMIN_TOKEN is configured) ------------------------
+  if (url.pathname.startsWith('/api/admin/')) {
+    const expected = process.env.ADMIN_TOKEN;
+    const got = req.headers['x-admin-token'] || url.searchParams.get('token');
+    if (!expected || got !== expected) {
+      sendJson(res, 404, { error: 'not found' }, req.correlationId);
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/api/admin/players') {
+      const players = [...world.players.byToken.values()].map((p) => ({
+        id: p.id,
+        nickname: p.nickname,
+        isBot: !!p.isBot,
+        isAgent: !!p.isAgent,
+        hasAccount: world.auth.emailFor(p.id) !== null,
+        hasPlot: !!world.plots.get(p.id),
+      }));
+      sendJson(res, 200, { players }, req.correlationId);
+      return;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/admin/delete-player') {
+      let body = '';
+      req.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > 4096) req.destroy();
+      });
+      req.on('end', () => {
+        try {
+          const { nickname } = JSON.parse(body || '{}');
+          const result = world.adminDeletePlayer(typeof nickname === 'string' ? nickname : '');
+          if (!result.ok) {
+            sendJson(res, 404, { error: result.code }, req.correlationId);
+            return;
+          }
+          log.info('admin deleted player', { playerId: result.id, nickname: result.nickname });
+          sendJson(res, 200, result, req.correlationId);
+        } catch {
+          sendJson(res, 400, { error: 'bad json' }, req.correlationId);
+        }
+      });
+      return;
+    }
+    sendJson(res, 404, { error: 'not found' }, req.correlationId);
+    return;
+  }
   // --- magic-link accounts -------------------------------------------------
   if (req.method === 'POST' && url.pathname === '/api/auth/request') {
     let body = '';

@@ -493,3 +493,31 @@ test('fishCatch: species logged to the story, rares announced', () => {
   w2.join({ nickname: 'Maple' });
   assert.deepEqual(w2.statsOf(1).fish, {});
 });
+
+test('adminDeletePlayer: removes the whole footprint, leaves others intact', () => {
+  const { world } = makeWorld();
+  const keeper = world.join({ nickname: 'Maple' }).player;
+  const dupe = world.join({ nickname: 'Maple 2' }).player; // guest-style dupe
+  world.inventoryOf(dupe.id).wheat = 5;
+  world.market.pledge(dupe.id);
+  world.market.list(dupe.id, 'wheat', 2);
+  world.auth.accounts.set('dupe@dev.co', { playerId: dupe.id, createdAt: 'now', sessions: ['s'] });
+
+  const res = world.adminDeletePlayer('Maple 2');
+  assert.equal(res.ok, true);
+  assert.equal(res.id, dupe.id);
+
+  // Gone: record, plot, basket, market, account link.
+  assert.equal(world.players.byId(dupe.id), null);
+  assert.equal(world.plotOf(dupe.id), null);
+  assert.equal(world.inventoryOf(dupe.id).wheat, 0, 'fresh basket for a ghost id');
+  assert.equal(world.market.balances.has(dupe.id), false);
+  assert.equal(world.market.producers.has(dupe.id), false);
+  assert.equal(world.market.listings.size, 0);
+  assert.equal(world.auth.accounts.get('dupe@dev.co').playerId, null);
+  assert.equal(world.joinedOrder.includes(dupe.id), false);
+
+  // The keeper is untouched.
+  assert.ok(world.plotOf(keeper.id));
+  assert.equal(world.adminDeletePlayer('Nobody').code, 'not-found');
+});

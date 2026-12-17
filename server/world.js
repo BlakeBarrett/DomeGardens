@@ -311,6 +311,51 @@ export class World extends EventEmitter {
     return null;
   }
 
+  /**
+   * Admin: remove a player and everything attached to them (plot, basket,
+   * shed, bushels, story, listings, orders involving them, account link).
+   * Exact nickname match — this is a scalpel, not a sweep.
+   */
+  adminDeletePlayer(nickname) {
+    let target = null;
+    let targetToken = null;
+    for (const [tok, p] of this.players.byToken) {
+      if (p.nickname === nickname) {
+        target = p;
+        targetToken = tok;
+        break;
+      }
+    }
+    if (!target) return { ok: false, code: 'not-found' };
+
+    this.players.byToken.delete(targetToken);
+    this.plots.delete(target.id);
+    this.inventories.delete(target.id);
+    this.items.delete(target.id);
+    this.stats.delete(target.id);
+    this.avatars.delete(target.id);
+    this.joinedOrder = this.joinedOrder.filter((id) => id !== target.id);
+
+    // Market footprint: balance, producer status, their listings, their orders.
+    this.market.balances.delete(target.id);
+    this.market.producers.delete(target.id);
+    for (const [id, l] of [...this.market.listings]) {
+      if (l.producerId === target.id) this.market.listings.delete(id);
+    }
+    for (const [id, o] of [...this.market.orders]) {
+      if (o.buyerId === target.id || o.producerId === target.id) this.market.orders.delete(id);
+    }
+
+    // Unlink any account that pointed at them (the account survives, inert).
+    for (const account of this.auth.accounts.values()) {
+      if (account.playerId === target.id) account.playerId = null;
+    }
+
+    this.persist?.appendAction({ type: 'adminDeletePlayer', playerId: target.id, nickname });
+    this.save();
+    return { ok: true, id: target.id, nickname };
+  }
+
   /** The shared shed: daily seed rations + free tool borrowing. */
   shedTake(player, item) {
     const items = this.itemsOf(player.id);
