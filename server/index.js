@@ -591,7 +591,9 @@ wss.on('connection', (ws) => {
           invitedBy,
         });
       }
-      if (res.error) return send({ t: MSG.ERROR, code: res.error, message: 'Nickname required.' });
+      if (res.error) {
+        return send({ t: MSG.ERROR, code: res.error, message: friendlyError(res.error) });
+      }
       player = res.player;
       ws.player = player;
       ws.joinedAt = Date.now();
