@@ -149,11 +149,13 @@ export class Bot {
         // never stops.
         let bestA = base;
         let bestC = -Infinity;
+        let straight = false;
         for (const off of [0, 0.4, -0.4, 0.85, -0.85, 1.3, -1.3]) {
           const a = base + off;
           const c = clearanceAt(a);
           if (c > 0.2) {
             bestA = a;
+            straight = off === 0;
             bestC = c;
             break; // first decent heading wins; straight is tried first
           }
@@ -172,6 +174,19 @@ export class Bot {
             }
           }
         }
+        // Commitment: a detour heading is held for ~1.2s. Without this,
+        // a wedge (a garden's plot and its dome are close enough that
+        // their obstacle circles overlap) makes the bot flip between two
+        // equally bad headings every tick — jittering in place instead
+        // of arcing free.
+        const nowMs = Date.now();
+        if (!straight && this.steerHold && nowMs < this.steerHold.until) {
+          bestA = this.steerHold.angle; // hold the arc; no jitter
+        } else if (!straight) {
+          this.steerHold = { until: nowMs + 1200, angle: bestA };
+        } else {
+          this.steerHold = null;
+        }
         this.pos.x += Math.cos(bestA) * step;
         this.pos.z += Math.sin(bestA) * step;
       }
@@ -179,6 +194,23 @@ export class Bot {
 
     if (now >= this.nextThinkAt && !this.goal) {
       this.think(now, events);
+    }
+
+    // Optional trace: BOT_TRACE=1 logs each bot's errand every couple of
+    // seconds — for debugging navigation in the field.
+    if (process.env.BOT_TRACE && this.goal) {
+      const t = Date.now();
+      if (!this._lastTrace || t - this._lastTrace > 2000) {
+        this._lastTrace = t;
+        console.error(
+          JSON.stringify({
+            bot: this.player.nickname,
+            pos: [+this.pos.x.toFixed(1), +this.pos.z.toFixed(1)],
+            goal: [+this.goal.x.toFixed(1), +this.goal.z.toFixed(1)],
+            dist: +Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z).toFixed(1),
+          })
+        );
+      }
     }
 
     // Push position into the world avatar.
@@ -192,6 +224,7 @@ export class Bot {
   }
 
   goTo(x, z, onArrive) {
+    this.steerHold = null; // a new errand gets fresh eyes
     // Never set foot inside an obstacle: aim for its edge instead.
     let gx = x;
     let gz = z;

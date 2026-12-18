@@ -237,3 +237,28 @@ test('a bot reaches the fishing bank without circling the shallows', () => {
   }
   assert.ok(arrived, `the bot stands at the bank (at ${av.x.toFixed(1)}, ${av.z.toFixed(1)})`);
 });
+
+test('a bot wedged between a garden and its dome arcs free', () => {
+  const { world } = makeWorld();
+  const roster = new BotRoster(world, 1);
+  const bot = roster.bots[0];
+  // A neighbor's plot sits at (10.6,-10.6) with its dome just beyond —
+  // the two obstacle circles overlap, so the lens between them is a
+  // wedge. Stand the bot inside it and send it somewhere past.
+  const visitor = world.join({ nickname: 'Neighbor' }).player;
+  const plot = world.plots.get(visitor.id);
+  plot.x = 10.6;
+  plot.z = -10.6;
+  bot.pos = { x: 12.6, z: -12.6 }; // inside both circles
+  bot._obs = null;
+  bot.goTo(20, -6, null);
+  const av = world.avatars.get(bot.player.id);
+  let t = Date.now();
+  let arrived = false;
+  for (let i = 0; i < 150 && !arrived; i++) {
+    t += 100;
+    roster.update(t, 0.1, []);
+    arrived = Math.hypot(av.x - 20, av.z + 6) < 1.2;
+  }
+  assert.ok(arrived, `the bot arcs out of the wedge (at ${av.x.toFixed(1)}, ${av.z.toFixed(1)})`);
+});
