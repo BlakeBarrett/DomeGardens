@@ -23,6 +23,7 @@ export const MSG = {
   HUNGRY: 'hungry', // { playerId, hungry } Hungriness update for one player
   DOME_ENTER_OK: 'domeEnterOk', // { ownerId } the server says: step on in
   FED: 'fed', // { fedUntil } feeding the fish made the shy ones closer
+  PLAYER_NOTE: 'playerNote', // { id, notes } new note left at a neighbor's garden
   PLOT_CHANGED: 'plotChanged', // { plot }
   COMMONS_CHANGED: 'commonsChanged', // { commons }
   RECIPES_CHANGED: 'recipesChanged', // { recipes, cookbook }
@@ -42,6 +43,7 @@ export const INTERACT_KINDS = [
   'withdraw', // { recipeId, crop, count } take your contribution back before cooking
   'cook', // { recipeId } start the cook when board is complete
   'gather', // join the feast at the table
+  'leaveNote', // { targetId, text } pin a note at a neighbor's garden
   'inviteDome', // { toId } invite a neighbor inside your dome
   'domeEnter', // { ownerId } ask to step inside someone's dome
   'paintDome', // { color } repaint your own dome (palette color hex)

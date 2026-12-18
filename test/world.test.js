@@ -710,3 +710,28 @@ test('standing in the pagoda during a feast seats you automatically', () => {
   assert.equal(world.statsOf(a.id).hungry, 0, 'the seated eater resets');
   assert.ok(world.statsOf(b.id).hungry > 0, 'the unseated keep creeping');
 });
+
+test('notes pinned at a neighbor\'s garden are small, kind, and capped', () => {
+  const { world, advance } = makeWorld();
+  const a = world.join({ nickname: 'Sage' }).player;
+  const b = world.join({ nickname: 'Fern' }).player;
+  assert.equal(world.interact(a, 'leaveNote', null, { targetId: b.id, text: '' }).code, 'note-empty');
+  assert.equal(
+    world.interact(a, 'leaveNote', null, { targetId: b.id, text: 'x'.repeat(141) }).code,
+    'note-too-long'
+  );
+  assert.ok(world.interact(a, 'leaveNote', null, { targetId: b.id, text: 'Tomatoes by the gate 🍅' }).ok);
+  assert.equal(world.interact(b, 'leaveNote', null, { targetId: a.id, text: 'thanks!' }).code, undefined);
+  // Six at a board, newest first.
+  for (let i = 0; i < 8; i++) {
+    advance(6000);
+    world.interact(a, 'leaveNote', null, { targetId: b.id, text: `note ${i}` });
+  }
+  const notes = world.notesOf(b.id);
+  assert.equal(notes.length, 6);
+  assert.equal(notes[0].text, 'note 7');
+  assert.equal(notes[0].byName, 'Sage');
+  // And they travel home in the welcome packet.
+  const seen = world.welcome(b).players.find((p) => p.id === b.id);
+  assert.equal(seen.notes.length, 6);
+});

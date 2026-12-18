@@ -932,6 +932,9 @@ function friendlyError(code) {
     'too-much': 'That is more than the recipe needs.',
     'crop-not-needed': 'That crop is not part of this recipe.',
     'bad-count': 'How many? A number, please.',
+    'note-empty': 'Write a few words first.',
+    'note-too-long': 'Keep the note to 140 characters — short and sweet.',
+    'note-too-soon': 'A breath between notes — try again in a moment.',
     'nickname-required': 'A nickname, first!',
     'no-seeds': 'No seeds for that — the shared shed has a daily ration! 🛖',
     'no-can': 'You need a watering can — borrow one at the shed. 🛖',
@@ -1055,6 +1058,14 @@ world.on('hungry', ({ playerId, hungry }) =>
   broadcast((c) => c.player?.id === playerId, { t: MSG.HUNGRY, playerId, hungry })
 );
 // Invited friends get waved in by whoever invited them.
+world.on('noteLeft', ({ targetId, authorName }) => {
+  const notes = world.notesOf(targetId);
+  broadcast(() => true, { t: MSG.PLAYER_NOTE, id: targetId, notes });
+  broadcast(
+    (c) => c.player?.id === targetId,
+    { t: MSG.NOTICE, key: 'toast.noteLeft', params: { who: authorName } }
+  );
+});
 world.on('seated', ({ playerId }) =>
   broadcast((c) => c.player?.id === playerId, { t: MSG.NOTICE, key: 'hint.seatTap' })
 );

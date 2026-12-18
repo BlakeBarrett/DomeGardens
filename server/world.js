@@ -880,9 +880,43 @@ export class World extends EventEmitter {
           return { ok: true, ownerId: owner.id };
         return { ok: false, code: 'not-invited' };
       }
+      case 'leaveNote': {
+        // A paper note pinned at a neighbor's garden. Small, kind, rare:
+        // 140 characters, six per board, and a breath between visits.
+        const target = this.players.byId(Number(payload.targetId));
+        if (!target) return { ok: false, code: 'no-neighbor' };
+        const text = String(payload.text ?? '').replace(/[\r\t]+/g, ' ').trim();
+        if (!text) return { ok: false, code: 'note-empty' };
+        if (text.length > 140) return { ok: false, code: 'note-too-long' };
+        this.noteAt = this.noteAt || new Map();
+        const last = this.noteAt.get(player.id) || 0;
+        if (this.now() - last < 5000) return { ok: false, code: 'note-too-soon' };
+        target.notes = Array.isArray(target.notes) ? target.notes : [];
+        target.notes.unshift({
+          by: player.id,
+          byName: player.nickname,
+          text,
+          at: this.now(),
+        });
+        if (target.notes.length > 6) target.notes.length = 6;
+        this.noteAt.set(player.id, this.now());
+        this.emit('noteLeft', { targetId: target.id, authorName: player.nickname });
+        this.persist?.appendAction({
+          type: 'leaveNote',
+          playerId: player.id,
+          targetId: target.id,
+        });
+        return { ok: true };
+      }
       default:
         return { ok: false, code: 'unknown-kind' };
     }
+  }
+
+  /** The notes pinned at a neighbor's garden, newest first. */
+  notesOf(playerId) {
+    const p = this.players.byId(playerId);
+    return Array.isArray(p?.notes) ? p.notes : [];
   }
 
   /**
@@ -962,6 +996,7 @@ export class World extends EventEmitter {
           bodyColor: p?.bodyColor || null,
           skinTone: p?.skinTone || null,
           stats: this.publicStats(id),
+          notes: this.notesOf(id),
           x: av.x,
           z: av.z,
           rot: av.rot,

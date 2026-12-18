@@ -47,6 +47,8 @@ export class UI {
     this.shedStash = {}; // seeds neighbors stocked in the shed
     this.playerStats = new Map(); // id -> public story summary
     this.playerPronouns = new Map(); // id -> pronouns
+    this.playerNotes = new Map(); // id -> notes pinned at their garden
+    this.noteTarget = null; // whose garden the note sheet is aimed at
     this.neighborTarget = null; // id shown in the neighbor card
     this.dmPeer = null; // id of the current whisper
     this.dmLog = new Map(); // id -> [{ who: 'me'|'them', text }]
@@ -318,6 +320,22 @@ export class UI {
         this.playerNames.get(this.neighborTarget) || t('common.aNeighbor')
       );
     });
+    $('neighbor-note-leave').addEventListener('click', () => {
+      if (this.neighborTarget == null) return;
+      this.openNote(this.neighborTarget);
+    });
+    $('note-save').addEventListener('click', () => {
+      const text = $('note-text').value.trim();
+      if (!text) {
+        this.toast(t('note.empty'));
+        return;
+      }
+      const name = this.playerNames.get(this.noteTarget) || t('common.aNeighbor');
+      this.h.onLeaveNote?.(this.noteTarget, text);
+      $('note-text').value = '';
+      this.closeSheet($('note-panel'));
+      this.toast(t('note.left', { name }), 5000);
+    });
     $('pier-cast').addEventListener('click', () => {
       this.closeSheet($('pier-panel'));
       this.h.onPierCast?.(this.pierSpot);
@@ -438,7 +456,39 @@ export class UI {
     $('neighbor-gift').textContent = t('neighbor.gift');
     $('neighbor-invite').textContent = t('neighbor.invite');
     $('neighbor-whisper').textContent = t('neighbor.whisper');
+    $('neighbor-note-leave').textContent = t('neighbor.leaveNote');
+    const esc = (v) =>
+      String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const notes = this.playerNotes.get(id) || [];
+    const board = $('neighbor-notes');
+    board.hidden = notes.length === 0;
+    board.innerHTML = notes
+      .map(
+        (n) =>
+          `<div class="note-card"><span class="note-text">${esc(n.text)}</span>` +
+          `<span class="note-by">— ${esc(n.byName || t('common.aNeighbor'))}</span></div>`
+      )
+      .join('');
     this.openSheet('neighbor-panel');
+  }
+
+  /** The paper sheet: leave a note at a neighbor's garden. */
+  openNote(id) {
+    this.noteTarget = id;
+    const name = this.playerNames.get(id) || t('common.aNeighbor');
+    $('note-title').textContent = t('note.title', { name });
+    $('note-hint').textContent = t('note.hint');
+    $('note-save').textContent = t('note.save');
+    $('note-text').value = '';
+    this.openSheet('note-panel');
+    $('note-text').focus();
+  }
+
+  setPlayerNotes(id, notes) {
+    this.playerNotes.set(id, Array.isArray(notes) ? notes : []);
+    if (!$('neighbor-panel').hidden && this.neighborTarget === id) {
+      this.openNeighbor(id, this.playerNames.get(id));
+    }
   }
 
   /** Refresh cooking progress bars without touching anything else. */

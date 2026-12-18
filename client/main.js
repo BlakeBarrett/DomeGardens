@@ -629,6 +629,8 @@ function showEmote(id, kind) {
 const plots = new Map(); // ownerId -> plot data (mirrored from server)
 const plotGroups = new Map(); // ownerId -> mesh group
 const domes = new Map(); // ownerId -> dome mesh
+const domeTags = new Map(); // ownerId -> floating name sprite
+const plotOwnerNames = new Map(); // ownerId -> nickname (who lives where)
 const interiors = new Map(); // ownerId -> hidden room inside the dome
 
 /** Step inside a dome (yours, or one you were invited to). */
@@ -732,11 +734,6 @@ function markMyDome() {
   dome.add(flag);
   dome.userData.flag = flag;
 
-  const tag = nameSprite(`${state.me.nickname} (${t('common.you')})`);
-  tag.position.y = 5.3;
-  tag.scale.set(3.6, 0.9, 1);
-  dome.add(tag);
-
   // Small wooden sign at the plot edge.
   const signPost = new THREE.Mesh(
     new THREE.CylinderGeometry(0.05, 0.05, 0.9, 5),
@@ -750,6 +747,31 @@ function markMyDome() {
     sign.position.set(0, 1.3, 2.3);
     sign.scale.set(2.2, 0.55, 1);
     plotGroup.add(sign);
+  }
+  refreshDomeTags();
+}
+
+/**
+ * Every dome wears its owner's name: a floating chip neighbors can read
+ * from across the plaza — and tap to open that neighbor's card.
+ */
+function refreshDomeTags() {
+  for (const [ownerId, dome] of domes) {
+    const name = plotOwnerNames.get(ownerId);
+    if (!name) continue;
+    const mine = state.me && ownerId === state.me.id;
+    const want = mine ? `${name} (${t('common.you')})` : name;
+    const existing = domeTags.get(ownerId);
+    if (existing && existing.userData.text === want) continue;
+    if (existing) dome.remove(existing);
+    const tag = nameSprite(want);
+    tag.position.y = 5.3;
+    tag.scale.set(3.6, 0.9, 1);
+    tag.userData.isTarget = 'neighborplate';
+    tag.userData.ownerId = ownerId;
+    tag.userData.text = want;
+    dome.add(tag);
+    domeTags.set(ownerId, tag);
   }
 }
 
@@ -815,6 +837,8 @@ const ui = new UI({
   onRequestDome: (ownerId) =>
     net.send({ t: MSG.INTERACT, kind: 'domeEnter', payload: { ownerId } }),
   onDm: (peerId, text) => net.send({ t: MSG.CHAT, text, toId: peerId }),
+  onLeaveNote: (targetId, text) =>
+    net.send({ t: MSG.INTERACT, kind: 'leaveNote', payload: { targetId, text } }),
   onPierCast: (spot) => startFishing(spot),
 });
 
@@ -915,7 +939,9 @@ function handleMessage(msg) {
       for (const plot of msg.plots) addPlot(plot);
       for (const p of msg.players) {
         ui.playerNames.set(p.id, p.nickname);
+        plotOwnerNames.set(p.id, p.nickname);
         ui.setPlayerStats(p.id, p.stats);
+        ui.setPlayerNotes(p.id, p.notes);
         ui.setPlayerPronouns(p.id, p.pronouns);
         if (!avatars.has(p.id))
           createAvatar(p.id, p.nickname, p.x, p.z, p.rot, {
@@ -924,6 +950,7 @@ function handleMessage(msg) {
             skinTone: p.skinTone,
           });
       }
+      refreshDomeTags();
       ui.me = state.me;
       ui.setMe(state.me.id);
       ui.setInventory(state.me.inventory);
@@ -970,7 +997,9 @@ function handleMessage(msg) {
     case MSG.PLAYER_JOINED: {
       const p = msg.player;
       ui.playerNames.set(p.id, p.nickname);
+      plotOwnerNames.set(p.id, p.nickname);
       ui.setPlayerStats(p.id, p.stats);
+      ui.setPlayerNotes(p.id, p.notes);
       ui.setPlayerPronouns(p.id, p.pronouns);
       if (!avatars.has(p.id))
         createAvatar(p.id, p.nickname, p.x, p.z, p.rot, {
@@ -978,12 +1007,19 @@ function handleMessage(msg) {
           bodyColor: p.bodyColor,
           skinTone: p.skinTone,
         });
+      refreshDomeTags();
+      break;
+    }
+    case MSG.PLAYER_NOTE: {
+      ui.setPlayerNotes(msg.id, msg.notes);
       break;
     }
     case MSG.PLAYER_PROFILE: {
       applyAvatarProfile(msg.id, msg);
       ui.playerNames.set(msg.id, msg.nickname ?? ui.playerNames.get(msg.id));
+      plotOwnerNames.set(msg.id, ui.playerNames.get(msg.id));
       ui.setPlayerPronouns(msg.id, msg.pronouns);
+      refreshDomeTags();
       if (state.me && msg.id === state.me.id) {
         Object.assign(state.me, {
           nickname: msg.nickname ?? state.me.nickname,
@@ -1219,6 +1255,11 @@ input.onTap = (clientX, clientY) => {
     let obj = buildingHit.object;
     while (obj && !obj.userData.isTarget) obj = obj.parent;
     const kind = obj?.userData.isTarget;
+    // A nameplate answers from anywhere: it's a signpost, not a doorknob.
+    if (kind === 'neighborplate') {
+      ui.openNeighbor(obj.userData.ownerId, plotOwnerNames.get(obj.userData.ownerId));
+      return;
+    }
     // Inside a room the avatar parks outside the dome: the room answers
     // taps regardless of where the body stands.
     if (kind === 'room') {

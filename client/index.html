@@ -261,10 +261,23 @@
       <h2 id="neighbor-title">Neighbor</h2>
       <p id="neighbor-identity" class="identity-line"></p>
       <div id="neighbor-stats" class="story-stats"></div>
+      <div id="neighbor-notes" class="note-board" hidden></div>
       <div class="contribute-row">
         <button id="neighbor-gift"></button>
         <button id="neighbor-invite"></button>
         <button id="neighbor-whisper"></button>
+        <button id="neighbor-note-leave"></button>
+      </div>
+      <button class="close-sheet" data-i18n="common.close">Close</button>
+    </div>
+
+    <!-- leaving a note at a neighbor's garden -->
+    <div id="note-panel" class="sheet" hidden>
+      <h2 id="note-title">Leave a note</h2>
+      <p class="identity-line" id="note-hint"></p>
+      <textarea id="note-text" maxlength="140" rows="3"></textarea>
+      <div class="contribute-row">
+        <button id="note-save"></button>
       </div>
       <button class="close-sheet" data-i18n="common.close">Close</button>
     </div>

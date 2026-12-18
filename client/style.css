@@ -1261,3 +1261,37 @@ body.compact #walkpad-label {
 .hunger-chip {
   border-color: var(--gold);
 }
+
+/* --- garden notes ------------------------------------------------------ */
+.note-board {
+  margin: 10px 0 4px;
+  display: grid;
+  gap: 6px;
+}
+.note-card {
+  background: rgba(255, 248, 236, 0.82);
+  border: 1px solid rgba(233, 196, 106, 0.6);
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 0.85rem;
+  color: #3c4433;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.note-by {
+  font-size: 0.72rem;
+  color: #7d8471;
+  align-self: flex-end;
+}
+#note-text {
+  width: 100%;
+  font: inherit;
+  border-radius: 8px;
+  border: 1px solid rgba(31, 122, 112, 0.35);
+  padding: 8px;
+  background: rgba(255, 252, 244, 0.92);
+  color: #3c4433;
+  resize: vertical;
+  box-sizing: border-box;
+}
