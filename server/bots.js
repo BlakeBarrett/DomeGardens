@@ -433,6 +433,65 @@ export class BotRoster {
     });
   }
 
+  /**
+   * "Where is X's dome?" — a neighbor who actually knows the village.
+   * Questions get real answers; everything else falls through to the
+   * chatty-neighbor layer.
+   */
+  answerQuestion(player, text) {
+    const low = ` ${text.toLowerCase()} `;
+    const asked =
+      text.includes('?') || /\b(where|find|looking|lost|show me)\b/.test(low);
+    if (!asked) return null;
+    // Names are matched generously: "Vera" finds "Vera10074", "mar" finds
+    // "Marigold" — a neighbor asking for directions means what they say.
+    const userWords = low.split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+    let named = null;
+    for (const p of this.world.players.byToken.values()) {
+      const words = p.nickname.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+      const hit =
+        words.length > 0 &&
+        words.some((w) => userWords.some((u) => w.startsWith(u) || u.startsWith(w)));
+      if (hit) {
+        named = p;
+        break;
+      }
+    }
+    if (!named) {
+      return { key: 'bot.whoAsked', text: "I'm not sure who you mean — try a neighbor's name? 💛" };
+    }
+    if (named.id === player.id) {
+      return {
+        key: 'bot.whereYou',
+        text: 'Your dome flies the gold flag — your nameplate says (you)! 💛',
+      };
+    }
+    const plot = this.world.plotOf(named.id);
+    if (!plot) {
+      return { key: 'bot.whoAsked', text: `${named.nickname} doesn't have a garden yet 💛` };
+    }
+    const r = Math.hypot(plot.x, plot.z);
+    if (r < 20) {
+      return {
+        key: 'bot.whereIsInner',
+        params: { name: named.nickname },
+        text: `${named.nickname}'s dome is on the inner ring, near the plaza — look for their nameplate above it! 💛`,
+      };
+    }
+    if (r < 30) {
+      return {
+        key: 'bot.whereIsMiddle',
+        params: { name: named.nickname },
+        text: `${named.nickname}'s dome is on the middle ring — look for their nameplate above it! 💛`,
+      };
+    }
+    return {
+      key: 'bot.whereIsOuter',
+      params: { name: named.nickname },
+      text: `${named.nickname}'s dome is on the outer ring, past the hills — look for their nameplate above it! 💛`,
+    };
+  }
+
   /** A human said something: a neighbor answers, like a real one would. */
   noteChat(player, text) {
     const now = Date.now();
@@ -444,7 +503,16 @@ export class BotRoster {
     const low = text.toLowerCase();
     const crop = CROP_IDS.find((c) => low.includes(c) || low.includes(`${c}s`));
     let event;
-    if (crop) {
+    const answer = this.answerQuestion(player, text);
+    if (answer) {
+      event = {
+        type: 'botChat',
+        nickname: free.player.nickname,
+        key: answer.key,
+        params: answer.params || {},
+        text: answer.text,
+      };
+    } else if (crop) {
       event = {
         type: 'botChat',
         nickname: free.player.nickname,
@@ -483,7 +551,10 @@ export class BotRoster {
     const low = text.toLowerCase();
     const crop = CROP_IDS.find((c) => low.includes(c) || low.includes(`${c}s`));
     let event;
-    if (crop) {
+    const answer = this.answerQuestion(target, text);
+    if (answer) {
+      event = { key: answer.key, params: answer.params || {}, text: answer.text };
+    } else if (crop) {
       event = {
         key: 'bot.cropYes',
         params: { crop },

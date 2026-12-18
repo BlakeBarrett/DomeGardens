@@ -600,6 +600,18 @@ export class UI {
       chip.textContent = t('inv.fish', { n: fishN });
       bar.appendChild(chip);
     }
+    const soupN = this.inventory?.soup || 0;
+    if (soupN > 0) {
+      const chip = document.createElement('button');
+      chip.className = 'inv-chip soup-chip';
+      chip.textContent = t('inv.soup', { n: soupN });
+      chip.title = t('hud.soupHint');
+      chip.addEventListener('click', () => {
+        this.h.onInteract('eatSoup');
+        this.toast(t('toast.soupEaten'), 4000);
+      });
+      bar.appendChild(chip);
+    }
     if (bar.children.length <= 2) {
       const chip = document.createElement('span');
       chip.className = 'inv-chip';
@@ -983,6 +995,32 @@ export class UI {
     list.innerHTML = '';
     const items = this.items || { seeds: {}, tools: {} };
     let any = false;
+    const doorBtn = (gift) => {
+      const door = document.createElement('button');
+      door.className = 'door-btn';
+      door.textContent = t('gift.door');
+      door.title = t('gift.doorHint');
+      door.addEventListener('click', () => {
+        this.h.onInteract('leaveGift', { toId: targetId, gift, count: 1 });
+        this.toast(t('gift.doorLeft', { name: targetName }), 5000);
+      });
+      return door;
+    };
+    const soupN = this.inventory?.soup || 0;
+    if (soupN > 0) {
+      any = true;
+      const row = document.createElement('div');
+      row.className = 'commons-row';
+      row.innerHTML = `🍲 ${cropName('soup')} ×${soupN}`;
+      const btn = document.createElement('button');
+      btn.textContent = t('gift.one');
+      btn.addEventListener('click', () =>
+        this.h.onInteract('gift', { toId: targetId, gift: { type: 'crop', crop: 'soup' }, count: 1 })
+      );
+      row.appendChild(btn);
+      row.appendChild(doorBtn({ type: 'crop', crop: 'soup' }));
+      list.appendChild(row);
+    }
     for (const crop of CROP_IDS) {
       const n = this.inventory?.[crop] || 0;
       if (n > 0) {
@@ -996,6 +1034,7 @@ export class UI {
           this.h.onInteract('gift', { toId: targetId, gift: { type: 'crop', crop }, count: 1 })
         );
         row.appendChild(btn);
+        row.appendChild(doorBtn({ type: 'crop', crop }));
         list.appendChild(row);
       }
       const s = items.seeds?.[crop] || 0;
@@ -1014,6 +1053,7 @@ export class UI {
           })
         );
         row.appendChild(btn);
+        row.appendChild(doorBtn({ type: 'seed', crop }));
         list.appendChild(row);
       }
     }
@@ -1033,6 +1073,7 @@ export class UI {
           this.h.onInteract('gift', { toId: targetId, gift: { type: 'tool', tool }, count: 1 })
         );
         row.appendChild(btn);
+        row.appendChild(doorBtn({ type: 'tool', tool }));
         list.appendChild(row);
       }
     }

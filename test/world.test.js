@@ -784,3 +784,60 @@ test('an older crowded layout is re-spaced on load', () => {
   const pb = w2.plotOf(b.id);
   assert.ok(Math.hypot(pa.x - pb.x, pa.z - pb.z) > 10, 'old overlaps are re-spaced');
 });
+
+test('a gift left at the door waits for the neighbor to wander back in', () => {
+  const { world } = makeWorld();
+  const giver = world.join({ nickname: 'Blake' }).player;
+  const grace = world.join({ nickname: 'Grace' }).player;
+  world.inventoryOf(grace.id).soup = 2;
+  const delivered = [];
+  world.on('giftDelivered', (e) => delivered.push(e));
+  // Grace leaves soup for… well, Blake leaves soup FOR Grace.
+  world.inventoryOf(grace.id).soup = 1;
+  const res = world.interact(grace, 'leaveGift', null, {
+    toId: giver.id,
+    gift: { type: 'crop', crop: 'soup' },
+    count: 1,
+  });
+  assert.ok(res.ok);
+  assert.equal(world.inventoryOf(grace.id).soup, 0, 'the bowl leaves the giver');
+  // Blake wanders out and back in: the gift is in the basket, with a hello.
+  world.avatars.delete(giver.id);
+  const back = world.join({ token: giver.token, nickname: 'Blake' });
+  assert.equal(back.created, false);
+  assert.equal(world.inventoryOf(giver.id).soup, 1, 'soup waits at the door');
+  assert.equal(delivered.length, 1);
+  assert.deepEqual(delivered[0].fromNames, ['Grace']);
+  // Three at a time — the doorstep stays cozy.
+  for (let i = 0; i < 3; i++) {
+    world.inventoryOf(grace.id).tomato = 1;
+    assert.ok(world.interact(grace, 'leaveGift', null, { toId: giver.id, gift: { type: 'crop', crop: 'tomato' }, count: 1 }).ok);
+  }
+  world.inventoryOf(grace.id).tomato = 1;
+  assert.equal(
+    world.interact(grace, 'leaveGift', null, { toId: giver.id, gift: { type: 'crop', crop: 'tomato' }, count: 1 }).code,
+    'door-full'
+  );
+});
+
+test('a bowl of feast soup eases hungriness a little', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Sage' }).player;
+  assert.equal(world.interact(a, 'eatSoup').code, 'eat-no-soup');
+  world.inventoryOf(a.id).soup = 2;
+  world.statsOf(a.id).hungry = 6;
+  assert.ok(world.interact(a, 'eatSoup').ok);
+  assert.equal(world.inventoryOf(a.id).soup, 1, 'one bowl spent');
+  assert.equal(world.statsOf(a.id).hungry, 2, 'and the hunger eases');
+});
+
+test('the welcome roster knows neighbors who are offline', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  const b = world.join({ nickname: 'Juniper' }).player;
+  world.avatars.delete(b.id); // Juniper logs off
+  const w = world.welcome(a);
+  const seen = w.roster.find((p) => p.id === b.id);
+  assert.ok(seen, 'the roster remembers offline neighbors');
+  assert.equal(seen.nickname, 'Juniper');
+});

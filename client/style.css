@@ -1295,3 +1295,18 @@ body.compact #walkpad-label {
   resize: vertical;
   box-sizing: border-box;
 }
+
+/* --- door gifts + soup --------------------------------------------------- */
+.door-btn {
+  font-size: 0.8rem;
+  padding: 2px 7px;
+  border-radius: 8px;
+}
+.soup-chip {
+  cursor: pointer;
+  border: 1px solid rgba(233, 196, 106, 0.8);
+  font: inherit;
+}
+.soup-chip:hover {
+  background: rgba(233, 196, 106, 0.25);
+}

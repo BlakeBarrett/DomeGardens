@@ -252,6 +252,18 @@ export class World extends EventEmitter {
       // …and the market welcomes them with a few bushels to trade with.
       this.market.grantWelcome(player.id);
     }
+
+    // Gifts left at the door are waiting in the basket the moment a
+    // neighbor wanders back in.
+    if (!created && Array.isArray(player.gifts) && player.gifts.length) {
+      const waiting = player.gifts;
+      player.gifts = [];
+      for (const g of waiting) this.applyGift(player.id, g.gift, g.count);
+      this.emit('giftDelivered', {
+        playerId: player.id,
+        fromNames: waiting.map((g) => g.fromName),
+      });
+    }
     if (!this.items.has(player.id)) this.items.set(player.id, makeItems());
     const items = this.items.get(player.id);
     // Pre-shed neighbors (or anyone who somehow ended up with nothing) get a
@@ -349,10 +361,14 @@ export class World extends EventEmitter {
         this.market.earn(contributorId, 'feastShare');
         this.statsOf(contributorId).meals.push(feast.name);
       }
-      // Everyone who took a seat at the table eats: hungriness resets.
+      // Everyone who took a seat at the table eats: hungriness resets —
+      // and the pot leaves a bowl or two to take home.
       for (const id of this.feastGathered) {
         this.statsOf(id).hungry = 0;
         this.emit('hungry', { playerId: id, hungry: 0 });
+        const inv = this.inventoryOf(id);
+        inv.soup = Math.min((inv.soup || 0) + 1, 3);
+        this.emit('inventory', { playerId: id, inventory: inv });
         const who = this.players.byId(id)?.nickname;
         if (who)
           this.emit('notice', {
@@ -515,35 +531,52 @@ export class World extends EventEmitter {
   }
 
   /** Gift an item (crop, seed, or tool) to a neighbor. */
+  /** Take a gift out of the giver's basket — the shared rules for every
+   *  kind of giving, now or later. */
+  consumeForGift(player, gift, count) {
+    const mine = this.itemsOf(player.id);
+    const inv = this.inventoryOf(player.id);
+    if (gift?.type === 'crop') {
+      if ((inv[gift.crop] || 0) < count) return { ok: false, code: 'not-enough' };
+      inv[gift.crop] -= count;
+      this.emit('inventory', { playerId: player.id, inventory: inv });
+    } else if (gift?.type === 'seed') {
+      if ((mine.seeds[gift.crop] || 0) < count) return { ok: false, code: 'not-enough' };
+      mine.seeds[gift.crop] -= count;
+      this.emit('itemsChanged', { playerId: player.id, items: itemsSnapshot(mine) });
+    } else if (gift?.type === 'tool') {
+      if ((mine.tools[gift.tool] || 0) < count) return { ok: false, code: 'not-enough' };
+      mine.tools[gift.tool] -= count;
+      this.emit('itemsChanged', { playerId: player.id, items: itemsSnapshot(mine) });
+    } else {
+      return { ok: false, code: 'bad-gift' };
+    }
+    return { ok: true };
+  }
+
+  /** Hand a gift over to a neighbor's basket, wherever they are. */
+  applyGift(toId, gift, count) {
+    const theirsItems = this.itemsOf(toId);
+    const theirsInv = this.inventoryOf(toId);
+    if (gift.type === 'crop') {
+      theirsInv[gift.crop] = (theirsInv[gift.crop] || 0) + count;
+      this.emit('inventoryFor', { playerId: toId, inventory: theirsInv });
+    } else if (gift.type === 'seed') {
+      gainSeed(theirsItems, gift.crop, count);
+      this.emit('itemsFor', { playerId: toId, items: itemsSnapshot(theirsItems) });
+    } else if (gift.type === 'tool') {
+      for (let i = 0; i < count; i++) gainTool(theirsItems, gift.tool);
+      this.emit('itemsFor', { playerId: toId, items: itemsSnapshot(theirsItems) });
+    }
+  }
+
   giftItem(player, toId, gift, count = 1) {
     if (!this.plots.has(Number(toId))) return { ok: false, code: 'no-neighbor' };
     if (!Number.isInteger(count) || count < 1 || count > 10)
       return { ok: false, code: 'bad-count' };
-    const mine = this.itemsOf(player.id);
-    const inv = this.inventoryOf(player.id);
-    const theirsItems = this.itemsOf(Number(toId));
-    const theirsInv = this.inventoryOf(Number(toId));
-    if (gift.type === 'crop') {
-      if ((inv[gift.crop] || 0) < count) return { ok: false, code: 'not-enough' };
-      inv[gift.crop] -= count;
-      theirsInv[gift.crop] = (theirsInv[gift.crop] || 0) + count;
-      this.emit('inventory', { playerId: player.id, inventory: inv });
-      this.emit('inventoryFor', { playerId: Number(toId), inventory: theirsInv });
-    } else if (gift.type === 'seed') {
-      if ((mine.seeds[gift.crop] || 0) < count) return { ok: false, code: 'not-enough' };
-      mine.seeds[gift.crop] -= count;
-      gainSeed(theirsItems, gift.crop, count);
-      this.emit('itemsChanged', { playerId: player.id, items: itemsSnapshot(mine) });
-      this.emit('itemsFor', { playerId: Number(toId), items: itemsSnapshot(theirsItems) });
-    } else if (gift.type === 'tool') {
-      if ((mine.tools[gift.tool] || 0) < count) return { ok: false, code: 'not-enough' };
-      mine.tools[gift.tool] -= count;
-      for (let i = 0; i < count; i++) gainTool(theirsItems, gift.tool);
-      this.emit('itemsChanged', { playerId: player.id, items: itemsSnapshot(mine) });
-      this.emit('itemsFor', { playerId: Number(toId), items: itemsSnapshot(theirsItems) });
-    } else {
-      return { ok: false, code: 'bad-gift' };
-    }
+    const cons = this.consumeForGift(player, gift, count);
+    if (!cons.ok) return cons;
+    this.applyGift(Number(toId), gift, count);
     // Notices carry key+params so clients can translate; text is the fallback.
     const who = player.nickname;
     if (gift.type === 'tool') {
@@ -921,6 +954,42 @@ export class World extends EventEmitter {
         });
         return { ok: true };
       }
+      case 'leaveGift': {
+        // A gift left at the door: it waits in their basket until they
+        // wander back in. Three at a time — the doorstep stays cozy.
+        const toId = Number(payload.toId);
+        if (!this.plots.has(toId)) return { ok: false, code: 'no-neighbor' };
+        const { gift, count = 1 } = payload;
+        if (!Number.isInteger(count) || count < 1 || count > 3)
+          return { ok: false, code: 'bad-count' };
+        const target = this.players.byId(toId);
+        target.gifts = Array.isArray(target.gifts) ? target.gifts : [];
+        if (target.gifts.length >= 3) return { ok: false, code: 'door-full' };
+        const cons = this.consumeForGift(player, gift, count);
+        if (!cons.ok) return cons;
+        target.gifts.push({ fromId: player.id, fromName: player.nickname, gift, count, at: now });
+        this.market.earn(player.id, 'gift', count);
+        this.recordHelp(player.id, toId, count);
+        this.persist?.appendAction({
+          type: 'leaveGift',
+          playerId: player.id,
+          toId,
+          gift,
+          count,
+        });
+        return { ok: true };
+      }
+      case 'eatSoup': {
+        // A bowl of feast leftovers, eaten straight from the basket.
+        const inv = this.inventoryOf(player.id);
+        if ((inv.soup || 0) < 1) return { ok: false, code: 'eat-no-soup' };
+        inv.soup -= 1;
+        const stats = this.statsOf(player.id);
+        stats.hungry = Math.max(0, stats.hungry - 4);
+        this.emit('inventory', { playerId: player.id, inventory: inv });
+        this.emit('hungry', { playerId: player.id, hungry: stats.hungry });
+        return { ok: true };
+      }
       default:
         return { ok: false, code: 'unknown-kind' };
     }
@@ -998,6 +1067,11 @@ export class World extends EventEmitter {
         cookbook: this.recipes.cookbook,
       },
       plots: [...this.plots.values()],
+      roster: [...this.players.byToken.values()].map((p) => ({
+        id: p.id,
+        nickname: p.nickname,
+        pronouns: p.pronouns || null,
+      })),
       growthScale: getGrowthScale(),
       market: this.marketStateFor(player),
       players: [...this.avatars.entries()].map(([id, av]) => {

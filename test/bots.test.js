@@ -89,3 +89,19 @@ test('returning neighbors get a hello back, not a welcome', () => {
   assert.ok(hi);
   assert.equal(hi.key, 'bot.helloBack');
 });
+
+test('a neighbor asked where a dome is gets real directions', () => {
+  const { world } = makeWorld();
+  const asker = world.join({ nickname: 'Michael' }).player;
+  const host = world.join({ nickname: 'Blake' }).player;
+  const roster = new BotRoster(world, 1);
+  roster.noteChat(asker, "hey where is Blake's dome?");
+  const events = roster.update(Date.now() + 6000, 0.1, [asker]);
+  const answer = events.find((e) => e.key && e.key.startsWith('bot.where'));
+  assert.ok(answer, 'an answer that is actually about directions');
+  assert.ok(answer.text.includes('Blake'));
+  const plot = world.plotOf(host.id);
+  const r = Math.hypot(plot.x, plot.z);
+  const expected = r < 20 ? 'bot.whereIsInner' : r < 30 ? 'bot.whereIsMiddle' : 'bot.whereIsOuter';
+  assert.equal(answer.key, expected);
+});

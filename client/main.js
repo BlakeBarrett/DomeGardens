@@ -674,6 +674,10 @@ function addPlot(plot) {
   plotGroups.set(plot.ownerId, g);
   if (!domes.has(plot.ownerId)) {
     const dome = createDomeHouse(3.4);
+    // Every dome wears its owner's tint — a landmark from across the
+    // plaza, warm and never the same twice.
+    dome.userData.defaultColor = ownerTint(plot.ownerId);
+    addDomeFlag(dome, plot.ownerId);
     const dx = plot.x * 1.38;
     const dz = plot.z * 1.38;
     dome.position.set(dx, 0, dz);
@@ -710,17 +714,21 @@ function applyDomeStyleFor(plot) {
   applyDomeStyle(dome, plot.dome || {});
 }
 
-/** Gold flag + name over my dome, and a sign at my plot, so "which dome is
- *  mine?" has an obvious answer. */
-function markMyDome() {
-  if (!state.me) return;
-  const dome = domes.get(state.me.id);
-  const plot = plots.get(state.me.id);
-  if (!dome || dome.userData.marked || !plot) return;
-  dome.userData.marked = true;
+// Warm, cozy tints — never purple, never black (see the palette memory).
+const DOME_TINT_HUES = [28, 45, 95, 140, 175, 200, 12, 60];
+function ownerTint(ownerId) {
+  let h = 0;
+  for (const ch of String(ownerId)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const hue = DOME_TINT_HUES[h % DOME_TINT_HUES.length];
+  const sat = 30 + (h % 3) * 5;
+  const light = 84 + (h % 4);
+  return new THREE.Color().setHSL(hue / 360, sat / 100, light / 100).getHex();
+}
 
-  // Pole rises clear of the shell (its top sits at ~4.4 for a 3.4 dome);
-  // a flag buried in the roofline reads as a stray edge, so it flies high.
+/** Every dome flies a flag: gold for mine, the owner's tint for theirs —
+ *  a landmark you can spot from the far side of the plaza. */
+function addDomeFlag(dome, ownerId) {
+  const mine = state.me && ownerId === state.me.id;
   const pole = new THREE.Mesh(
     new THREE.CylinderGeometry(0.05, 0.05, 2.4, 5),
     new THREE.MeshLambertMaterial({ color: 0xa9744f })
@@ -729,11 +737,26 @@ function markMyDome() {
   dome.add(pole);
   const flag = new THREE.Mesh(
     new THREE.PlaneGeometry(1.2, 0.65),
-    new THREE.MeshBasicMaterial({ color: 0xe9c46a, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({
+      color: mine ? 0xe9c46a : dome.userData.defaultColor,
+      side: THREE.DoubleSide,
+    })
   );
   flag.position.set(0.62, 5.9, 0);
   dome.add(flag);
   dome.userData.flag = flag;
+}
+
+/** Gold flag + name over my dome, and a sign at my plot, so "which dome is
+ *  mine?" has an obvious answer. */
+function markMyDome() {
+  if (!state.me) return;
+  const dome = domes.get(state.me.id);
+  const plot = plots.get(state.me.id);
+  if (!dome || dome.userData.marked || !plot) return;
+  dome.userData.marked = true;
+  // The flag flies gold over my home, whoever got here first.
+  if (dome.userData.flag) dome.userData.flag.material.color.set(0xe9c46a);
 
   // Small wooden sign at the plot edge.
   const signPost = new THREE.Mesh(
@@ -938,6 +961,14 @@ function handleMessage(msg) {
       state.sentNickname = null;
       state.invitedBy = null; // the invite is spent once we're in
       for (const plot of msg.plots) addPlot(plot);
+      // Every known neighbor — online or not — so nameplates and "where
+      // is X?" answers work even when a garden sits empty.
+      for (const rp of msg.roster || []) {
+        ui.playerNames.set(rp.id, rp.nickname);
+        plotOwnerNames.set(rp.id, rp.nickname);
+        ui.setPlayerPronouns(rp.id, rp.pronouns);
+      }
+      refreshDomeTags();
       for (const p of msg.players) {
         ui.playerNames.set(p.id, p.nickname);
         plotOwnerNames.set(p.id, p.nickname);
