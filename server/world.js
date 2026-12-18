@@ -292,12 +292,16 @@ export class World extends EventEmitter {
     // New players spawn in front of their dome facing the commons;
     // returning players reappear where their plot is.
     if (connected && !this.avatars.has(player.id)) {
+      // Returning neighbors reappear where they left — mid-feast-wait at
+      // the pagoda counts as leaving. First-timers spawn at their gate.
+      const spot = player.lastPos || null;
       const plot = this.plots.get(player.id);
-      const angle = Math.atan2(plot?.z || 1, plot?.x || 0.001);
       this.avatars.set(player.id, {
-        x: (plot?.x || 0) * 0.82,
-        z: (plot?.z || 0) * 0.82,
-        rot: angle + Math.PI,
+        x: spot ? spot.x : (plot?.x || 0) * 0.82,
+        z: spot ? spot.z : (plot?.z || 0) * 0.82,
+        rot: spot
+          ? spot.rot
+          : Math.atan2(plot?.z || 1, plot?.x || 0.001) + Math.PI,
         dx: 0,
         dz: 0,
       });
@@ -307,8 +311,17 @@ export class World extends EventEmitter {
   }
 
   /** A connected client went away: remove their walking avatar (their plot,
-   *  garden and contributions stay — the neighborhood remembers). */
+   *  garden and contributions stay — the neighborhood remembers). The last
+   *  spot they stood is remembered too, so a reconnect finds them still
+   *  waiting at the pagoda instead of back at their gate. */
   detach(playerId) {
+    const av = this.avatars.get(playerId);
+    if (av) {
+      const p = this.players.byId(playerId);
+      if (p) {
+        p.lastPos = { x: +av.x.toFixed(2), z: +av.z.toFixed(2), rot: +av.rot.toFixed(2) };
+      }
+    }
     this.avatars.delete(playerId);
   }
 

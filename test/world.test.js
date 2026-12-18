@@ -896,3 +896,23 @@ test('rowboats are borrowed at the lake, ride their neighbor, and dock home', ()
   assert.equal(docked.x, docked.homeX);
   assert.equal(docked.z, docked.homeZ);
 });
+
+test('a neighbor who drops off reappears where they were waiting', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Marina' }).player;
+  const av = world.avatars.get(a.id);
+  av.x = 1; // standing under the pagoda roof, waiting for the feast
+  av.z = 3;
+  av.rot = 2.2;
+  world.detach(a.id); // the connection blips
+  const back = world.join({ token: a.token, nickname: 'Marina' });
+  assert.equal(back.created, false);
+  const av2 = world.avatars.get(a.id);
+  assert.ok(Math.abs(av2.x - 1) < 0.01 && Math.abs(av2.z - 3) < 0.01, 'reappears where they waited');
+  assert.ok(Math.abs(av2.rot - 2.2) < 0.01, 'facing the way they faced');
+  // First-timers still spawn at their gate, not somewhere random.
+  const fresh = world.join({ nickname: 'Newcomer' }).player;
+  const av3 = world.avatars.get(fresh.id);
+  const plot = world.plotOf(fresh.id);
+  assert.ok(Math.abs(av3.x - plot.x * 0.82) < 0.01, 'a first visit spawns at the gate');
+});

@@ -830,16 +830,17 @@ wss.on('connection', (ws) => {
 });
 
 // heartbeat: drop dead connections
+// Two silent beats in a row (90 seconds) before a connection is dropped —
+// a backgrounded tab or a shaky network deserves patience, and a dropped
+// connection no longer moves a neighbor (the world remembers their spot).
 const heartbeat = setInterval(() => {
   for (const ws of wss.clients) {
-    if (!ws.isAlive) ws.terminate();
-    else {
-      ws.isAlive = false;
-      ws.ping();
-    }
+    ws.misses = (ws.misses || 0) + 1;
+    if (ws.misses > 2) ws.terminate();
+    ws.ping();
   }
 }, 30_000);
-wss.on('connection', (ws) => ws.on('pong', () => (ws.isAlive = true)));
+wss.on('connection', (ws) => ws.on('pong', () => (ws.misses = 0)));
 
 /** Server-rendered public profile page for /u/<slug>. */
 function renderProfilePage(player, world) {
