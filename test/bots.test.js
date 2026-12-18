@@ -105,3 +105,29 @@ test('a neighbor asked where a dome is gets real directions', () => {
   const expected = r < 20 ? 'bot.whereIsInner' : r < 30 ? 'bot.whereIsMiddle' : 'bot.whereIsOuter';
   assert.equal(answer.key, expected);
 });
+
+test('a bot walks around a neighbor\'s garden instead of getting stuck', () => {
+  const { world } = makeWorld();
+  const roster = new BotRoster(world, 1);
+  const bot = roster.bots[0];
+  const visitor = world.join({ nickname: 'Visitor' }).player;
+  // A garden squarely between the bot and its goal.
+  const plot = world.plots.get(visitor.id);
+  plot.x = 10;
+  plot.z = -15;
+  bot.pos = { x: 0, z: -15 };
+  bot._obs = null; // no cached circles
+  bot.goTo(20, -15, null);
+  const av = world.avatars.get(bot.player.id);
+  let minToPlot = Infinity;
+  let t = Date.now();
+  let arrived = false;
+  for (let i = 0; i < 120 && !arrived; i++) {
+    t += 100;
+    roster.update(t, 0.1, [visitor]);
+    minToPlot = Math.min(minToPlot, Math.hypot(av.x - plot.x, av.z - plot.z));
+    arrived = Math.hypot(av.x - 20, av.z + 15) < 0.7;
+  }
+  assert.ok(arrived, 'the bot reaches its goal — it never waits forever');
+  assert.ok(minToPlot > 1.5, `and gives the garden a wide berth (min ${minToPlot.toFixed(1)})`);
+});

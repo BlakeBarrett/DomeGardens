@@ -126,26 +126,54 @@ export class Bot {
         }
       } else {
         const step = Math.min(dist, MOVE_SPEED * dt);
-        // Steer around the neighborhood instead of through it: try the
-        // straight line first, then fan out. Nowhere clear? Wait a beat —
-        // the next think() re-plans. (Already inside something? Walk out.)
+        // Walk politely: try the straight line first, then fan out, and
+        // always keep strolling — toward the roomiest heading if every
+        // direction is somebody's garden. Passing through is allowed;
+        // crossing uninvited is rude, and standing still is worse.
         const base = Math.atan2(dz, dx);
-        let moved = false;
-        for (const off of [0, 0.55, -0.55, 1.1, -1.1, 1.9, -1.9, Math.PI]) {
+        const look = 2.6;
+        const obs = this.obstacles(Date.now());
+        const clearanceAt = (a) => {
+          const px = this.pos.x + Math.cos(a) * look;
+          const pz = this.pos.z + Math.sin(a) * look;
+          if (distanceToWater(px, pz) < 3.2) return -1;
+          let worst = Infinity;
+          for (const c of obs) {
+            const d = Math.hypot(px - c.x, pz - c.z) - c.r;
+            if (d < worst) worst = d;
+          }
+          return worst;
+        };
+        // Forward-ish headings first (straight wins when it's clear),
+        // a polite backtrack only when truly hemmed in — but the stroll
+        // never stops.
+        let bestA = base;
+        let bestC = -Infinity;
+        for (const off of [0, 0.4, -0.4, 0.85, -0.85, 1.3, -1.3]) {
           const a = base + off;
-          const cx = this.pos.x + Math.cos(a) * step;
-          const cz = this.pos.z + Math.sin(a) * step;
-          if (!this.blockedAt(cx, cz)) {
-            this.pos.x = cx;
-            this.pos.z = cz;
-            moved = true;
-            break;
+          const c = clearanceAt(a);
+          if (c > 0.2) {
+            bestA = a;
+            bestC = c;
+            break; // first decent heading wins; straight is tried first
+          }
+          if (c > bestC) {
+            bestC = c;
+            bestA = a;
           }
         }
-        if (!moved && this.blockedAt(this.pos.x, this.pos.z)) {
-          this.pos.x += (dx / dist) * step;
-          this.pos.z += (dz / dist) * step;
+        if (bestC <= 0.2) {
+          for (const off of [1.9, -1.9, 2.4, -2.4, Math.PI]) {
+            const a = base + off;
+            const c = clearanceAt(a);
+            if (c > bestC) {
+              bestC = c;
+              bestA = a;
+            }
+          }
         }
+        this.pos.x += Math.cos(bestA) * step;
+        this.pos.z += Math.sin(bestA) * step;
       }
     }
 
@@ -199,14 +227,6 @@ export class Bot {
     this._obs = list;
     this._obsAt = now;
     return list;
-  }
-
-  blockedAt(x, z) {
-    if (distanceToWater(x, z) < 3.2) return true;
-    for (const c of this.obstacles(Date.now())) {
-      if (Math.hypot(x - c.x, z - c.z) < c.r) return true;
-    }
-    return false;
   }
 
   think(now, events) {
