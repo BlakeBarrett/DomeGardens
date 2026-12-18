@@ -386,3 +386,30 @@ export function createDomeInterior(radius = 3.4) {
   group.add(glow);
   return group;
 }
+
+/** A cozy rowboat: hull, bench, and a pair of oars. */
+export function createBoat() {
+  const group = new THREE.Group();
+  const hullMat = new THREE.MeshLambertMaterial({ color: 0xa9744f });
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 1.15), hullMat);
+  hull.position.y = 0.25;
+  hull.castShadow = true;
+  group.add(hull);
+  const bench = new THREE.Mesh(
+    new THREE.BoxGeometry(0.85, 0.12, 1.0),
+    new THREE.MeshLambertMaterial({ color: 0xc98f5f })
+  );
+  bench.position.y = 0.52;
+  group.add(bench);
+  for (const side of [-1, 1]) {
+    const oar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.045, 1.8, 5),
+      new THREE.MeshLambertMaterial({ color: 0x8a5a3b })
+    );
+    oar.rotation.set(Math.PI / 2, 0, side * 0.5);
+    oar.position.set(0.2, 0.56, side * 0.55);
+    group.add(oar);
+  }
+  group.userData.isTarget = 'boat';
+  return group;
+}

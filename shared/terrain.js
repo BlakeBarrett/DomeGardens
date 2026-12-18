@@ -14,8 +14,10 @@ export const STREAM = {
   carveMargin: 3.0, // valley widening beyond the water's edge
   carveDepth: 1.5,
   waterY: -0.25,
-  samples: 80,
+  samples: 110,
 };
+// The river ends in a small lake to the east — boats borrow from its shore.
+export const LAKE = { x: 52, z: 50, radius: 8.5, depth: 2.6 };
 
 // Deterministic value noise (no dependencies, stable across reloads).
 function hash2(ix, iz) {
@@ -38,10 +40,12 @@ function valueNoise(x, z) {
   return (v00 * (1 - fx) + v10 * fx) * (1 - fz) + (v01 * (1 - fx) + v11 * fx) * fz;
 }
 
-/** A point along the stream curve, t ∈ [0,1] (west → east). */
+/** A point along the stream curve, t ∈ [0,1] (west → east). The river runs
+ *  north of the village now — long enough to feel like a journey, and its
+ *  domes never hover over it. */
 export function streamPoint(t) {
-  const x = -48 + 96 * t;
-  const z = 34 + 5.5 * Math.sin(t * Math.PI * 2.1 + 0.7) + 2.2 * Math.sin(t * Math.PI * 4.7 + 2.1);
+  const x = -56 + 112 * t;
+  const z = 50 + 5 * Math.sin(t * Math.PI * 2.1 + 0.7) + 2 * Math.sin(t * Math.PI * 4.7 + 2.1);
   return { x, z };
 }
 
@@ -58,14 +62,25 @@ function streamSamples() {
 
 /** Distance from (x,z) to the stream's centerline. */
 export function distanceToStream(x, z) {
-  // The stream lives around z ∈ [26, 42]; far-away points can't be near it.
-  if (z < 18 || z > 50 || Math.abs(x) > 52) return 999;
+  // The stream lives around z ∈ [43, 57]; far-away points can't be near it.
+  if (z < 36 || z > 66 || Math.abs(x) > 62) return 999;
   let best = Infinity;
   for (const p of streamSamples()) {
     const d = Math.hypot(p.x - x, p.z - z);
     if (d < best) best = d;
   }
   return best;
+}
+
+/** Distance from (x,z) to the lake's shore (0 = on the water). */
+export function distanceToLake(x, z) {
+  return Math.max(0, Math.hypot(x - LAKE.x, z - LAKE.z) - LAKE.radius);
+}
+
+/** Nearest open water: the river or the lake. Everything walkable-avoidant
+ *  (bots, trees, village planning) steers by this. */
+export function distanceToWater(x, z) {
+  return Math.min(distanceToStream(x, z), distanceToLake(x, z));
 }
 
 /** Terrain height at (x, z): flat neighborhood, rolling hills, stream valley. */
@@ -82,8 +97,40 @@ export function heightAt(x, z) {
   if (d < margin) {
     const t = 1 - d / margin;
     h -= STREAM.carveDepth * smooth(t);
+    // The river winds through the hills now: wherever the rise would hold
+    // the bed above the waterline, sink the corridor floor below it —
+    // smoothly, so the banks still rise.
+    const bed = STREAM.waterY - 0.35;
+    if (t > 0.4) {
+      const k = smooth((t - 0.4) / 0.6);
+      h = Math.min(h, h * (1 - k) + bed * k);
+    }
+  }
+  // The lake: a gentle bowl under the waterline.
+  const lakeMargin = LAKE.radius + 2.5;
+  const dl = Math.hypot(x - LAKE.x, z - LAKE.z);
+  if (dl < lakeMargin) {
+    const t = 1 - dl / lakeMargin;
+    h -= LAKE.depth * smooth(t);
   }
   return h;
+}
+
+/**
+ * The cozy tree ring: deterministic positions on the hills, shared by the
+ * client (which draws them) and the bots (which walk around them).
+ */
+export function treeSpots() {
+  const spots = [];
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + (i % 3) * 0.2;
+    const r = 34 + (i % 4) * 4;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    if (distanceToWater(x, z) < 6) continue; // leave the banks open
+    spots.push({ x, z });
+  }
+  return spots;
 }
 
 /**
@@ -96,7 +143,7 @@ export function fishingSpots(maxSpots = 4) {
   for (let i = 5; i <= 95; i++) {
     const t = i / 100;
     const p = streamPoint(t);
-    if (Math.hypot(p.x, p.z) > 40) continue; // walkable only
+    if (Math.hypot(p.x, p.z) > 72) continue; // walkable only
     candidates.push({ t, ...p });
   }
   const spots = [];

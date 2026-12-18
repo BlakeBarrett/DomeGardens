@@ -16,10 +16,18 @@ import {
   createDomeInterior,
   floatingMarker,
   applyDomeStyle,
+  createBoat,
 } from './kitchen.js';
 import { cellStage as clientStage } from './growth.js';
 import { computeLayout } from './layout.js';
-import { heightAt, distanceToStream, streamPoint, fishingSpots, STREAM } from '../shared/terrain.js';
+import {
+  heightAt,
+  streamPoint,
+  fishingSpots,
+  treeSpots,
+  STREAM,
+  LAKE,
+} from '../shared/terrain.js';
 import { rollFish, biteTiming } from '../shared/fishing.js';
 import { MSG } from '../shared/protocol.js';
 import { t, getLang, content, applyToDom, has } from './i18n.js';
@@ -71,9 +79,9 @@ scene.add(sun);
 // The living area stays flat (client/terrain.js keeps r < 30 at y=0), so
 // plots, commons, and movement never change — hills are scenery beyond.
 function buildTerrainMesh() {
-  const rings = 46;
-  const segs = 72;
-  const R = 60;
+  const rings = 58;
+  const segs = 84;
+  const R = 92;
   const positions = [0, heightAt(0, 0), 0];
   for (let i = 1; i <= rings; i++) {
     const r = (i / rings) * R;
@@ -152,6 +160,41 @@ function buildStreamMesh() {
 }
 scene.add(buildStreamMesh());
 
+// The lake where the river runs out: a wide, calm disc of the same water.
+const lakeWater = new THREE.Mesh(
+  new THREE.CircleGeometry(LAKE.radius + 0.6, 40),
+  new THREE.MeshLambertMaterial({
+    color: 0x53b8c9,
+    transparent: true,
+    opacity: 0.88,
+    side: THREE.DoubleSide,
+  })
+);
+lakeWater.rotation.x = -Math.PI / 2;
+lakeWater.position.set(LAKE.x, STREAM.waterY + 0.01, LAKE.z);
+scene.add(lakeWater);
+
+// --- boats: two rowboats moored at the lake, borrowable by anyone ---
+const boats = new Map(); // boatId -> mesh
+const boatsState = new Map(); // boatId -> { x, z, takenBy }
+function syncBoats(list) {
+  for (const b of list || []) {
+    boatsState.set(b.id, b);
+    let mesh = boats.get(b.id);
+    if (!mesh) {
+      mesh = createBoat();
+      mesh.userData.boatId = b.id;
+      scene.add(mesh);
+      boats.set(b.id, mesh);
+    }
+    mesh.position.set(
+      b.x,
+      Math.max(STREAM.waterY, heightAt(b.x, b.z)) + 0.16,
+      b.z
+    );
+  }
+}
+
 const plaza = new THREE.Mesh(
   new THREE.CircleGeometry(8.5, 28),
   new THREE.MeshLambertMaterial({ color: 0xf0d9a0 }) // golden sand plaza
@@ -166,12 +209,7 @@ const trunkMat = new THREE.MeshLambertMaterial({ color: 0x8a5a3b });
 const leafMat = new THREE.MeshLambertMaterial({ color: 0x4dbb8f, flatShading: true });
 const leafMat2 = new THREE.MeshLambertMaterial({ color: 0x69c9a8, flatShading: true });
 const trees = []; // { group, x, z } — domes claim their clearing
-for (let i = 0; i < 14; i++) {
-  const a = (i / 14) * Math.PI * 2 + (i % 3) * 0.2;
-  const r = 34 + (i % 4) * 4;
-  const x = Math.cos(a) * r;
-  const z = Math.sin(a) * r;
-  if (distanceToStream(x, z) < 6) continue; // leave the banks open
+for (const [i, { x, z }] of treeSpots().entries()) {
   const tree = new THREE.Group();
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.6, 6), trunkMat);
   trunk.position.y = 0.8;
@@ -1033,6 +1071,7 @@ function handleMessage(msg) {
       state.sentNickname = null;
       state.invitedBy = null; // the invite is spent once we're in
       for (const plot of msg.plots) addPlot(plot);
+      syncBoats(msg.boats);
       // Every known neighbor — online or not — so nameplates and "where
       // is X?" answers work even when a garden sits empty.
       for (const rp of msg.roster || []) {
@@ -1112,6 +1151,10 @@ function handleMessage(msg) {
           skinTone: p.skinTone,
         });
       refreshDomeTags();
+      break;
+    }
+    case MSG.BOATS: {
+      syncBoats(msg.boats);
       break;
     }
     case MSG.PLAYER_NOTE: {
@@ -1352,6 +1395,7 @@ input.onTap = (clientX, clientY) => {
           shedMarker,
           stallMarker,
           ...[...domes.values()].filter((d) => d.visible),
+          ...[...boats.values()],
         ];
   const buildingHits = raycaster.intersectObjects(tapTargets, true);
   const buildingHit = buildingHits[0];
@@ -1376,6 +1420,24 @@ input.onTap = (clientX, clientY) => {
     }
     if (kind === 'fish') {
       ui.openPier(obj.userData.spot);
+      return;
+    }
+    if (kind === 'boat') {
+      const b = boatsState.get(obj.userData.boatId);
+      if (!b) return;
+      if (b.takenBy == null) {
+        if (distToMyAvatar(obj.position) > 7) {
+          ui.toast(t('boat.closer'));
+          return;
+        }
+        net.send({ t: MSG.INTERACT, kind: 'borrowBoat', payload: { boatId: b.id } });
+        ui.toast(t('boat.borrowed'), 5000);
+      } else if (b.takenBy === state.me.id) {
+        net.send({ t: MSG.INTERACT, kind: 'dockBoat', payload: {} });
+        ui.toast(t('boat.docked'), 5000);
+      } else {
+        ui.toast(t('boat.taken'), 4000);
+      }
       return;
     }
     if (kind === 'dome') {
@@ -1533,8 +1595,15 @@ function animate() {
     while (dr > Math.PI) dr -= Math.PI * 2;
     while (dr < -Math.PI) dr += Math.PI * 2;
     g.rotation.y += dr * Math.min(1, dt * 10);
-    // Ride the terrain (flat in the neighborhood, uphill on the hills).
-    g.position.y = heightAt(g.position.x, g.position.z) + Math.sin(t * 2 + g.position.x) * 0.03;
+    // Ride the terrain (flat in the neighborhood, uphill on the hills) —
+    // or the rowboat, when one is under you.
+    let groundY = heightAt(g.position.x, g.position.z);
+    for (const bs of boatsState.values()) {
+      if (bs.takenBy === g.userData.playerId) {
+        groundY = Math.max(STREAM.waterY, groundY) + 0.34;
+      }
+    }
+    g.position.y = groundY + Math.sin(t * 2 + g.position.x) * 0.03;
     if (av.emote && performance.now() > av.emoteUntil) {
       g.remove(av.emote);
       av.emote = null;

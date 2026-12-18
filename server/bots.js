@@ -1,6 +1,6 @@
 import { CROP_IDS } from '../shared/crops.js';
 import { RECIPES } from '../shared/recipes.js';
-import { fishingSpots } from '../shared/terrain.js';
+import { fishingSpots, distanceToWater, treeSpots } from '../shared/terrain.js';
 import { rollFish } from '../shared/fishing.js';
 
 // Bot neighbors: simple scripted routines so the world feels alive even solo.
@@ -126,8 +126,26 @@ export class Bot {
         }
       } else {
         const step = Math.min(dist, MOVE_SPEED * dt);
-        this.pos.x += (dx / dist) * step;
-        this.pos.z += (dz / dist) * step;
+        // Steer around the neighborhood instead of through it: try the
+        // straight line first, then fan out. Nowhere clear? Wait a beat —
+        // the next think() re-plans. (Already inside something? Walk out.)
+        const base = Math.atan2(dz, dx);
+        let moved = false;
+        for (const off of [0, 0.55, -0.55, 1.1, -1.1, 1.9, -1.9, Math.PI]) {
+          const a = base + off;
+          const cx = this.pos.x + Math.cos(a) * step;
+          const cz = this.pos.z + Math.sin(a) * step;
+          if (!this.blockedAt(cx, cz)) {
+            this.pos.x = cx;
+            this.pos.z = cz;
+            moved = true;
+            break;
+          }
+        }
+        if (!moved && this.blockedAt(this.pos.x, this.pos.z)) {
+          this.pos.x += (dx / dist) * step;
+          this.pos.z += (dz / dist) * step;
+        }
       }
     }
 
@@ -146,8 +164,49 @@ export class Bot {
   }
 
   goTo(x, z, onArrive) {
-    this.goal = { x, z };
+    // Never set foot inside an obstacle: aim for its edge instead.
+    let gx = x;
+    let gz = z;
+    const now = Date.now();
+    for (const c of this.obstacles(now)) {
+      const d = Math.hypot(gx - c.x, gz - c.z);
+      if (d < c.r + 0.6) {
+        const k = (c.r + 0.9) / (d || 1);
+        gx = c.x + (gx - c.x) * k;
+        gz = c.z + (gz - c.z) * k;
+      }
+    }
+    this.goal = { x: gx, z: gz };
     this.onArrive = onArrive;
+  }
+
+  /** Circles a neighbor walks around: other gardens and domes, the tree
+   *  ring, and the commons buildings. My own garden is always home. */
+  obstacles(now) {
+    if (this._obs && now - this._obsAt < 2000) return this._obs;
+    const list = [];
+    for (const plot of this.world.plots.values()) {
+      if (plot.ownerId === this.player.id) continue;
+      list.push({ x: plot.x, z: plot.z, r: 4.0 });
+      list.push({ x: plot.x * 1.38, z: plot.z * 1.38, r: 3.6 });
+    }
+    for (const tr of treeSpots()) list.push({ x: tr.x, z: tr.z, r: 1.4 });
+    // The commons: kitchen, market stall, shed, pagoda.
+    list.push({ x: 0, z: -4.5, r: 1.8 });
+    list.push({ x: -5.5, z: 3.5, r: 1.8 });
+    list.push({ x: 5.5, z: 3.8, r: 1.8 });
+    list.push({ x: 0, z: 2.5, r: 3.4 });
+    this._obs = list;
+    this._obsAt = now;
+    return list;
+  }
+
+  blockedAt(x, z) {
+    if (distanceToWater(x, z) < 3.2) return true;
+    for (const c of this.obstacles(Date.now())) {
+      if (Math.hypot(x - c.x, z - c.z) < c.r) return true;
+    }
+    return false;
   }
 
   think(now, events) {
@@ -193,7 +252,8 @@ export class Bot {
       const spots = fishingSpots();
       const spot = spots[Math.floor(Math.random() * spots.length)];
       this.nextFishAt = now + 90000 + Math.random() * 90000;
-      this.goTo(spot.x + 1.6, spot.z + 1.6, () => {
+      // Fish from the south bank — the water itself is off-limits.
+      this.goTo(spot.x, spot.z - 4.2, () => {
         const species = rollFish().id;
         this.world.interact(this.player, 'fishCatch', null, { species });
       });

@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import {
   heightAt,
   distanceToStream,
+  distanceToWater,
+  distanceToLake,
   streamPoint,
   fishingSpots,
+  treeSpots,
+  LAKE,
   WORLD_FLAT_RADIUS,
   STREAM,
 } from '../shared/terrain.js';
@@ -67,7 +71,7 @@ test('fishing spots: walkable, on the stream, spaced apart', () => {
   const spots = fishingSpots();
   assert.ok(spots.length >= 3, 'need at least three fishing spots');
   for (const s of spots) {
-    assert.ok(Math.hypot(s.x, s.z) < 44, 'spot must be walkable');
+    assert.ok(Math.hypot(s.x, s.z) < 76, 'spot must be walkable');
     assert.ok(distanceToStream(s.x, s.z) < 3, 'spot must sit on the stream');
   }
   for (let i = 0; i < spots.length; i++) {
@@ -138,4 +142,44 @@ test('feeding the fish makes the shy catches likelier', () => {
     return shy;
   };
   assert.ok(count(1) > count(0), 'luck shifts the odds toward uncommon/rare');
+});
+
+test('the long river and its lake stay clear of the village', () => {
+  // The river runs north of the village now: every slot's plot and dome
+  // footprint keeps a wide berth.
+  const rings = [15, 25, 35];
+  for (let ring = 0; ring < 3; ring++) {
+    for (let i = 0; i < 8; i++) {
+      const angle =
+        ring === 2
+          ? Math.PI + ((i + 0.5) / 8) * Math.PI
+          : ((i + ring / 2) / 8) * Math.PI * 2 - Math.PI / 2;
+      const x = Math.cos(angle) * rings[ring];
+      const z = Math.sin(angle) * rings[ring];
+      for (const [px, pz] of [[x, z], [x * 1.38, z * 1.38]]) {
+        assert.ok(distanceToWater(px, pz) > 8, `slot r${ring}/${i} keeps off the water`);
+      }
+    }
+  }
+});
+
+test('the lake is water, the shore is land, and trees keep their distance', () => {
+  assert.equal(distanceToLake(LAKE.x, LAKE.z), 0);
+  assert.equal(distanceToLake(LAKE.x + LAKE.radius - 1, LAKE.z), 0);
+  assert.equal(distanceToLake(LAKE.x + LAKE.radius + 2, LAKE.z), 2);
+  assert.ok(heightAt(LAKE.x, LAKE.z) < STREAM.waterY, 'the lake bowl sits under the waterline');
+  for (const t of treeSpots()) {
+    assert.ok(distanceToWater(t.x, t.z) >= 6, 'trees stay off the banks');
+  }
+  // The river is longer than it was, and flows into the lake.
+  const end = streamPoint(1);
+  assert.ok(Math.hypot(end.x - LAKE.x, end.z - LAKE.z) < LAKE.radius + 6, 'the river reaches the lake');
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (let i = 0; i <= 100; i++) {
+    const p = streamPoint(i / 100);
+    minZ = Math.min(minZ, p.z);
+    maxZ = Math.max(maxZ, p.z);
+  }
+  assert.ok(minZ > 40 && maxZ < 60, `river band stays north (${minZ.toFixed(0)}..${maxZ.toFixed(0)})`);
 });

@@ -24,6 +24,7 @@ export const MSG = {
   DOME_ENTER_OK: 'domeEnterOk', // { ownerId } the server says: step on in
   FED: 'fed', // { fedUntil } feeding the fish made the shy ones closer
   PLAYER_NOTE: 'playerNote', // { id, notes } new note left at a neighbor's garden
+  BOATS: 'boats', // { boats } the rowboat fleet: positions + who's out
   PLOT_CHANGED: 'plotChanged', // { plot }
   COMMONS_CHANGED: 'commonsChanged', // { commons }
   RECIPES_CHANGED: 'recipesChanged', // { recipes, cookbook }
@@ -47,6 +48,8 @@ export const INTERACT_KINDS = [
   'leaveGift', // { toId, gift, count } a gift waiting at their door
   'eatSoup', // a warm bowl from the feast pot
   'setFlag', // { color?, texture? } the flag over the dome
+  'borrowBoat', // { boatId } row out from the lake's mooring
+  'dockBoat', // bring your rowboat home
   'inviteDome', // { toId } invite a neighbor inside your dome
   'domeEnter', // { ownerId } ask to step inside someone's dome
   'paintDome', // { color } repaint your own dome (palette color hex)
@@ -116,7 +119,7 @@ export const MAX_DOME_TEXTURE_BYTES = 400 * 1024; // base64 data URL budget
 export const DAILY_SEED_RATION = 2; // shed seeds per crop, per neighbor, per day
 
 export const MAX_CHAT_LENGTH = 140;
-export const WORLD_RADIUS = 46; // soft boundary for movement
+export const WORLD_RADIUS = 80; // soft boundary for movement — the river and lake are a journey now
 export const MAX_SPEED = 9; // units per second; server validates with slack
 export const CELLS_PER_PLOT = 6;
 

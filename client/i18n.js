@@ -209,6 +209,10 @@ const DICT = {
     'paint.title': 'Paint your dome',
     'paint.hint':
       'Your dome flies the gold flag — that is home! Pick a color, or wrap it in a photo from your camera roll.',
+    'boat.borrowed': 'You borrow the rowboat 🚣 — the lake is yours for a while.',
+    'boat.docked': 'The rowboat waits at its mooring ⚓',
+    'boat.taken': 'Someone is already out on the water 🚣',
+    'boat.closer': 'The rowboat is moored a little farther off — walk closer 🚣',
     'paint.flagTitle': 'Your flag 🚩',
     'paint.flagPhoto': '📷 Fly an image…',
     'paint.flagPlain': 'Plain flag',
@@ -627,6 +631,10 @@ const DICT = {
     'paint.title': 'Pinta tu cúpula',
     'paint.hint':
       'Tu cúpula ondea la bandera dorada — ¡ese es tu hogar! Elige un color, o envuélvela en una foto de tu cámara.',
+    'boat.borrowed': 'Tomas el bote 🚣 — el lago es tuyo por un rato.',
+    'boat.docked': 'El bote espera en su amarre ⚓',
+    'boat.taken': 'Ya hay alguien remando allí 🚣',
+    'boat.closer': 'El bote está un poco más lejos — acércate 🚣',
     'paint.flagTitle': 'Tu bandera 🚩',
     'paint.flagPhoto': '📷 Volar una imagen…',
     'paint.flagPlain': 'Bandera lisa',

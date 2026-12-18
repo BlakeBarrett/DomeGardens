@@ -938,6 +938,10 @@ function friendlyError(code) {
     'note-too-soon': 'A breath between notes — try again in a moment.',
     'door-full': 'Their doorstep is already piled with gifts 💛',
     'eat-no-soup': 'No soup in your basket — a feast leaves bowls behind.',
+    'no-boat': 'No rowboat here.',
+    'boat-taken': 'Someone is already out on the water 🚣',
+    'boat-too-far': 'The rowboat is moored farther off — walk closer to it.',
+    'not-riding': 'You are not out on the water.',
     'nickname-required': 'A nickname, first!',
     'no-seeds': 'No seeds for that — the shared shed has a daily ration! 🛖',
     'no-can': 'You need a watering can — borrow one at the shed. 🛖',
@@ -1010,6 +1014,10 @@ setInterval(() => {
       rot: +av.rot.toFixed(2),
     }));
     broadcast(() => true, { t: MSG.PLAYER_STATES, states });
+    // While anyone is out rowing, the fleet drifts with them.
+    if (world.boats.some((b) => b.takenBy != null)) {
+      broadcast(() => true, { t: MSG.BOATS, boats: world.boatsView() });
+    }
     for (const ev of botEvents) {
       if (ev.type === 'emote') broadcast(() => true, { t: MSG.EMOTE, id: ev.id, kind: ev.kind });
       else if (ev.type === 'botChat')
@@ -1061,6 +1069,7 @@ world.on('hungry', ({ playerId, hungry }) =>
   broadcast((c) => c.player?.id === playerId, { t: MSG.HUNGRY, playerId, hungry })
 );
 // Invited friends get waved in by whoever invited them.
+world.on('boatsChanged', ({ boats }) => broadcast(() => true, { t: MSG.BOATS, boats }));
 world.on('giftDelivered', ({ playerId, fromNames }) =>
   broadcast((c) => c.player?.id === playerId, {
     t: MSG.NOTICE,

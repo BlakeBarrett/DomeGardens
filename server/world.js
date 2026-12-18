@@ -55,7 +55,8 @@ const FEAST_TABLE_RADIUS = 4.5;
 
 // The village plan: eight plots per ring, half a slot of stagger between
 // rings, and roomy radial steps — domes (and the neighbors under them)
-// deserve more than an elbow of distance.
+// deserve more than an elbow of distance. Ring two is the SOUTH half only:
+// the long river and its lake own the north sky.
 const PLOT_RING_RADIUS = 15;
 const PLOT_RING_STEP = 10;
 const MAX_PLOTS_PER_RING = 8;
@@ -99,6 +100,16 @@ export class World extends EventEmitter {
     /** playerId -> plot */
     this.plots = new Map();
     this.joinedOrder = [];
+    // The rowboat fleet: moored at the lake's west and south shores.
+    this.boats = [
+      { id: 0, homeX: 43.2, homeZ: 47.5, x: 43.2, z: 47.5, takenBy: null },
+      { id: 1, homeX: 50, homeZ: 40.8, x: 50, z: 40.8, takenBy: null },
+    ];
+  }
+
+  /** Plain view of the fleet for the wire. */
+  boatsView() {
+    return this.boats.map((b) => ({ ...b }));
   }
 
   /**
@@ -122,6 +133,7 @@ export class World extends EventEmitter {
     // Avatars are intentionally NOT restored: they represent live connections.
     // Players get a fresh avatar when they join (see join()).
     this.joinedOrder = snap.joinedOrder || [];
+    if (Array.isArray(snap.boats) && snap.boats.length) this.boats = snap.boats;
     this.redistributePlots();
     return true;
   }
@@ -135,7 +147,12 @@ export class World extends EventEmitter {
     const ring = Math.min(Math.floor(slot / MAX_PLOTS_PER_RING), PLOT_RING_COUNT - 1);
     const radius = PLOT_RING_RADIUS + ring * PLOT_RING_STEP;
     const inRing = slot % MAX_PLOTS_PER_RING;
-    const angle = ((inRing + ring / 2) / MAX_PLOTS_PER_RING) * Math.PI * 2 - Math.PI / 2;
+    // Rings zero and one wind the full circle; ring two fans across the
+    // south half so no dome ever lands in the river's valley.
+    const angle =
+      ring === 2
+        ? Math.PI + ((inRing + 0.5) / MAX_PLOTS_PER_RING) * Math.PI
+        : ((inRing + ring / 2) / MAX_PLOTS_PER_RING) * Math.PI * 2 - Math.PI / 2;
     return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius };
   }
 
@@ -170,6 +187,7 @@ export class World extends EventEmitter {
       items: [...this.items.entries()],
       shedStash: this.shedStash,
       joinedOrder: this.joinedOrder,
+      boats: this.boatsView(),
     });
     if (result && typeof result.catch === 'function') {
       result.catch((err) => log.error('save failed', { error: String(err) }));
@@ -328,6 +346,20 @@ export class World extends EventEmitter {
         av.x *= WORLD_RADIUS / r;
         av.z *= WORLD_RADIUS / r;
       }
+    }
+    // A borrowed rowboat rides exactly under its rider; a rider who
+    // wanders off (disconnect) leaves it to drift home.
+    for (const b of this.boats) {
+      if (b.takenBy == null) continue;
+      const av = this.avatars.get(b.takenBy);
+      if (!av) {
+        b.takenBy = null;
+        b.x = b.homeX;
+        b.z = b.homeZ;
+        continue;
+      }
+      b.x = av.x;
+      b.z = av.z;
     }
     // Being inside the pagoda during a feast seats you automatically.
     const cookingNow = this.recipes.allProgress(now).some((p) => p.cooking);
@@ -1018,6 +1050,26 @@ export class World extends EventEmitter {
         this.persist?.appendAction({ type: 'setFlag', playerId: player.id });
         return { ok: true };
       }
+      case 'borrowBoat': {
+        const boat = this.boats.find((b) => b.id === Number(payload.boatId));
+        if (!boat) return { ok: false, code: 'no-boat' };
+        if (boat.takenBy != null) return { ok: false, code: 'boat-taken' };
+        const av = this.avatars.get(player.id);
+        if (!av || Math.hypot(av.x - boat.x, av.z - boat.z) > 7)
+          return { ok: false, code: 'boat-too-far' };
+        boat.takenBy = player.id;
+        this.emit('boatsChanged', { boats: this.boatsView() });
+        return { ok: true };
+      }
+      case 'dockBoat': {
+        const boat = this.boats.find((b) => b.takenBy === player.id);
+        if (!boat) return { ok: false, code: 'not-riding' };
+        boat.takenBy = null;
+        boat.x = boat.homeX;
+        boat.z = boat.homeZ;
+        this.emit('boatsChanged', { boats: this.boatsView() });
+        return { ok: true };
+      }
       default:
         return { ok: false, code: 'unknown-kind' };
     }
@@ -1095,6 +1147,7 @@ export class World extends EventEmitter {
         cookbook: this.recipes.cookbook,
       },
       plots: [...this.plots.values()],
+      boats: this.boatsView(),
       roster: [...this.players.byToken.values()].map((p) => ({
         id: p.id,
         nickname: p.nickname,

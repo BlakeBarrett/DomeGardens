@@ -54,7 +54,7 @@ test('movement: integrates direction, respects soft boundary', () => {
   av.x = 500;
   av.z = 0;
   world.tick(0.1);
-  assert.ok(Math.hypot(world.avatars.get(player.id).x, world.avatars.get(player.id).z) <= 46.001);
+  assert.ok(Math.hypot(world.avatars.get(player.id).x, world.avatars.get(player.id).z) <= 80.001);
 });
 
 test('full solo loop: plant -> water -> harvest -> surplus flows to commons', () => {
@@ -860,4 +860,39 @@ test('the flag flies a palette color or a tiny base64 image', () => {
   assert.ok(world.interact(a, 'setFlag', null, { color: null, texture: null }).ok);
   assert.equal(plot.flag.color, null);
   assert.equal(plot.flag.texture, null);
+});
+
+test('ring two fans across the south, away from the river', () => {
+  const { world } = makeWorld();
+  for (let i = 0; i < 17; i++) world.join({ nickname: `Farther${i}` });
+  const plot = world.plotOf(world.joinedOrder[16]);
+  assert.ok(plot.z < 0, `ring two sits south (z ${plot.z.toFixed(1)})`);
+  assert.ok(Math.abs(Math.hypot(plot.x, plot.z) - 35) < 1e-6);
+});
+
+test('rowboats are borrowed at the lake, ride their neighbor, and dock home', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Marina' }).player;
+  const welcome = world.welcome(a);
+  assert.equal(welcome.boats.length, 2, 'two boats moored');
+  const boat = welcome.boats[0];
+  // Far from the lake: no borrowing.
+  world.avatars.get(a.id).x = 0;
+  world.avatars.get(a.id).z = 0;
+  assert.equal(world.interact(a, 'borrowBoat', null, { boatId: boat.id }).code, 'boat-too-far');
+  // At the mooring: borrowed, and the boat rides exactly under her.
+  world.avatars.get(a.id).x = boat.x;
+  world.avatars.get(a.id).z = boat.z;
+  assert.ok(world.interact(a, 'borrowBoat', null, { boatId: boat.id }).ok);
+  world.setDirection(a.id, 0, -1);
+  world.tick(0.1);
+  const view = world.boatsView().find((b) => b.id === boat.id);
+  assert.equal(view.takenBy, a.id);
+  assert.ok(Math.abs(view.z - world.avatars.get(a.id).z) < 1e-9, 'the boat rides under its rider');
+  // Docking brings it home.
+  assert.ok(world.interact(a, 'dockBoat').ok);
+  const docked = world.boatsView().find((b) => b.id === boat.id);
+  assert.equal(docked.takenBy, null);
+  assert.equal(docked.x, docked.homeX);
+  assert.equal(docked.z, docked.homeZ);
 });
