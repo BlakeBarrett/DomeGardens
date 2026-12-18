@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../server/world.js';
 import { BotRoster, askFor } from '../server/bots.js';
+import { fishingSpots } from '../shared/terrain.js';
 
 function makeWorld() {
   let clock = 1_000_000;
@@ -187,4 +188,52 @@ test('a feast on the stove sends neighbors to the table', () => {
     if (bot.goal && Math.hypot(bot.goal.x, bot.goal.z - 2.5) < 4) headedToTable = true;
   }
   assert.ok(headedToTable, 'a neighbor walks to the feast table');
+});
+
+test('a bot seated for a feast stays seated until the pot sings', () => {
+  const { world, advance } = makeWorld();
+  const roster = new BotRoster(world, 1);
+  const bot = roster.bots[0];
+  const a = world.join({ nickname: 'Cook1' }).player;
+  const b = world.join({ nickname: 'Cook2' }).player;
+  world.inventoryOf(a.id).fish = 3;
+  world.inventoryOf(b.id).tomato = 2;
+  world.interact(a, 'contribute', null, { recipeId: 'harbor-chowder', crop: 'fish', count: 3 });
+  world.interact(b, 'contribute', null, { recipeId: 'harbor-chowder', crop: 'tomato', count: 2 });
+  world.interact(a, 'cook', null, { recipeId: 'harbor-chowder' });
+  // Seated already: think() declines to send it anywhere — no shuffle.
+  bot.gatheredFor = 'harbor-chowder';
+  bot.goal = null;
+  let t = Date.now();
+  for (let i = 0; i < 40; i++) {
+    t += 500;
+    roster.update(t, 0.1, []);
+  }
+  assert.equal(bot.goal, null, 'a seated neighbor does not wander off mid-feast');
+  // The feast ends (the pot comes off the stove): the seat is released.
+  advance(80_000);
+  world.tick(0.1);
+  bot.goal = null;
+  t += 20_000;
+  roster.update(t, 0.1, []);
+  assert.equal(bot.gatheredFor, null, 'gatheredFor clears once the pot is off the stove');
+});
+
+test('a bot reaches the fishing bank without circling the shallows', () => {
+  const { world } = makeWorld();
+  const roster = new BotRoster(world, 1);
+  const bot = roster.bots[0];
+  const spot = fishingSpots()[0];
+  bot.pos = { x: spot.x, z: spot.z - 20 }; // south of the bank, in the meadow
+  bot._obs = null;
+  bot.goTo(spot.x, spot.z - 6.5, null); // the fishing-bank goal
+  const av = world.avatars.get(bot.player.id);
+  let t = Date.now();
+  let arrived = false;
+  for (let i = 0; i < 150 && !arrived; i++) {
+    t += 100;
+    roster.update(t, 0.1, []);
+    arrived = Math.hypot(av.x - spot.x, av.z - (spot.z - 6.5)) < 0.7;
+  }
+  assert.ok(arrived, `the bot stands at the bank (at ${av.x.toFixed(1)}, ${av.z.toFixed(1)})`);
 });

@@ -245,13 +245,20 @@ export class Bot {
 
     // A feast is cooking: neighbors head for the table and take a seat —
     // the meal waits for nobody. (Humans auto-seat by standing under the
-    // roof; bots make the walk the polite way.)
-    const cookingNow = w.recipes.allProgress(now).some((p) => p.cooking);
-    if (cookingNow && roll < 0.85) {
+    // roof; bots make the walk the polite way.) Once seated for THIS
+    // feast, a bot stays put: re-picking a seat every think would be an
+    // endless shuffle around the table, which reads as being stuck.
+    const cooking = w.recipes.allProgress(now).find((p) => p.cooking);
+    if (!cooking) this.gatheredFor = null;
+    if (cooking && this.gatheredFor === cooking.recipeId) {
+      return; // seated: wait by the table until the pot sings
+    }
+    if (cooking && roll < 0.85) {
       const a = Math.random() * Math.PI * 2;
       const r = 1.2 + Math.random() * 1.6;
+      const recipeId = cooking.recipeId;
       this.goTo(Math.cos(a) * r, 2.5 + Math.sin(a) * r, () => {
-        w.interact(this.player, 'gather');
+        if (w.interact(this.player, 'gather').ok) this.gatheredFor = recipeId;
       });
       return;
     }
@@ -294,8 +301,11 @@ export class Bot {
       const spots = fishingSpots();
       const spot = spots[Math.floor(Math.random() * spots.length)];
       this.nextFishAt = now + 90000 + Math.random() * 90000;
-      // Fish from the south bank — the water itself is off-limits.
-      this.goTo(spot.x, spot.z - 4.2, () => {
+      // Fish from the south bank — the water itself is off-limits. The
+      // bank stands 6.5 off the centerline so the 2.6-unit water
+      // look-ahead never reads "shallows ahead" on the final approach;
+      // closer, and bots would arc and backtrack at the shoreline.
+      this.goTo(spot.x, spot.z - 6.5, () => {
         const species = rollFish().id;
         this.world.interact(this.player, 'fishCatch', null, { species });
       });

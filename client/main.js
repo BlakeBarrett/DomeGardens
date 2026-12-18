@@ -715,7 +715,7 @@ function addPlot(plot) {
     // Every dome wears its owner's tint — a landmark from across the
     // plaza, warm and never the same twice.
     dome.userData.defaultColor = ownerTint(plot.ownerId);
-    addDomeFlag(dome, plot.ownerId);
+    addDomeFlag(dome);
     const dx = plot.x * 1.38;
     const dz = plot.z * 1.38;
     dome.position.set(dx, 0, dz);
@@ -781,14 +781,8 @@ function applyFlagStyle(dome, flag) {
     mat.map = null;
     mat.needsUpdate = true;
   }
-  const mine = state.me && dome.userData.ownerId === state.me.id;
-  mat.color.set(
-    flag.color
-      ? parseInt(flag.color.slice(1), 16)
-      : mine
-        ? 0xe9c46a
-        : dome.userData.defaultColor
-  );
+  // Gold is the house flag color for everyone; a custom color wins.
+  mat.color.set(flag.color ? parseInt(flag.color.slice(1), 16) : 0xe9c46a);
 }
 
 // Warm, cozy tints — never purple, never black (see the palette memory).
@@ -802,10 +796,9 @@ function ownerTint(ownerId) {
   return new THREE.Color().setHSL(hue / 360, sat / 100, light / 100).getHex();
 }
 
-/** Every dome flies a flag: gold for mine, the owner's tint for theirs —
- *  a landmark you can spot from the far side of the plaza. */
-function addDomeFlag(dome, ownerId) {
-  const mine = state.me && ownerId === state.me.id;
+/** Every dome flies a gold flag — the house color, a landmark you can
+ *  spot from the far side of the plaza. Customize it per dome. */
+function addDomeFlag(dome) {
   const pole = new THREE.Mesh(
     new THREE.CylinderGeometry(0.05, 0.05, 2.4, 5),
     new THREE.MeshLambertMaterial({ color: 0xa9744f })
@@ -814,10 +807,7 @@ function addDomeFlag(dome, ownerId) {
   dome.add(pole);
   const flag = new THREE.Mesh(
     new THREE.PlaneGeometry(1.2, 0.65),
-    new THREE.MeshBasicMaterial({
-      color: mine ? 0xe9c46a : dome.userData.defaultColor,
-      side: THREE.DoubleSide,
-    })
+    new THREE.MeshBasicMaterial({ color: 0xe9c46a, side: THREE.DoubleSide })
   );
   flag.position.set(0.62, 5.9, 0);
   dome.add(flag);
