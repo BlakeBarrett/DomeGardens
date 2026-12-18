@@ -360,6 +360,19 @@ export class World extends EventEmitter {
         av.z *= WORLD_RADIUS / r;
       }
     }
+    // Remember where neighbors wander — on a gentle 5s cadence — so even
+    // a hard restart (no graceful goodbye) reconnects them mid-journey,
+    // on the way to the river, not back at their gate.
+    const nowMs = this.now();
+    for (const [id, av] of this.avatars) {
+      const p = this.players.byId(id);
+      if (!p) continue;
+      if (!p.lastPosAt || nowMs - p.lastPosAt > 5000) {
+        p.lastPos = { x: +av.x.toFixed(2), z: +av.z.toFixed(2), rot: +av.rot.toFixed(2) };
+        p.lastPosAt = nowMs;
+      }
+    }
+
     // A borrowed rowboat rides exactly under its rider; a rider who
     // wanders off (disconnect) leaves it to drift home.
     for (const b of this.boats) {

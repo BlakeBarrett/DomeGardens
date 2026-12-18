@@ -916,3 +916,18 @@ test('a neighbor who drops off reappears where they were waiting', () => {
   const plot = world.plotOf(fresh.id);
   assert.ok(Math.abs(av3.x - plot.x * 0.82) < 0.01, 'a first visit spawns at the gate');
 });
+
+test('a hard drop still remembers the wander: position is saved on the way', () => {
+  const { world, advance } = makeWorld();
+  const a = world.join({ nickname: 'Traveller' }).player;
+  const av = world.avatars.get(a.id);
+  av.x = 40; // far from home, mid-journey to the river
+  av.z = 45;
+  advance(6000);
+  world.tick(0.1); // the 5s cadence records the wander
+  world.avatars.delete(a.id); // instance dies: no graceful goodbye
+  const back = world.join({ token: a.token, nickname: 'Traveller' });
+  assert.equal(back.created, false);
+  const av2 = world.avatars.get(a.id);
+  assert.ok(Math.abs(av2.x - 40) < 0.01 && Math.abs(av2.z - 45) < 0.01, 'reappears mid-journey, not at the gate');
+});
