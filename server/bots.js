@@ -243,6 +243,19 @@ export class Bot {
     this.nextThinkAt = now + 4000 + Math.random() * 8000;
     const roll = Math.random();
 
+    // A feast is cooking: neighbors head for the table and take a seat —
+    // the meal waits for nobody. (Humans auto-seat by standing under the
+    // roof; bots make the walk the polite way.)
+    const cookingNow = w.recipes.allProgress(now).some((p) => p.cooking);
+    if (cookingNow && roll < 0.85) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 1.2 + Math.random() * 1.6;
+      this.goTo(Math.cos(a) * r, 2.5 + Math.sin(a) * r, () => {
+        w.interact(this.player, 'gather');
+      });
+      return;
+    }
+
     // Recipe boards in progress (started, not cooking, not yet cookable).
     // Computed up front: garden-tending and sharing both defer to them.
     const active = this.activeBoards(now);

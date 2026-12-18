@@ -161,3 +161,30 @@ test('a goal at the exact heart of a building is approached from its edge', () =
   bot.goTo(-5.5, 3.5, null); // the stall's exact center
   assert.ok(bot.goal.z > 3.5 + 2, `the goal moved to the near edge (${bot.goal.z.toFixed(1)})`);
 });
+
+test('a feast on the stove sends neighbors to the table', () => {
+  const { world } = makeWorld();
+  const roster = new BotRoster(world, 1);
+  const bot = roster.bots[0];
+  // Two gardens contribute a chowder, then the pot goes on.
+  const a = world.join({ nickname: 'Cook1' }).player;
+  const b = world.join({ nickname: 'Cook2' }).player;
+  world.inventoryOf(a.id).fish = 3;
+  world.inventoryOf(b.id).tomato = 2;
+  world.interact(a, 'contribute', null, { recipeId: 'harbor-chowder', crop: 'fish', count: 3 });
+  world.interact(b, 'contribute', null, { recipeId: 'harbor-chowder', crop: 'tomato', count: 2 });
+  world.interact(a, 'cook', null, { recipeId: 'harbor-chowder' });
+  const prog = world.recipes.progress('harbor-chowder', Date.now());
+  assert.ok(prog.cooking, 'the pot is on');
+  // The bot thinks toward the table, not the fields.
+  bot.pos = { x: 20, z: 20 };
+  bot.goal = null;
+  let t = Date.now();
+  let headedToTable = false;
+  for (let i = 0; i < 60 && !headedToTable; i++) {
+    t += 500; // think() fires on a 4–12s cadence; give it room
+    roster.update(t, 0.1, []);
+    if (bot.goal && Math.hypot(bot.goal.x, bot.goal.z - 2.5) < 4) headedToTable = true;
+  }
+  assert.ok(headedToTable, 'a neighbor walks to the feast table');
+});
