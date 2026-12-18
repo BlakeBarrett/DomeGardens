@@ -1310,3 +1310,12 @@ body.compact #walkpad-label {
 .soup-chip:hover {
   background: rgba(233, 196, 106, 0.25);
 }
+
+/* --- @mentions in chat --------------------------------------------------- */
+.mention {
+  background: rgba(233, 196, 106, 0.45);
+  border-radius: 6px;
+  padding: 0 4px;
+  font-weight: 600;
+  color: #1f7a70;
+}

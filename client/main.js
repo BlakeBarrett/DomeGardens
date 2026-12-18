@@ -1025,6 +1025,7 @@ async function postDomeTexture(imageData) {
 const chat = new Chat({
   onSend: (text) => net.send({ t: MSG.CHAT, text }),
 });
+chat.knownNames = () => ui.playerNames;
 
 // --- net --------------------------------------------------------------------------------
 const net = new Net({
