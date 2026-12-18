@@ -46,6 +46,7 @@ export const INTERACT_KINDS = [
   'leaveNote', // { targetId, text } pin a note at a neighbor's garden
   'leaveGift', // { toId, gift, count } a gift waiting at their door
   'eatSoup', // a warm bowl from the feast pot
+  'setFlag', // { color?, texture? } the flag over the dome
   'inviteDome', // { toId } invite a neighbor inside your dome
   'domeEnter', // { ownerId } ask to step inside someone's dome
   'paintDome', // { color } repaint your own dome (palette color hex)

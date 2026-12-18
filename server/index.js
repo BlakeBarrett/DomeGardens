@@ -579,7 +579,8 @@ const server = http.createServer((req, res) => {
 });
 
 // --- websocket ----------------------------------------------------------------
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+// 64 KiB: a flag photo (~200×108 JPEG base64) travels inside an interact.
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
 
 function broadcast(filter, msg) {
   const data = JSON.stringify(msg);

@@ -711,7 +711,46 @@ function addPlot(plot) {
 function applyDomeStyleFor(plot) {
   const dome = domes.get(plot.ownerId);
   if (!dome) return;
-  applyDomeStyle(dome, plot.dome || {});
+  // The server stores the photo as plot.dome.texture; the style applier
+  // speaks textureUrl. (A silent key mismatch once made photos vanish.)
+  applyDomeStyle(dome, {
+    color: plot.dome?.color ?? null,
+    textureUrl: plot.dome?.texture ?? null,
+  });
+  applyFlagStyle(dome, plot.flag || {});
+}
+
+/** The flag: palette color, a tiny base64 image, or the owner's tint. */
+function applyFlagStyle(dome, flag) {
+  const mesh = dome.userData.flag;
+  if (!mesh) return;
+  const mat = mesh.material;
+  mat.userData = mat.userData || {};
+  if (flag.texture) {
+    if (mat.userData.texUrl === flag.texture) return;
+    mat.userData.texUrl = flag.texture;
+    new THREE.TextureLoader().load(flag.texture, (tex) => {
+      if (mat.userData.texUrl !== flag.texture) return; // stale load
+      tex.colorSpace = THREE.SRGBColorSpace;
+      mat.map = tex;
+      mat.color.set(0xffffff);
+      mat.needsUpdate = true;
+    });
+    return;
+  }
+  mat.userData.texUrl = null;
+  if (mat.map) {
+    mat.map = null;
+    mat.needsUpdate = true;
+  }
+  const mine = state.me && dome.userData.ownerId === state.me.id;
+  mat.color.set(
+    flag.color
+      ? parseInt(flag.color.slice(1), 16)
+      : mine
+        ? 0xe9c46a
+        : dome.userData.defaultColor
+  );
 }
 
 // Warm, cozy tints — never purple, never black (see the palette memory).
@@ -855,6 +894,9 @@ const ui = new UI({
   onPaintDome: (color) => net.send({ t: MSG.INTERACT, kind: 'paintDome', payload: { color } }),
   onPhotoDome: uploadDomePhoto,
   onClearDomeTexture: () => postDomeTexture(null),
+  onSetFlag: (patch) => net.send({ t: MSG.INTERACT, kind: 'setFlag', payload: patch }),
+  onFlagPhoto: uploadFlagPhoto,
+  onClearFlag: () => net.send({ t: MSG.INTERACT, kind: 'setFlag', payload: { color: null, texture: null } }),
   onMarket: (msg) => net.send({ t: MSG.MARKET, ...msg }),
   onExitDome: () => exitDome(),
   onEnterDome: (ownerId) => enterDome(ownerId),
@@ -896,6 +938,36 @@ async function uploadDomePhoto(file) {
     ui.toast(
       res.error === 'image-too-large' ? t('paint.tooBig') : t('paint.didNotStick')
     );
+}
+
+/** A flag-sized image: small, base64, straight over the websocket. */
+async function uploadFlagPhoto(file) {
+  if (!file) return;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const cv = document.createElement('canvas');
+    cv.width = 200;
+    cv.height = 108;
+    const ctx = cv.getContext('2d');
+    const side = Math.min(bitmap.width, bitmap.height);
+    ctx.drawImage(
+      bitmap,
+      (bitmap.width - side) / 2,
+      (bitmap.height - side) / 2,
+      side,
+      side,
+      0,
+      0,
+      200,
+      108
+    );
+    bitmap.close?.();
+    const dataUrl = cv.toDataURL('image/jpeg', 0.72);
+    net.send({ t: MSG.INTERACT, kind: 'setFlag', payload: { texture: dataUrl } });
+    ui.toast(t('paint.sparkle'), 4000);
+  } catch {
+    ui.toast(t('paint.didNotStick'), 4000);
+  }
 }
 
 async function postDomeTexture(imageData) {

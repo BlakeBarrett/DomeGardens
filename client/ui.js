@@ -358,12 +358,18 @@ export class UI {
       e.target.value = '';
     });
     $('btn-clear-texture').addEventListener('click', () => this.h.onClearDomeTexture?.());
+    $('flag-photo-input')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) this.h.onFlagPhoto?.(file);
+      e.target.value = '';
+    });
+    $('btn-clear-flag')?.addEventListener('click', () => this.h.onClearFlag?.());
     for (const btn of document.querySelectorAll('.emote')) {
       btn.addEventListener('click', () => this.h.onEmote(btn.dataset.emote));
     }
   }
 
-  // --- dome paint palette ---
+  // --- dome paint palette + flag colors ---
   buildPalette() {
     const options = $('palette-options');
     options.innerHTML = '';
@@ -373,6 +379,18 @@ export class UI {
       btn.innerHTML = `<span class="swatch" style="background:${c.hex}"></span>${content('domeColor', c.id, c.name)}`;
       btn.addEventListener('click', () => this.h.onPaintDome?.(c.hex));
       options.appendChild(btn);
+    }
+    const flags = $('flag-colors');
+    if (flags) {
+      flags.innerHTML = '';
+      for (const c of DOME_COLORS) {
+        const btn = document.createElement('button');
+        btn.className = 'crop-btn palette-btn';
+        btn.innerHTML = `<span class="swatch" style="background:${c.hex}"></span>`;
+        btn.title = content('domeColor', c.id, c.name);
+        btn.addEventListener('click', () => this.h.onSetFlag?.({ color: c.hex }));
+        flags.appendChild(btn);
+      }
     }
   }
 

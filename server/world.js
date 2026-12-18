@@ -990,6 +990,34 @@ export class World extends EventEmitter {
         this.emit('hungry', { playerId: player.id, hungry: stats.hungry });
         return { ok: true };
       }
+      case 'setFlag': {
+        // The flag above the dome: a palette color, a tiny base64 image,
+        // or both cleared back to plain. Same photo budget as the dome.
+        const plot = this.plotOf(player.id);
+        if (!plot) return { ok: false, code: 'no-plot' };
+        const { color, texture } = payload;
+        plot.flag = plot.flag || {};
+        if (color !== undefined) {
+          if (color !== null && !DOME_COLORS.some((c) => c.hex === color))
+            return { ok: false, code: 'bad-color' };
+          plot.flag.color = color;
+        }
+        if (texture !== undefined) {
+          if (texture !== null) {
+            if (
+              typeof texture !== 'string' ||
+              !/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(texture)
+            )
+              return { ok: false, code: 'bad-image' };
+            if (texture.length > MAX_DOME_TEXTURE_BYTES)
+              return { ok: false, code: 'image-too-large' };
+          }
+          plot.flag.texture = texture;
+        }
+        this.emit('plotChanged', { plot });
+        this.persist?.appendAction({ type: 'setFlag', playerId: player.id });
+        return { ok: true };
+      }
       default:
         return { ok: false, code: 'unknown-kind' };
     }

@@ -209,6 +209,9 @@ const DICT = {
     'paint.title': 'Paint your dome',
     'paint.hint':
       'Your dome flies the gold flag — that is home! Pick a color, or wrap it in a photo from your camera roll.',
+    'paint.flagTitle': 'Your flag 🚩',
+    'paint.flagPhoto': '📷 Fly an image…',
+    'paint.flagPlain': 'Plain flag',
     'paint.fromPhoto': '📷 From a photo…',
     'paint.backToPlain': 'Back to plain',
     'paint.sparkle': 'Your dome sparkles with your photo! 🎨',
@@ -624,6 +627,9 @@ const DICT = {
     'paint.title': 'Pinta tu cúpula',
     'paint.hint':
       'Tu cúpula ondea la bandera dorada — ¡ese es tu hogar! Elige un color, o envuélvela en una foto de tu cámara.',
+    'paint.flagTitle': 'Tu bandera 🚩',
+    'paint.flagPhoto': '📷 Volar una imagen…',
+    'paint.flagPlain': 'Bandera lisa',
     'paint.fromPhoto': '📷 De una foto…',
     'paint.backToPlain': 'Volver a liso',
     'paint.sparkle': '¡Tu cúpula brilla con tu foto! 🎨',

@@ -841,3 +841,23 @@ test('the welcome roster knows neighbors who are offline', () => {
   assert.ok(seen, 'the roster remembers offline neighbors');
   assert.equal(seen.nickname, 'Juniper');
 });
+
+test('the flag flies a palette color or a tiny base64 image', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  assert.equal(world.interact(a, 'setFlag', null, { color: '#123456' }).code, 'bad-color');
+  const gold = '#e9c46a';
+  assert.ok(world.interact(a, 'setFlag', null, { color: gold }).ok);
+  const plot = world.plotOf(a.id);
+  assert.equal(plot.flag.color, gold);
+  const png = 'data:image/png;base64,AAAA';
+  assert.ok(world.interact(a, 'setFlag', null, { texture: png }).ok);
+  assert.equal(plot.flag.texture, png);
+  assert.equal(world.interact(a, 'setFlag', null, { texture: 'not-an-image' }).code, 'bad-image');
+  const huge = 'data:image/png;base64,' + 'A'.repeat(400 * 1024);
+  assert.equal(world.interact(a, 'setFlag', null, { texture: huge }).code, 'image-too-large');
+  // clearing: explicit nulls go back to plain
+  assert.ok(world.interact(a, 'setFlag', null, { color: null, texture: null }).ok);
+  assert.equal(plot.flag.color, null);
+  assert.equal(plot.flag.texture, null);
+});
