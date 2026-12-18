@@ -198,7 +198,15 @@ export class Bot {
     const now = Date.now();
     for (const c of this.obstacles(now)) {
       const d = Math.hypot(gx - c.x, gz - c.z);
-      if (d < c.r + 0.6) {
+      if (d < 0.3) {
+        // The goal IS the obstacle's heart: aim for its edge, on the
+        // side the bot is already standing.
+        const ux = this.pos.x - c.x;
+        const uz = this.pos.z - c.z;
+        const ul = Math.hypot(ux, uz) || 1;
+        gx = c.x + (ux / ul) * (c.r + 0.9);
+        gz = c.z + (uz / ul) * (c.r + 0.9);
+      } else if (d < c.r + 0.6) {
         const k = (c.r + 0.9) / (d || 1);
         gx = c.x + (gx - c.x) * k;
         gz = c.z + (gz - c.z) * k;
@@ -219,11 +227,12 @@ export class Bot {
       list.push({ x: plot.x * 1.38, z: plot.z * 1.38, r: 3.6 });
     }
     for (const tr of treeSpots()) list.push({ x: tr.x, z: tr.z, r: 1.4 });
-    // The commons: kitchen, market stall, shed, pagoda.
+    // The commons: kitchen, market stall, shed. The pagoda is deliberately
+    // NOT an obstacle — it's an open pavilion, and strolling under its
+    // roof to the feast table is invited behavior, not trespass.
     list.push({ x: 0, z: -4.5, r: 1.8 });
     list.push({ x: -5.5, z: 3.5, r: 1.8 });
     list.push({ x: 5.5, z: 3.8, r: 1.8 });
-    list.push({ x: 0, z: 2.5, r: 3.4 });
     this._obs = list;
     this._obsAt = now;
     return list;

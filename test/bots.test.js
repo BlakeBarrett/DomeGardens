@@ -131,3 +131,33 @@ test('a bot walks around a neighbor\'s garden instead of getting stuck', () => {
   assert.ok(arrived, 'the bot reaches its goal — it never waits forever');
   assert.ok(minToPlot > 1.5, `and gives the garden a wide berth (min ${minToPlot.toFixed(1)})`);
 });
+
+test('a bot strolls through the open commons to the kitchen', () => {
+  const { world } = makeWorld();
+  const roster = new BotRoster(world, 1);
+  const bot = roster.bots[0];
+  // The pagoda sits between the plaza and the kitchen — and it's an open
+  // pavilion, so the straight line through the commons must work.
+  bot.pos = { x: 0, z: 7 };
+  bot._obs = null;
+  bot.goTo(0, -4.5, null);
+  const av = world.avatars.get(bot.player.id);
+  let t = Date.now();
+  let arrived = false;
+  for (let i = 0; i < 120 && !arrived; i++) {
+    t += 100;
+    roster.update(t, 0.1, []);
+    arrived = Math.hypot(av.x - 0, av.z + 4.5) < 3.5; // the edge counts as arrival
+  }
+  assert.ok(arrived, `the bot reaches the kitchen's door (at ${av.x.toFixed(1)}, ${av.z.toFixed(1)})`);
+});
+
+test('a goal at the exact heart of a building is approached from its edge', () => {
+  const { world } = makeWorld();
+  const roster = new BotRoster(world, 1);
+  const bot = roster.bots[0];
+  bot.pos = { x: -5.5, z: 8 }; // standing north of the market stall
+  bot._obs = null;
+  bot.goTo(-5.5, 3.5, null); // the stall's exact center
+  assert.ok(bot.goal.z > 3.5 + 2, `the goal moved to the near edge (${bot.goal.z.toFixed(1)})`);
+});
