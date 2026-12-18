@@ -401,22 +401,22 @@ test('setSlug: requires an account, enforces uniqueness and reserved words', () 
   assert.equal(world.findPlayerBySlug('juniper').id, b.id);
 });
 
-test('invitedBy: a new neighbor joins up next to their inviter', () => {
+test('invitedBy: the invitation waves them in, the village plan seats them', () => {
   const { world } = makeWorld();
   const inviter = world.join({ nickname: 'Grace' }).player;
-  const inviterPlot = world.plotOf(inviter.id);
   const invitee = world.join({ nickname: 'Friend', invitedBy: 'not-a-slug' }).player;
   // Unknown slug falls back to the normal ring slot (no crash).
   assert.ok(world.plotOf(invitee.id));
-  // Now with a real slug:
+  // Now with a real slug: the wave still names the inviter, but the plot
+  // takes its even slot — invitations welcome, they don't pile up.
   world.auth.accounts.set('g@dev.co', { playerId: inviter.id, createdAt: 'now', sessions: [] });
   world.interact(inviter, 'setSlug', null, { slug: 'grace' });
+  const waves = [];
+  world.on('waveIn', (e) => waves.push(e));
   const friend = world.join({ nickname: 'Friend2', invitedBy: 'grace' }).player;
   const friendPlot = world.plotOf(friend.id);
-  const inviterAngle = Math.atan2(inviterPlot.z, inviterPlot.x);
-  const friendAngle = Math.atan2(friendPlot.z, friendPlot.x);
-  const delta = Math.abs(friendAngle - inviterAngle);
-  assert.ok(delta < 1.2, `friend landed near inviter (delta ${delta.toFixed(2)} rad)`);
+  assert.ok(waves.some((w) => w.fromId === inviter.id), 'the inviter waves');
+  assert.ok(Math.abs(Math.hypot(friendPlot.x, friendPlot.z) - 15) < 1e-6, 'even ring slot');
   // And the avatar spawns by their plot, not at the commons.
   const av = world.avatars.get(friend.id);
   assert.ok(Math.hypot(av.x - friendPlot.x, av.z - friendPlot.z) < 8);
@@ -598,7 +598,7 @@ test('hungriness creeps up and a seat at the feast resets it', () => {
   assert.equal(world.statsOf(b.id).hungry, 0);
 });
 
-test('invitees spawn beside their inviter and get waved in', () => {
+test('invitees get waved in and take their own even slot', () => {
   const { world } = makeWorld();
   const a = world.join({ nickname: 'Maple' }).player;
   a.slug = 'maple';
@@ -609,11 +609,8 @@ test('invitees spawn beside their inviter and get waved in', () => {
   const b = world.join({ nickname: 'Juniper', invitedBy: 'maple' }).player;
   const pa = world.plotOf(a.id);
   const pb = world.plotOf(b.id);
-  const aa = Math.atan2(pa.z, pa.x);
-  const ab = Math.atan2(pb.z, pb.x);
-  const diff = Math.abs(((ab - aa + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-  assert.ok(Math.abs(diff - 0.45) < 0.01, 'beside the inviter, not on top');
-  assert.ok(Math.abs(Math.hypot(pb.x, pb.z) - Math.hypot(pa.x, pa.z)) < 0.01, 'same ring');
+  assert.ok(Math.hypot(pb.x - pa.x, pb.z - pa.z) > 10, 'not crowded beside the inviter');
+  assert.ok(Math.abs(Math.hypot(pb.x, pb.z) - 15) < 1e-6, 'their own ring slot');
   assert.equal(waves.length, 1);
   assert.equal(waves[0].fromId, a.id);
   assert.ok(notices.some((n) => n.key === 'notice.wavedIn'), 'the world says hi');
@@ -621,12 +618,12 @@ test('invitees spawn beside their inviter and get waved in', () => {
 
 test('plots grow in rings as the neighborhood grows', () => {
   const { world } = makeWorld();
-  for (let i = 0; i < 13; i++) world.join({ nickname: `Grower${i}` });
-  const p12 = world.plotOf(world.joinedOrder[12]);
-  assert.ok(Math.abs(Math.hypot(p12.x, p12.z) - 23) < 0.01, 'ring two starts at slot 12');
-  for (let i = 13; i < 25; i++) world.join({ nickname: `Grower${i}` });
-  const p24 = world.plotOf(world.joinedOrder[24]);
-  assert.ok(Math.abs(Math.hypot(p24.x, p24.z) - 30) < 0.01, 'ring three starts at slot 24');
+  for (let i = 0; i < 26; i++) world.join({ nickname: `Grower${i}` });
+  const ringOf = (slot) => Math.hypot(world.plotOf(world.joinedOrder[slot]).x, world.plotOf(world.joinedOrder[slot]).z);
+  assert.ok(Math.abs(ringOf(0) - 15) < 1e-6, 'ring zero at 15');
+  assert.ok(Math.abs(ringOf(8) - 25) < 1e-6, 'ring one at 25');
+  assert.ok(Math.abs(ringOf(16) - 35) < 1e-6, 'ring two at 35');
+  assert.ok(Math.abs(ringOf(25) - 35) < 1e-6, 'overflow keeps the outer ring');
 });
 
 test('dome invites open the door, strangers stay outside', () => {
@@ -734,4 +731,56 @@ test('notes pinned at a neighbor\'s garden are small, kind, and capped', () => {
   // And they travel home in the welcome packet.
   const seen = world.welcome(b).players.find((p) => p.id === b.id);
   assert.equal(seen.notes.length, 6);
+});
+
+test('the village plan spaces plots evenly on staggered rings', () => {
+  const { world } = makeWorld();
+  const ids = [];
+  for (let i = 0; i < 10; i++) ids.push(world.join({ nickname: `Plotly${i}` }).player.id);
+  const plots = ids.map((id) => world.plotOf(id));
+  // first ring: eight plots, neighbours a comfortable dome-width apart
+  for (let i = 0; i < 8; i++) {
+    const a = plots[i];
+    const b = plots[(i + 1) % 8];
+    assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 10, 'ring neighbours keep their distance');
+  }
+  assert.ok(Math.abs(Math.hypot(plots[0].x, plots[0].z) - 15) < 1e-6, 'ring zero hugs 15');
+  // overflow steps outward to a wider ring
+  const r8 = Math.hypot(plots[8].x, plots[8].z);
+  assert.ok(r8 > 20 && r8 < 30, `overflow lands on ring one (${r8})`);
+});
+
+test('an older crowded layout is re-spaced on load', () => {
+  const saved = {};
+  const persist = {
+    loadSnapshot: () => saved.snapshot || null,
+    saveSnapshot: (s) => (saved.snapshot = s),
+    appendAction: () => {},
+  };
+  const clock = 500;
+  const w1 = new World({ persist, now: () => clock });
+  const a = w1.join({ nickname: 'A' }).player;
+  const b = w1.join({ nickname: 'B' }).player;
+  // a save written by the old, tighter village: B nearly on top of A
+  saved.snapshot = {
+    players: w1.players.snapshot(),
+    commons: w1.commons.snapshot(),
+    recipes: w1.recipes.snapshot(),
+    market: w1.market.snapshot(),
+    auth: w1.auth.serialize(),
+    stats: [...w1.stats.entries()],
+    plots: [
+      { ...w1.plotOf(a.id), x: 15, z: 0 },
+      { ...w1.plotOf(b.id), x: 16.2, z: 1.1 },
+    ],
+    inventories: [...w1.inventories.entries()],
+    items: [...w1.items.entries()],
+    shedStash: {},
+    joinedOrder: [a.id, b.id],
+  };
+  const w2 = new World({ persist, now: () => clock });
+  assert.ok(w2.load());
+  const pa = w2.plotOf(a.id);
+  const pb = w2.plotOf(b.id);
+  assert.ok(Math.hypot(pa.x - pb.x, pa.z - pb.z) > 10, 'old overlaps are re-spaced');
 });

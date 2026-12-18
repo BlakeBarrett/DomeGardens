@@ -666,6 +666,7 @@ function addPlot(plot) {
   if (plotGroups.has(plot.ownerId)) {
     updatePlotVisuals(plotGroups.get(plot.ownerId), plot, Date.now(), state.growthScale);
     applyDomeStyleFor(plot);
+    refreshDomeTags();
     return;
   }
   const g = createPlotGroup(plot);

@@ -53,10 +53,13 @@ const FEAST_TABLE_X = 0;
 const FEAST_TABLE_Z = 2.5;
 const FEAST_TABLE_RADIUS = 4.5;
 
+// The village plan: eight plots per ring, half a slot of stagger between
+// rings, and roomy radial steps — domes (and the neighbors under them)
+// deserve more than an elbow of distance.
 const PLOT_RING_RADIUS = 15;
-const PLOT_RING_TWO = 23;
-const PLOT_RING_THREE = 30;
-const MAX_PLOTS_PER_RING = 12;
+const PLOT_RING_STEP = 10;
+const MAX_PLOTS_PER_RING = 8;
+const PLOT_RING_COUNT = 3; // 24 plots; the outermost ring keeps absorbing overflow
 
 /**
  * Authoritative world state. Cozy rules: no loss states, movement is
@@ -119,7 +122,37 @@ export class World extends EventEmitter {
     // Avatars are intentionally NOT restored: they represent live connections.
     // Players get a fresh avatar when they join (see join()).
     this.joinedOrder = snap.joinedOrder || [];
+    this.redistributePlots();
     return true;
+  }
+
+  /**
+   * The village plan, as pure geometry: slot -> position. Rings of eight,
+   * staggered half a slot, stepping outward — so plots never crowd, and
+   * slot N keeps its address across restarts.
+   */
+  plotSlotPosition(slot) {
+    const ring = Math.min(Math.floor(slot / MAX_PLOTS_PER_RING), PLOT_RING_COUNT - 1);
+    const radius = PLOT_RING_RADIUS + ring * PLOT_RING_STEP;
+    const inRing = slot % MAX_PLOTS_PER_RING;
+    const angle = ((inRing + ring / 2) / MAX_PLOTS_PER_RING) * Math.PI * 2 - Math.PI / 2;
+    return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius };
+  }
+
+  /**
+   * Re-lay every plot onto its slot after a load. Older, tighter layouts
+   * (12-per-ring, invitee-beside-inviter) persisted their overlaps in the
+   * snapshot; this lets a deploy gently space the village out again.
+   */
+  redistributePlots() {
+    const order = [...new Set([...this.joinedOrder, ...this.plots.keys()])];
+    order.forEach((id, slot) => {
+      const plot = this.plots.get(id);
+      if (!plot) return;
+      const { x, z } = this.plotSlotPosition(slot);
+      plot.x = x;
+      plot.z = z;
+    });
   }
 
   /** Persist the world. Returns the store's promise (if any) so shutdown
@@ -190,32 +223,12 @@ export class World extends EventEmitter {
     this.players.touch(player);
 
     if (created) {
-      // Invitees join up next to whoever invited them; everyone else takes
-      // the next ring slot.
+      // Everyone takes the next ring slot — even dispersal beats crowding
+      // next to whoever invited them (the invitation itself is the welcome;
+      // the waveIn notice still names the inviter).
       const inviter = invitedBy ? this.findPlayerBySlug(invitedBy) : null;
-      const inviterPlot = inviter ? this.plots.get(inviter.id) : null;
-      let x, z;
-      if (inviterPlot) {
-        const inviterAngle = Math.atan2(inviterPlot.z, inviterPlot.x);
-        const ring = Math.max(PLOT_RING_RADIUS, Math.hypot(inviterPlot.x, inviterPlot.z));
-        const angle = inviterAngle + 0.45; // beside them, not on top of them
-        x = Math.cos(angle) * ring;
-        z = Math.sin(angle) * ring;
-      } else {
-        const slot = this.joinedOrder.length;
-        // Rings grow outward as the neighborhood grows: 12 plots each,
-        // so the cozy crowd can keep multiplying without squatting.
-        const ring =
-          slot < MAX_PLOTS_PER_RING
-            ? PLOT_RING_RADIUS
-            : slot < MAX_PLOTS_PER_RING * 2
-              ? PLOT_RING_TWO
-              : PLOT_RING_THREE;
-        const inRing = slot % MAX_PLOTS_PER_RING;
-        const angle = (inRing / MAX_PLOTS_PER_RING) * Math.PI * 2 - Math.PI / 2;
-        x = Math.cos(angle) * ring;
-        z = Math.sin(angle) * ring;
-      }
+      const slot = this.joinedOrder.length;
+      const { x, z } = this.plotSlotPosition(slot);
       this.joinedOrder.push(player.id);
       this.plots.set(player.id, makePlot(player.id, x, z));
       this.inventories.set(player.id, emptyInventory());
