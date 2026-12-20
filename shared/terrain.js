@@ -92,26 +92,48 @@ export function heightAt(x, z) {
     const n = valueNoise(x * 0.07 + 13.7, z * 0.07 + 7.3); // 0..1
     h = Math.min(2.6, rise * 0.13 * (0.55 + 0.9 * n));
   }
+  // Terrain meets the water just under the surface, so banks tuck over the
+  // water ribbon's edge instead of floating past it.
+  const shore = STREAM.waterY - 0.05;
   const d = distanceToStream(x, z);
   const margin = STREAM.halfWidth + STREAM.carveMargin;
   if (d < margin) {
     const t = 1 - d / margin;
     h -= STREAM.carveDepth * smooth(t);
-    // The river winds through the hills now: wherever the rise would hold
-    // the bed above the waterline, sink the corridor floor below it —
-    // smoothly, so the banks still rise.
-    const bed = STREAM.waterY - 0.35;
-    if (t > 0.4) {
-      const k = smooth((t - 0.4) / 0.6);
-      h = Math.min(h, h * (1 - k) + bed * k);
+    // The river winds through hills up to 2.6 tall, and the carve alone can
+    // leave the bed above the waterline out here — the river then reads as
+    // dried up: a thin strip of water in a dry ditch. Pin the bed below the
+    // water across the water's half-width (deepest at the centerline,
+    // meeting the waterline at the water's edge), and let the banks rise
+    // smoothly from the shore to the carved hills at the margin.
+    const wet = STREAM.halfWidth;
+    if (d <= wet) {
+      const k = smooth(d / wet);
+      h = STREAM.waterY - 0.45 + (shore - (STREAM.waterY - 0.45)) * k;
+    } else {
+      const k = smooth((d - wet) / (margin - wet));
+      h = shore + (h - shore) * k;
     }
   }
   // The lake: a gentle bowl under the waterline.
-  const lakeMargin = LAKE.radius + 2.5;
+  const lakeMargin = LAKE.radius + 4.5; // a wide, cozy rim above the water
   const dl = Math.hypot(x - LAKE.x, z - LAKE.z);
   if (dl < lakeMargin) {
     const t = 1 - dl / lakeMargin;
     h -= LAKE.depth * smooth(t);
+    // Same story as the river: the hills lift the ground around the lake,
+    // so the bowl alone leaves the floor above the waterline and the lake
+    // reads as an empty hole. Pin the floor under the water across the
+    // whole water disc (the client draws it out to radius + 0.6); the rim
+    // rises from the shore to the hills.
+    const wet = LAKE.radius + 0.6;
+    if (dl <= wet) {
+      const k = smooth(dl / wet);
+      h = STREAM.waterY - 0.75 + (shore - (STREAM.waterY - 0.75)) * k;
+    } else {
+      const k = smooth((dl - wet) / (lakeMargin - wet));
+      h = shore + (h - shore) * k;
+    }
   }
   return h;
 }

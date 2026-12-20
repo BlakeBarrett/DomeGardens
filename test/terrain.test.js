@@ -59,6 +59,83 @@ test('the stream carves a valley below the water line', () => {
   assert.ok(Math.abs(distanceToStream(0, 0)) > STREAM.halfWidth + STREAM.carveMargin);
 });
 
+test('the river never runs dry: its bed stays under the water along the whole course', () => {
+  // The river winds through hills up to 2.6 tall — if the bed is allowed to
+  // ride on the hillside, the hills bury the water and the river reads as
+  // dried up (Blake, 2026-12-19). Across the water's half-width the bed must
+  // stay below the waterline everywhere along the curve.
+  for (let i = 2; i <= 98; i += 2) {
+    const t = i / 100;
+    const p = streamPoint(t);
+    for (const d of [0, STREAM.halfWidth / 2, STREAM.halfWidth]) {
+      for (const s of [-1, 1]) {
+        const h = heightAt(p.x, p.z + d * s);
+        assert.ok(
+          h < STREAM.waterY,
+          `river bed dries up at t=${t} d=${d} side=${s} (h=${h.toFixed(2)})`
+        );
+      }
+    }
+  }
+});
+
+test('the banks rise to meet the water at the ribbon edge', () => {
+  // The water ribbon is drawn out to halfWidth + 0.9; by that distance the
+  // bank should be at or above the waterline, so the ribbon tucks under the
+  // shore instead of ending in mid-air. (Past the river mouth the lake takes
+  // over — there is no bank to meet.)
+  const ribbon = STREAM.halfWidth + 0.9;
+  for (let i = 5; i <= 80; i += 5) {
+    const p = streamPoint(i / 100);
+    for (const s of [-1, 1]) {
+      const h = heightAt(p.x, p.z + ribbon * s);
+      assert.ok(
+        h >= STREAM.waterY - 0.03,
+        `bank floats past the ribbon at t=${i / 100} side=${s} (h=${h.toFixed(2)})`
+      );
+    }
+  }
+});
+
+test('the fishing docks land on the bank, just above the water', () => {
+  // Docks are built 3.4 off the centerline on the higher bank (client):
+  // they should sit on damp sand at the waterline — never submerged, never
+  // perched on the hillside above a hidden river.
+  for (const s of fishingSpots()) {
+    const nx = -Math.sin(s.tangent);
+    const nz = Math.cos(s.tangent);
+    const dock = Math.max(
+      heightAt(s.x + nx * 3.4, s.z + nz * 3.4),
+      heightAt(s.x - nx * 3.4, s.z - nz * 3.4)
+    );
+    assert.ok(dock > STREAM.waterY, `dock bank is underwater (h=${dock.toFixed(2)})`);
+    assert.ok(dock < STREAM.waterY + 1.2, `dock perched away from the water (h=${dock.toFixed(2)})`);
+  }
+});
+
+test('the lake is a lake: the whole water disc sits under the waterline', () => {
+  // The client draws the disc out to radius + 0.6 — every bit of it must be
+  // under water, not a dry bowl ("a nearly empty hole", Blake 2026-12-19).
+  const disc = LAKE.radius + 0.6;
+  for (let a = 0; a < 8; a++) {
+    const angle = (a / 8) * Math.PI * 2;
+    for (const dl of [0, disc / 3, (2 * disc) / 3, disc - 0.1]) {
+      const h = heightAt(LAKE.x + Math.cos(angle) * dl, LAKE.z + Math.sin(angle) * dl);
+      assert.ok(h < STREAM.waterY, `lake floor dries up at r=${dl.toFixed(1)} (h=${h.toFixed(2)})`);
+    }
+  }
+});
+
+test('the rowboats moor at the water’s edge, not on a hillside', () => {
+  // Boat homes from server/world.js: the shore there should be at the
+  // waterline, so a moored boat floats instead of resting on dry ground.
+  for (const [x, z] of [[43.2, 47.5], [50, 40.8]]) {
+    const h = heightAt(x, z);
+    assert.ok(h > STREAM.waterY - 0.5, `boat home is a pit (h=${h.toFixed(2)})`);
+    assert.ok(h < STREAM.waterY + 0.4, `boat home is perched away from the water (h=${h.toFixed(2)})`);
+  }
+});
+
 test('stream stays outside the plot rings', () => {
   for (let i = 0; i <= 40; i++) {
     const p = streamPoint(i / 40);
