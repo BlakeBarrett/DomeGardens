@@ -419,10 +419,11 @@ seed/      founding world for an empty bucket
 
 ## Constitution deviations (deliberate)
 
-This project follows `../CONSTITUTION.md` where compatible (tests, lint,
-pinned deps, Docker, structured logs, `/health` + `/metrics`, rate limits,
-data export/erasure). A few rules intentionally bend for a cozy game, per the
-build prompt which takes precedence for gameplay:
+This project follows [CONSTITUTION.md](CONSTITUTION.md) where compatible
+(tests, lint, pinned deps, Docker, structured logs, `/health` +
+`/metrics`, rate limits, data export/erasure). A few rules intentionally
+bend for a cozy game, per the build prompt which takes precedence for
+gameplay:
 
 - **Auth:** guests use nickname + bearer token (handles, not credentials);
   optional magic-link email accounts (Blake's choice over OAuth — no
