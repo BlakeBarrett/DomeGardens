@@ -72,6 +72,11 @@ const DICT = {
     'marketing.footer':
       'Dome Gardens — a small independent game, made with care for cozy neighborhoods.',
     'marketing.langLabel': 'Language',
+    'marketing.ossTitle': 'Open source, cozy forever',
+    'marketing.ossBody':
+      'Dome Gardens is open source on GitHub — read the code, file a kind issue, or fork the village. Run your own private Dome Gardens on your own hardware: one Docker container on a home server, a private-cloud VM, or an on-prem box. The self-hosting guide walks through it.',
+    'marketing.ossCta': 'View the code on GitHub',
+    'marketing.selfhostCta': 'Read the self-hosting guide',
     'marketing.returning':
       'Returning neighbor — taking you back to your garden…',
     // join screen
@@ -562,6 +567,11 @@ const DICT = {
     'marketing.footer':
       'Dome Gardens — un juego pequeño e independiente, hecho con cuidado para barrios acogedores.',
     'marketing.langLabel': 'Idioma',
+    'marketing.ossTitle': 'Código abierto, acogedor para siempre',
+    'marketing.ossBody':
+      'Dome Gardens es código abierto en GitHub — lee el código, abre un issue amable o bifurca el pueblo. Corre tu propio Dome Gardens privado en tu propio hardware: un contenedor Docker en un servidor casero, una VM de nube privada o una máquina on-prem. La guía de autoalojamiento te lleva paso a paso.',
+    'marketing.ossCta': 'Ver el código en GitHub',
+    'marketing.selfhostCta': 'Leer la guía de autoalojamiento',
     'marketing.returning':
       'Vecino que vuelve — te llevamos de regreso a tu jardín…',
     'join.tagline': 'cultiva, comparte y festín juntos 🌱',

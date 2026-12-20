@@ -267,7 +267,7 @@ both dictionaries stay in lockstep and that every markup key resolves.
 ## Run the tests
 
 ```sh
-npm test              # 177 unit + integration tests (node:test)
+npm test              # 213 unit + integration tests (node:test)
 npm run test:coverage # with V8 coverage report
 npm run lint && npm run format:check
 ```
@@ -279,12 +279,49 @@ magic link, claim a slug.
 
 ## Self-hosting
 
+Your own village on your own hardware: a home server or Raspberry Pi on the
+LAN, a private-cloud VM, or an on-prem box at the office. The game is one
+container and one JSON file of world state. (These are the instructions the
+landing page links to.)
+
 ### Docker (recommended)
 
 ```sh
 docker compose up -d --build
 # → http://localhost:8080, world data in a named volume
 ```
+
+Or straight from the published image (DockerHub is the primary home; Quay
+mirrors the same tags):
+
+```sh
+docker run -d --name dome-gardens \
+  -p 8080:8080 \
+  -v dome-gardens-world:/app/data \
+  -e BOTS=4 \
+  --restart unless-stopped \
+  docker.io/blakebarrett/dome-gardens:latest
+```
+
+World state lives in `/app/data` (or in `WORLD_BUCKET` on Google Cloud
+Storage — see [Configuration](#configuration-env-vars)); mount it wherever
+your backups live. The container honors the same env vars as a bare-node
+run: `PORT`, `BOTS`, `DATA_DIR`, `RESEND_API_KEY` (magic-link email; without
+it the link lands in the server log), `ADMIN_TOKEN`, `GROWTH_SCALE`.
+
+### Publishing the image
+
+`tools/publish-image.sh [registry]` builds and pushes three tags — the
+package version, the git sha, and `latest`:
+
+```sh
+docker login
+./tools/publish-image.sh                              # docker.io/blakebarrett
+./tools/publish-image.sh quay.io/blakebarrett         # same tags on Quay
+```
+
+For other architectures (a Pi home server), build for that box with
+`docker buildx build --platform linux/arm64 …` on or for it.
 
 ### Small VPS, bare Node
 

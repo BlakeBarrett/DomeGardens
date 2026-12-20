@@ -261,7 +261,7 @@ h2 {
 .intro .learn {
   margin-top: 0.7rem;
 }
-.intro a {
+.intro a:not(.btn) {
   color: var(--turquoise-deep);
   font-weight: 700;
 }
@@ -361,6 +361,19 @@ h2 {
 }
 .mkt-foot .lang {
   margin-top: 0.5rem;
+}
+.mkt-foot a {
+  color: var(--turquoise-deep);
+}
+/* open-source strip: an intro card with buttons in it */
+.intro.oss h2 {
+  margin-bottom: 0.5rem;
+}
+.intro.oss .cta-row {
+  display: flex;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  margin-top: 0.9rem;
 }
 
 @media (max-width: 700px) {

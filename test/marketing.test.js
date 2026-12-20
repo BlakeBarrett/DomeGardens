@@ -65,6 +65,21 @@ test('the landing page is wired for language switching', () => {
   assert.match(html, /location\.replace\('\/game'/);
 });
 
+test('the landing page points at the open-source home', () => {
+  const repo = 'https://github.com/BlakeBarrett/DomeGardens';
+  assert.match(html, new RegExp(repo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  // the self-host link must reach the README section, not just the repo root
+  assert.match(html, new RegExp(repo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '#self-hosting'));
+  const m = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  const vg = JSON.parse(m[1])['@graph'].find((n) => n['@type'] === 'VideoGame');
+  assert.equal(vg.codeRepository, repo);
+  assert.match(vg.license, /LICENSE$/);
+  // the guide the buttons promise exists in the README
+  const readme = read('README.md');
+  assert.match(readme, /^## Self-hosting$/m);
+  assert.match(readme, /tools\/publish-image\.sh/);
+});
+
 test('robots and sitemap point at the canonical domain', () => {
   const robots = read('public/robots.txt');
   assert.match(robots, /User-agent: \*/);
