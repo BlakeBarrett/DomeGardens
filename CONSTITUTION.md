@@ -1,6 +1,6 @@
-# Project BuildSheet Constitution
+# Dome Gardens Constitution
 
-This document outlines the non-negotiable principles for the BuildSheet project. All AI-generated code, specifications, plans, and tasks MUST adhere to these rules.
+This document outlines the non-negotiable principles for the Dome Gardens project. All AI-generated code, specifications, plans, and tasks MUST adhere to these rules. Where a cozy game deliberately bends a rule, the deviation and its reason are documented in [README.md](README.md#constitution-deviations-deliberate).
 
 ## 1. Core Architecture & Design
 - **SOLID Principles:** All code MUST be built following SOLID (Single Responsibility, Open/Closed, Liskov Substitution, Interface Segregation, Dependency Inversion) design principles.
@@ -43,8 +43,8 @@ This document outlines the non-negotiable principles for the BuildSheet project.
 - **Data Portability & Logging:** User activity logs MUST be recorded. Users MUST be able to export their data in a machine-readable, portable format (JSON, CSV, or XML) as required by G.D.P.R. Article 20 and equivalent laws.
 - **Data Retention:** Explicit data retention periods MUST be defined for all user data categories based on legal requirements per jurisdiction. Data MUST be purged automatically upon expiry or deletion request.
 - **COPPA Compliance:** For users in the United States, the system MUST implement age verification mechanisms and obtain verifiable parental consent before collecting data from users under 13.
-- **Responsible AI:** Any AI agent operating on behalf of the project (e.g., the "Ingestion Engine") MUST follow responsible AI ethics, including transparency, explainability, and bias mitigation.
-- **Robots.txt:** The Ingestion Engine MUST obey the `robots.txt` file of any domain it queries. No data will be ingested in violation of a site's `Disallow` rules.
+- **Responsible AI:** Any AI agent operating on behalf of the project (e.g., the bot neighbors and the LLM neighbor service) MUST follow responsible AI ethics, including transparency, explainability, and bias mitigation.
+- **Robots.txt:** Any agent or crawler operating on behalf of the project MUST obey the `robots.txt` file of any domain it queries. No data will be collected in violation of a site's `Disallow` rules.
 
 ## 6. Security
 - **OWASP Top 10:** All code MUST be written with awareness of and protection against the OWASP Top 10 vulnerabilities.
