@@ -5,3 +5,8 @@ coverage/
 .DS_Store
 tools/llm-neighbor/.identity.json
 .admin-token
+# machine-local agent/permission settings — personal, not project
+.claude/settings.local.json
+# environment secrets, if ever introduced
+.env
+.env.*
