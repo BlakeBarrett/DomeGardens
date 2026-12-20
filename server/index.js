@@ -92,6 +92,8 @@ const MIME = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
 };
 
 const metrics = { requests: 0, wsConnections: 0, messagesIn: 0 };
@@ -124,6 +126,18 @@ function serveStatic(req, res, urlPath) {
   } else if (urlPath.startsWith('/shared/')) {
     // The client imports the shared protocol/crops/recipes modules directly.
     filePath = path.join(ROOT, 'shared', urlPath.slice('/shared/'.length));
+  } else if (urlPath === '/' || urlPath === '/index.html') {
+    // Searchers and walk-ups land on the marketing page; the game shell
+    // lives at /game, and returning neighbors are bounced there client-side.
+    filePath = path.join(ROOT, 'client', 'marketing.html');
+  } else if (urlPath === '/game' || urlPath === '/game/') {
+    filePath = path.join(ROOT, 'client', 'index.html');
+  } else if (urlPath === '/favicon.ico') {
+    // Browsers ask for this by habit; the SVG icon is the real favicon.
+    filePath = path.join(ROOT, 'public', 'icons', 'icon.svg');
+  } else if (urlPath === '/robots.txt' || urlPath === '/sitemap.xml') {
+    // SEO files live in public/ but crawlers expect them at the root.
+    filePath = path.join(ROOT, 'public', urlPath.slice(1));
   } else {
     filePath = path.join(ROOT, 'client', urlPath === '/' ? 'index.html' : urlPath);
   }

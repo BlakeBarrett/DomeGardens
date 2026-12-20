@@ -129,6 +129,31 @@ test('static client and vendored three.js are served', async () => {
   assert.ok(three.ok);
 });
 
+test('the marketing page is the root, the game lives at /game', async () => {
+  const root = await fetch(`${BASE}/`);
+  const rootHtml = await root.text();
+  assert.ok(root.ok);
+  assert.match(rootHtml, /class="hero-scene"/);
+  assert.match(rootHtml, /marketing\.kick/);
+  const game = await fetch(`${BASE}/game`);
+  const gameHtml = await game.text();
+  assert.ok(game.ok);
+  assert.match(gameHtml, /id="join-screen"/);
+  const idx = await fetch(`${BASE}/index.html`);
+  assert.match(await idx.text(), /class="hero-scene"/);
+  const fav = await fetch(`${BASE}/favicon.ico`);
+  assert.ok(fav.ok);
+  assert.match(fav.headers.get('content-type') || '', /svg/);
+  const robots = await fetch(`${BASE}/robots.txt`);
+  assert.ok(robots.ok);
+  assert.match(await robots.text(), /Sitemap: https:\/\/domegardens\.co\/sitemap\.xml/);
+  const sitemap = await fetch(`${BASE}/sitemap.xml`);
+  assert.ok(sitemap.ok);
+  const xml = await sitemap.text();
+  assert.match(xml, /<loc>https:\/\/domegardens\.co\/<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/domegardens\.co\/game<\/loc>/);
+});
+
 test('path traversal is refused', async () => {
   const res = await fetch(`${BASE}/..%2f..%2fetc%2fpasswd`);
   assert.ok(res.status === 403 || res.status === 404);

@@ -15,6 +15,65 @@ export const LANGS = [
 
 const DICT = {
   en: {
+    // marketing landing page (/)
+    'marketing.title': 'Dome Gardens 🌱 — a cozy multiplayer garden game',
+    'marketing.desc':
+      'Dome Gardens is a free, cozy multiplayer game about growing gardens under domes and sharing the harvest with neighbors. Play free in your browser, in English or Spanish.',
+    'marketing.tagline':
+      'Grow a garden under your dome. Share the harvest. Feast together with neighbors.',
+    'marketing.kick': 'Yes — this is the dome gardens you were looking for.',
+    'marketing.intro':
+      'If you have been searching for “dome gardens”, you may come from real gardening: domes in backyards are a lovely, old practice. Here they are a way of life. Dome Gardens is a small, cozy multiplayer game where you build a geodesic dome home, tend a shared garden, and cook together with neighbors — humans and friendly bots — around the world.',
+    'marketing.playCta': 'Wander in',
+    'marketing.playNote': 'Free to play in your browser — no download needed.',
+    'marketing.sceneDesc':
+      'A cozy village of geodesic domes and gardens beside a long river that ends in a lake with a rowboat.',
+    'marketing.learnCta': 'What happens here?',
+    'marketing.live': '{n} neighbors are in the village right now',
+    'marketing.featTitle': 'A neighborhood, not a leaderboard',
+    'marketing.featGardenT': '🌱 Grow together',
+    'marketing.featGardenD':
+      'Plant, water and harvest plots around your dome. Neighbors help each other grow; crops never wither, so there is no punishment for living your life.',
+    'marketing.featDomeT': '🏡 Domes & flags',
+    'marketing.featDomeD':
+      'Paint your dome, hang your flag, leave notes and gifts at a neighbor’s door. Every dome flies gold until you customize it.',
+    'marketing.featFeastT': '🍲 Feasts & recipes',
+    'marketing.featFeastD':
+      'Cook communal meals at the pagoda pot — chowder, riverside rice — and sit down to feast when the pot is ready.',
+    'marketing.featRiverT': '🎣 River, lake & rowboats',
+    'marketing.featRiverD':
+      'Fish the long river north of the village, borrow a rowboat from the lake shore, and watch the bobber dip.',
+    'marketing.featMarketT': '🏪 A market that runs on sharing',
+    'marketing.featMarketD':
+      'Bushels are earned by giving: donating, gifting, watering a neighbor’s garden. Spend them at the stalls, or steward a recipe board.',
+    'marketing.featNeighborT': '🤝 Neighbors, human & bot',
+    'marketing.featNeighborD':
+      'Play with friends, or wander among bot neighbors who greet you, chat, fish and attend feasts. Chat works in both languages.',
+    'marketing.howTitle': 'How it works',
+    'marketing.how1T': 'Pick a name',
+    'marketing.how1D':
+      'Guests wander in with a nickname in one tap. An account (email magic link, no password) keeps your garden across devices.',
+    'marketing.how2T': 'Wander in',
+    'marketing.how2D':
+      'The whole game is your browser — phone, tablet or laptop. No install, no store, no account required to play.',
+    'marketing.how3T': 'Tend your plot',
+    'marketing.how3D':
+      'Walk up to your garden, tap a square, plant and water. Harvests flow to the commons; cookbooks and feasts grow from there.',
+    'marketing.faqTitle': 'Questions neighbors ask',
+    'marketing.faq1Q': 'Is it free?',
+    'marketing.faq1A':
+      'Yes — all of it. No ads, no purchases, no premium tier. The game runs on a small cloud bill and neighbor goodwill.',
+    'marketing.faq2Q': 'Do I need to download anything?',
+    'marketing.faq2A':
+      'Nothing. Open the page and wander in; it also installs as an app on your phone if you like (Add to Home Screen).',
+    'marketing.faq3Q': 'What is a dome garden, really?',
+    'marketing.faq3A':
+      'In the real world, a dome in a garden is a geodesic structure people build for plants, art or shelter. In Dome Gardens it is your home and your greenhouse at once — the game’s whole premise is that domes are places to grow things together.',
+    'marketing.footer':
+      'Dome Gardens — a small independent game, made with care for cozy neighborhoods.',
+    'marketing.langLabel': 'Language',
+    'marketing.returning':
+      'Returning neighbor — taking you back to your garden…',
     // join screen
     'join.tagline': 'grow food, share it, feast together 🌱',
     'join.guestLabel': 'What should neighbors call you?',
@@ -446,6 +505,65 @@ const DICT = {
   },
 
   es: {
+    // marketing landing page (/)
+    'marketing.title': 'Dome Gardens 🌱 — un juego acogedor de jardines multijugador',
+    'marketing.desc':
+      'Dome Gardens es un juego acogedor y multijugador sobre cultivar jardines bajo domos y compartir la cosecha con los vecinos. Juega gratis en tu navegador, en inglés o español.',
+    'marketing.tagline':
+      'Cultiva un jardín bajo tu domo. Comparte la cosecha. Come en festín con los vecinos.',
+    'marketing.kick': 'Sí — este son los dome gardens que buscabas.',
+    'marketing.intro':
+      'Si has buscado «dome gardens», quizá llegas desde la jardinería real: los domos en los patios son una práctica hermosa y antigua. Aquí son una forma de vida. Dome Gardens es un pequeño juego acogedor multijugador donde construyes una casa domo geodésica, cuidas un jardín compartido y cocinas con vecinos — personas y bots amables — de todo el mundo.',
+    'marketing.playCta': 'Entrar a pasear',
+    'marketing.playNote': 'Gratis, en el navegador — sin descargas.',
+    'marketing.sceneDesc':
+      'Un pueblo acogedor de domos geodésicos y jardines junto a un río largo que termina en un lago con un bote.',
+    'marketing.learnCta': '¿Qué pasa aquí?',
+    'marketing.live': '{n} vecinos están en el pueblo ahora mismo',
+    'marketing.featTitle': 'Un barrio, no una tabla de posiciones',
+    'marketing.featGardenT': '🌱 Cultivar juntos',
+    'marketing.featGardenD':
+      'Siembra, riega y cosecha lotes alrededor de tu domo. Los vecinos se ayudan a crecer; los cultivos nunca se secan, así que no hay castigo por vivir la vida.',
+    'marketing.featDomeT': '🏡 Domos y banderas',
+    'marketing.featDomeD':
+      'Pinta tu domo, cuelga tu bandera, deja notas y regalos en la puerta de un vecino. Cada domo vuela en dorado hasta que lo personalizas.',
+    'marketing.featFeastT': '🍲 Festines y recetas',
+    'marketing.featFeastD':
+      'Cocina comidas comunales en la olla de la pagoda — caldos, arroz ribereño — y siéntate al festín cuando la olla esté lista.',
+    'marketing.featRiverT': '🎣 Río, lago y botes',
+    'marketing.featRiverD':
+      'Pesca en el largo río al norte del pueblo, toma un bote remable de la orilla del lago y mira bajar el bobber.',
+    'marketing.featMarketT': '🏪 Un mercado que funciona compartiendo',
+    'marketing.featMarketD':
+      'Las bushels se ganan dando: donar, regalar, regar el jardín de un vecino. Gástalas en los puestos, o administra un tablero de recetas.',
+    'marketing.featNeighborT': '🤝 Vecinos, personas y bots',
+    'marketing.featNeighborD':
+      'Juega con amistades, o pasea entre vecinos bot que te saludan, chat, pescan y asisten a los festines. El chat funciona en los dos idiomas.',
+    'marketing.howTitle': 'Cómo funciona',
+    'marketing.how1T': 'Elige un nombre',
+    'marketing.how1D':
+      'Los invitados entran con un apodo en un toque. Una cuenta (enlace mágico por correo, sin contraseña) conserva tu jardín entre dispositivos.',
+    'marketing.how2T': 'Entra a pasear',
+    'marketing.how2D':
+      'Todo el juego es tu navegador — teléfono, tableta o laptop. Sin instalar, sin tiendas, sin cuenta para jugar.',
+    'marketing.how3T': 'Cuida tu lote',
+    'marketing.how3D':
+      'Acércate a tu jardín, toca un cuadro, siembra y riega. Las cosechas fluyen al commons; los recetarios y los festines crecen a partir de ahí.',
+    'marketing.faqTitle': 'Preguntas que hacen los vecinos',
+    'marketing.faq1Q': '¿Es gratis?',
+    'marketing.faq1A':
+      'Sí — todo. Sin anuncios, sin compras, sin nivel premium. El juego corre con una pequeña factura de nube y la buena voluntad de los vecinos.',
+    'marketing.faq2Q': '¿Necesito descargar algo?',
+    'marketing.faq2A':
+      'Nada. Abre la página y entra; también se instala como app en el teléfono si te gusta (Añadir a la pantalla de inicio).',
+    'marketing.faq3Q': '¿Qué es un dome garden, de verdad?',
+    'marketing.faq3A':
+      'En el mundo real, un domo en un jardín es una estructura geodésica que la gente construye para plantas, arte o refugio. En Dome Gardens es tu casa y tu invernadero a la vez — la premisa del juego es que los domos son lugares para crecer juntos.',
+    'marketing.footer':
+      'Dome Gardens — un juego pequeño e independiente, hecho con cuidado para barrios acogedores.',
+    'marketing.langLabel': 'Idioma',
+    'marketing.returning':
+      'Vecino que vuelve — te llevamos de regreso a tu jardín…',
     'join.tagline': 'cultiva, comparte y festín juntos 🌱',
     'join.guestLabel': '¿Cómo deben llamarte los vecinos?',
     'join.guestPlaceholder': 'p. ej. Arce',

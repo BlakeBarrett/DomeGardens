@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#2a9d8f" />
+    <title>Dome Gardens 🌱 — a cozy multiplayer garden game</title>
+    <meta
+      name="description"
+      content="Dome Gardens is a free, cozy multiplayer game about growing gardens under domes and sharing the harvest with neighbors. Play free in your browser, in English or Spanish."
+    />
+    <link rel="canonical" href="https://domegardens.co/" />
+    <meta name="robots" content="index, follow" />
+    <link rel="alternate" hreflang="en" href="https://domegardens.co/" />
+    <link rel="alternate" hreflang="es" href="https://domegardens.co/?lang=es" />
+    <link rel="alternate" hreflang="x-default" href="https://domegardens.co/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Dome Gardens" />
+    <meta
+      property="og:title"
+      content="Dome Gardens 🌱 — a cozy multiplayer garden game"
+    />
+    <meta
+      property="og:description"
+      content="Grow a garden under your dome. Share the harvest. Feast together with neighbors. Free, in your browser, English & Español."
+    />
+    <meta property="og:url" content="https://domegardens.co/" />
+    <meta
+      property="og:image"
+      content="https://domegardens.co/public/icons/icon-512.png"
+    />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="es_ES" />
+    <meta name="twitter:card" content="summary" />
+    <meta
+      name="twitter:title"
+      content="Dome Gardens 🌱 — a cozy multiplayer garden game"
+    />
+    <meta
+      name="twitter:description"
+      content="Grow a garden under your dome. Share the harvest. Feast together with neighbors. Free, in your browser."
+    />
+    <meta
+      name="twitter:image"
+      content="https://domegardens.co/public/icons/icon-512.png"
+    />
+    <link rel="icon" href="/public/icons/icon.svg" type="image/svg+xml" />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="192x192"
+      href="/public/icons/icon-192.png"
+    />
+    <link rel="apple-touch-icon" href="/public/icons/icon-192.png" />
+    <link rel="manifest" href="/public/manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/marketing.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "VideoGame",
+            "name": "Dome Gardens",
+            "url": "https://domegardens.co/",
+            "description": "A free, cozy multiplayer game about growing gardens under domes and sharing the harvest with neighbors.",
+            "inLanguage": ["en", "es"],
+            "genre": ["Simulation", "Casual game", "Multiplayer"],
+            "playMode": "MultiPlayer",
+            "applicationCategory": "Game",
+            "operatingSystem": "Web browser",
+            "isAccessibleForFree": true,
+            "image": "https://domegardens.co/public/icons/icon-512.png"
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Is it free?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes — all of it. No ads, no purchases, no premium tier. The game runs on a small cloud bill and neighbor goodwill."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Do I need to download anything?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Nothing. Open the page and wander in; it also installs as an app on your phone if you like (Add to Home Screen)."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What is a dome garden, really?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "In the real world, a dome in a garden is a geodesic structure people build for plants, art or shelter. In Dome Gardens it is your home and your greenhouse at once — the game’s whole premise is that domes are places to grow things together."
+                }
+              }
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "name": "Dome Gardens",
+            "url": "https://domegardens.co/"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <div class="page">
+      <header class="mkt-head">
+        <img src="/public/icons/icon.svg" alt="Dome Gardens" width="46" height="46" />
+        <span class="wordmark">Dome Gardens</span>
+        <span class="spacer"></span>
+        <div class="lang-toggle" role="group" data-i18n-title="marketing.langLabel">
+          <button id="lang-en" type="button">English</button>
+          <button id="lang-es" type="button">Español</button>
+        </div>
+      </header>
+
+      <div class="hero">
+        <div class="hero-copy">
+          <p class="kick" data-i18n="marketing.kick">
+            Yes — this is the dome gardens you were looking for.
+          </p>
+          <h1>Dome Gardens 🌱</h1>
+          <p class="tagline" data-i18n="marketing.tagline">
+            Grow a garden under your dome. Share the harvest. Feast together
+            with neighbors.
+          </p>
+          <div class="cta-row">
+            <a class="btn" href="/game" data-i18n="marketing.playCta">Wander in</a>
+            <a class="btn ghost" href="#what-happens" data-i18n="marketing.learnCta">
+              What happens here?
+            </a>
+          </div>
+          <p class="play-note" data-i18n="marketing.playNote">
+            Free to play in your browser — no download needed.
+          </p>
+          <p class="live" id="live" hidden></p>
+          <p class="returning" id="returning" hidden data-i18n="marketing.returning">
+            Returning neighbor — taking you back to your garden…
+          </p>
+        </div>
+
+        <svg
+          class="hero-scene"
+          viewBox="0 0 1000 520"
+          role="img"
+          id="scene-svg"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffe8c2" />
+              <stop offset="1" stop-color="#ffd9a8" />
+            </linearGradient>
+          </defs>
+          <!-- sky takes the top half: the headline lives here -->
+          <rect width="1000" height="520" fill="url(#sky)" />
+          <circle class="scene-sun-glow" cx="830" cy="100" r="78" fill="#e9c46a" />
+          <circle cx="830" cy="100" r="42" fill="#e9c46a" stroke="#d4a943" stroke-width="3" />
+          <!-- far hills, then the river as a band behind the village -->
+          <path d="M0,330 Q250,288 500,318 T1000,303 L1000,520 L0,520 Z" fill="#9fd6b8" />
+          <path
+            d="M0,352 C150,342 260,362 400,352 C540,342 640,364 760,354 C820,349 850,352 880,356 L880,378 C840,373 800,370 740,376 C620,386 520,364 400,374 C280,384 160,364 0,374 Z"
+            fill="#53b8c9"
+            opacity="0.92"
+          />
+          <ellipse cx="905" cy="366" rx="95" ry="30" fill="#53b8c9" />
+          <!-- a rowboat at the lake shore -->
+          <path d="M872,358 q30,14 60,0 l-9,10 q-21,6 -42,0 Z" fill="#a9744f" />
+          <line x1="902" y1="356" x2="902" y2="342" stroke="#a9744f" stroke-width="3" />
+          <!-- meadow in front of the river, village on it -->
+          <path d="M0,384 Q300,372 600,382 T1000,378 L1000,520 L0,520 Z" fill="#7ecfa5" />
+          <circle cx="70" cy="398" r="13" fill="#4dbb8f" />
+          <rect x="67" y="408" width="6" height="12" fill="#a9744f" />
+          <circle cx="648" cy="396" r="15" fill="#4dbb8f" />
+          <rect x="645" y="408" width="6" height="13" fill="#a9744f" />
+          <!-- dome one, with the gold flag and its garden -->
+          <path d="M128,432 a52,52 0 0 1 104,0 Z" fill="#d8f3ef" stroke="#2a9d8f" stroke-width="3" />
+          <path
+            d="M128,432 L154,387 L180,380 L206,387 L232,432 M137,406 L223,406"
+            fill="none"
+            stroke="#2a9d8f"
+            stroke-width="2"
+            opacity="0.55"
+          />
+          <line x1="180" y1="380" x2="180" y2="346" stroke="#a9744f" stroke-width="4" />
+          <rect class="scene-flag" x="180" y="328" width="34" height="18" fill="#e9c46a" stroke="#d4a943" stroke-width="2" />
+          <rect x="140" y="436" width="82" height="20" rx="4" fill="#a9744f" opacity="0.85" />
+          <circle cx="156" cy="446" r="3.5" fill="#4dbb8f" />
+          <circle cx="176" cy="446" r="3.5" fill="#4dbb8f" />
+          <circle cx="196" cy="446" r="3.5" fill="#4dbb8f" />
+          <!-- dome two -->
+          <path d="M292,420 a40,40 0 0 1 80,0 Z" fill="#d8f3ef" stroke="#2a9d8f" stroke-width="3" />
+          <path
+            d="M292,420 L312,386 L332,380 L352,386 L372,420 M299,399 L365,399"
+            fill="none"
+            stroke="#2a9d8f"
+            stroke-width="2"
+            opacity="0.55"
+          />
+          <rect x="302" y="424" width="64" height="18" rx="4" fill="#a9744f" opacity="0.85" />
+          <circle cx="316" cy="433" r="3" fill="#4dbb8f" />
+          <circle cx="334" cy="433" r="3" fill="#4dbb8f" />
+          <circle cx="352" cy="433" r="3" fill="#4dbb8f" />
+          <!-- dome three -->
+          <path d="M478,436 a46,46 0 0 1 92,0 Z" fill="#d8f3ef" stroke="#2a9d8f" stroke-width="3" />
+          <path
+            d="M478,436 L501,396 L524,390 L547,396 L570,436 M486,413 L562,413"
+            fill="none"
+            stroke="#2a9d8f"
+            stroke-width="2"
+            opacity="0.55"
+          />
+          <line x1="524" y1="390" x2="524" y2="352" stroke="#a9744f" stroke-width="4" />
+          <rect class="scene-flag" x="524" y="334" width="30" height="16" fill="#e9c46a" stroke="#d4a943" stroke-width="2" />
+          <!-- foreground meadow band -->
+          <path d="M0,478 Q400,462 1000,472 L1000,520 L0,520 Z" fill="#6cc494" />
+        </svg>
+      </div>
+
+      <section id="what-happens">
+        <div class="intro">
+          <p data-i18n="marketing.intro">
+            If you have been searching for “dome gardens”, you may come from
+            real gardening: domes in backyards are a lovely, old practice.
+            Here they are a way of life. Dome Gardens is a small, cozy
+            multiplayer game where you build a geodesic dome home, tend a
+            shared garden, and cook together with neighbors — humans and
+            friendly bots — around the world.
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2 data-i18n="marketing.featTitle">A neighborhood, not a leaderboard</h2>
+        <div class="features-grid">
+          <div class="packet">
+            <span class="stamp" aria-hidden="true">🌱</span>
+            <h3 data-i18n="marketing.featGardenT">Grow together</h3>
+            <p data-i18n="marketing.featGardenD">
+              Plant, water and harvest plots around your dome. Neighbors help
+              each other grow; crops never wither, so there is no punishment
+              for living your life.
+            </p>
+          </div>
+          <div class="packet">
+            <span class="stamp" aria-hidden="true">🏡</span>
+            <h3 data-i18n="marketing.featDomeT">Domes &amp; flags</h3>
+            <p data-i18n="marketing.featDomeD">
+              Paint your dome, hang your flag, leave notes and gifts at a
+              neighbor’s door. Every dome flies gold until you customize it.
+            </p>
+          </div>
+          <div class="packet">
+            <span class="stamp" aria-hidden="true">🍲</span>
+            <h3 data-i18n="marketing.featFeastT">Feasts &amp; recipes</h3>
+            <p data-i18n="marketing.featFeastD">
+              Cook communal meals at the pagoda pot — chowder, riverside rice
+              — and sit down to feast when the pot is ready.
+            </p>
+          </div>
+          <div class="packet">
+            <span class="stamp" aria-hidden="true">🎣</span>
+            <h3 data-i18n="marketing.featRiverT">River, lake &amp; rowboats</h3>
+            <p data-i18n="marketing.featRiverD">
+              Fish the long river north of the village, borrow a rowboat from
+              the lake shore, and watch the bobber dip.
+            </p>
+          </div>
+          <div class="packet">
+            <span class="stamp" aria-hidden="true">🏪</span>
+            <h3 data-i18n="marketing.featMarketT">A market that runs on sharing</h3>
+            <p data-i18n="marketing.featMarketD">
+              Bushels are earned by giving: donating, gifting, watering a
+              neighbor’s garden. Spend them at the stalls, or steward a recipe
+              board.
+            </p>
+          </div>
+          <div class="packet">
+            <span class="stamp" aria-hidden="true">🤝</span>
+            <h3 data-i18n="marketing.featNeighborT">Neighbors, human &amp; bot</h3>
+            <p data-i18n="marketing.featNeighborD">
+              Play with friends, or wander among bot neighbors who greet you,
+              chat, fish and attend feasts. Chat works in both languages.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 data-i18n="marketing.howTitle">How it works</h2>
+        <div class="steps">
+          <div class="step">
+            <span class="num" aria-hidden="true">1</span>
+            <h3 data-i18n="marketing.how1T">Pick a name</h3>
+            <p data-i18n="marketing.how1D">
+              Guests wander in with a nickname in one tap. An account (email
+              magic link, no password) keeps your garden across devices.
+            </p>
+          </div>
+          <div class="step">
+            <span class="num" aria-hidden="true">2</span>
+            <h3 data-i18n="marketing.how2T">Wander in</h3>
+            <p data-i18n="marketing.how2D">
+              The whole game is your browser — phone, tablet or laptop. No
+              install, no store, no account required to play.
+            </p>
+          </div>
+          <div class="step">
+            <span class="num" aria-hidden="true">3</span>
+            <h3 data-i18n="marketing.how3T">Tend your plot</h3>
+            <p data-i18n="marketing.how3D">
+              Walk up to your garden, tap a square, plant and water. Harvests
+              flow to the commons; cookbooks and feasts grow from there.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="faq">
+        <h2 data-i18n="marketing.faqTitle">Questions neighbors ask</h2>
+        <details>
+          <summary data-i18n="marketing.faq1Q">Is it free?</summary>
+          <p data-i18n="marketing.faq1A">
+            Yes — all of it. No ads, no purchases, no premium tier. The game
+            runs on a small cloud bill and neighbor goodwill.
+          </p>
+        </details>
+        <details>
+          <summary data-i18n="marketing.faq2Q">Do I need to download anything?</summary>
+          <p data-i18n="marketing.faq2A">
+            Nothing. Open the page and wander in; it also installs as an app
+            on your phone if you like (Add to Home Screen).
+          </p>
+        </details>
+        <details>
+          <summary data-i18n="marketing.faq3Q">What is a dome garden, really?</summary>
+          <p data-i18n="marketing.faq3A">
+            In the real world, a dome in a garden is a geodesic structure
+            people build for plants, art or shelter. In Dome Gardens it is
+            your home and your greenhouse at once — the game’s whole premise
+            is that domes are places to grow things together.
+          </p>
+        </details>
+      </section>
+
+      <footer class="mkt-foot">
+        <p data-i18n="marketing.footer">
+          Dome Gardens — a small independent game, made with care for cozy
+          neighborhoods.
+        </p>
+      </footer>
+    </div>
+
+    <script type="module">
+      import { loadIdentity } from '/net.js';
+      import { getLang, setLang, t, applyToDom } from '/i18n.js';
+
+      const params = new URLSearchParams(location.search);
+      const svg = document.getElementById('scene-svg');
+
+      // Magic links and invites belong to the game, not the landing page.
+      if (params.get('auth') || params.get('invitedBy')) {
+        location.replace('/game' + location.search);
+      } else {
+        const id = loadIdentity();
+        if (id.session || (id.token && id.nickname)) {
+          // Returning neighbor: straight back to the garden, as always.
+          document.getElementById('returning').hidden = false;
+          paint();
+          setTimeout(() => location.replace('/game'), 900);
+        } else {
+          if (params.get('lang') === 'es' || params.get('lang') === 'en') {
+            setLang(params.get('lang'));
+          } else {
+            applyToDom();
+          }
+          paint();
+          wireLang();
+          liveCount();
+        }
+      }
+
+      // Keep <title>, description, lang attribute and the scene label in step.
+      function paint() {
+        document.documentElement.lang = getLang();
+        document.title = t('marketing.title');
+        document
+          .querySelector('meta[name="description"]')
+          .setAttribute('content', t('marketing.desc'));
+        const label = t('marketing.sceneDesc');
+        svg.setAttribute('aria-label', label);
+        let title = svg.querySelector('title');
+        if (!title) {
+          title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+          svg.appendChild(title);
+        }
+        title.textContent = label;
+      }
+
+      function wireLang() {
+        for (const code of ['en', 'es']) {
+          document.getElementById('lang-' + code).addEventListener('click', () => {
+            setLang(code);
+            paint();
+            markLang();
+          });
+        }
+        markLang();
+      }
+
+      function markLang() {
+        for (const code of ['en', 'es']) {
+          document
+            .getElementById('lang-' + code)
+            .classList.toggle('active', getLang() === code);
+        }
+      }
+
+      // A quiet proof of life: who is in the village right now.
+      async function liveCount() {
+        try {
+          const r = await fetch('/api/stats');
+          const d = await r.json();
+          const n = (d.online || []).length;
+          if (!n) return;
+          const el = document.getElementById('live');
+          el.textContent = t('marketing.live', { n });
+          el.hidden = false;
+        } catch {
+          /* the village is quiet; the chip simply stays hidden */
+        }
+      }
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/public/sw.js', { scope: '/' }).catch(() => {});
+      }
+    </script>
+  </body>
+</html>

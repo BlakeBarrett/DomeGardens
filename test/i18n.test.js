@@ -55,6 +55,16 @@ test('every data-i18n key in index.html exists in english', () => {
   for (const k of keys) assert.ok(has(k), `index.html references missing key: ${k}`);
 });
 
+test('every data-i18n key in marketing.html exists in english', () => {
+  const html = read('client/marketing.html');
+  const keys = [
+    ...html.matchAll(/data-i18n(?:-title|-ph)?="([^"]+)"/g),
+  ].map((m) => m[1]);
+  assert.ok(keys.length > 25, 'expected the landing page to be wired');
+  setLang('en');
+  for (const k of keys) assert.ok(has(k), `marketing.html references missing key: ${k}`);
+});
+
 test('every t("…") key used in client js exists in english', () => {
   const sources = ['client/main.js', 'client/ui.js'].map(read).join('\n');
   const keys = [...sources.matchAll(/\bt\('([^']+)'/g)].map((m) => m[1]);

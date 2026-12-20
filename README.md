@@ -94,7 +94,9 @@ wooden piers at four fishing spots.
 - **Client** (`client/`): three.js through an import map, no build step. ES
   modules the browser loads directly; the service worker precaches the shell
   so the game _loads_ offline and deploys reach players immediately
-  (network-first for everything the team owns).
+  (network-first for everything the team owns). The landing page
+  (`client/marketing.html`) is served at `/`; the game shell lives at
+  `/game`, and returning neighbors are bounced straight there.
 - **Shared** (`shared/`): protocol constants, crops, recipes, fishing tables,
   market rules, and the terrain heightfield — the single source of truth both
   sides import.
@@ -104,6 +106,14 @@ The terrain is pure math (`shared/terrain.js`): the living area stays
 perfectly flat so gameplay coordinates never change; hills and the stream
 valley exist beyond it. Avatars and props ride the heightfield; the server
 never needs to know about it.
+
+**The front door.** People searching for "dome gardens" land on a bilingual
+landing page (English + Spanish, switched by toggle or `?lang=es`). It is
+static HTML — content without JS — with its own SEO surface: canonical URL
+and sitemap at `domegardens.co`, hreflang alternates, Open Graph and Twitter
+cards, JSON-LD (`VideoGame` plus a `FAQPage` that must match the visible
+FAQ), `robots.txt`, and the PWA icons serving as favicons. Logged-in
+visitors never see it: saved identity sends them straight to `/game`.
 
 ## Playing
 
@@ -361,12 +371,12 @@ example.
 
 ```
 server/    authoritative Node world (ws + http), bots, persistence, admin
-client/    three.js client (no build step; ES modules + import map)
+client/    three.js client + marketing landing (no build step; ES modules)
 shared/    protocol, crops, recipes, fishing, market, terrain — both sides
-public/    PWA manifest, service worker, icons
+public/    PWA manifest, service worker, icons, robots.txt, sitemap.xml
 tools/     LLM neighbor harness, players report
 docs/      images for this README
-test/      node:test unit + integration suites (177)
+test/      node:test unit + integration suites (213)
 seed/      founding world for an empty bucket
 ```
 
