@@ -240,8 +240,12 @@ for (const spot of fishingSpots()) {
   const sideA = heightAt(spot.x + nx * 4, spot.z + nz * 4);
   const sideB = heightAt(spot.x - nx * 4, spot.z - nz * 4);
   const sgn = sideA >= sideB ? 1 : -1;
-  const dockX = spot.x + nx * sgn * 3.4;
-  const dockZ = spot.z + nz * sgn * 3.4;
+  // The pier reaches out over the shallows: at the water's half-width the
+  // whole footprint stands on water, the deck clears the surface, and the
+  // legs plant in the bed. Parked further up the bank (3.4) its outer edge
+  // buried itself in the sloping hillside once the river ran full.
+  const dockX = spot.x + nx * sgn * 2.6;
+  const dockZ = spot.z + nz * sgn * 2.6;
   const dock = new THREE.Group();
   const platform = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.18, 1.4), dockMat);
   platform.position.y = 0.35;
