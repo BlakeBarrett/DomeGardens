@@ -343,12 +343,13 @@ for (const spot of fishingSpots()) {
   const sideA = heightAt(spot.x + nx * 4, spot.z + nz * 4);
   const sideB = heightAt(spot.x - nx * 4, spot.z - nz * 4);
   const sgn = sideA >= sideB ? 1 : -1;
-  // The pier reaches out over the shallows: at the water's half-width the
-  // whole footprint stands on water, the deck clears the surface, and the
-  // legs plant in the bed. Parked further up the bank (3.4) its outer edge
-  // buried itself in the sloping hillside once the river ran full.
-  const dockX = spot.x + nx * sgn * 2.6;
-  const dockZ = spot.z + nz * sgn * 2.6;
+  // The pier roots on the bank and reaches over the shallows: the
+  // waterline sits at d≈3.34 after the shore-anchor fix, so a dock
+  // centered at 2.6 stood surrounded by water on both sides and read as
+  // underwater (Blake, 2026-12-21). At 3.6 the shore-end edge stands on
+  // dry bank and the water-end edge over the shallows.
+  const dockX = spot.x + nx * sgn * 3.6;
+  const dockZ = spot.z + nz * sgn * 3.6;
   const dock = new THREE.Group();
   // Raised clear of the bank rise (QA 2026-12-21): at the old 0.35 the
   // rear deck corners sat below the slope behind them and read as

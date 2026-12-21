@@ -1,7 +1,7 @@
 // Service worker: cache-first app shell so the game *loads* offline.
 // World state needs the connection — that's fine and cozy.
 
-const SHELL = 'dome-gardens-shell-v40';
+const SHELL = 'dome-gardens-shell-v41';
 const ASSETS = [
   '/',
   '/style.css',
