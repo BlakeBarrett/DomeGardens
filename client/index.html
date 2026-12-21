@@ -2,10 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#2a9d8f" />
     <meta
       name="description"
@@ -87,7 +84,7 @@
 
     <!-- HUD -->
     <div id="hud" hidden>
-      <div id="notice-toast" class="toast" hidden></div>
+      <div id="notice-toast" class="toast" role="status" aria-live="polite" hidden></div>
       <div id="inventory-bar" aria-label="Your basket"></div>
       <div id="action-bar">
         <button id="btn-recipes" data-i18n-title="hud.recipes" aria-label="Recipes">

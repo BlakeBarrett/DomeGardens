@@ -73,7 +73,7 @@ body {
 }
 .join-card .tagline {
   margin: 0 0 1.2rem;
-  color: #6b8f89;
+  color: #3f5a54;
 }
 .join-card label {
   display: block;
@@ -108,7 +108,7 @@ body {
 /* --- join screen: guest / sign in / sign up / language --- */
 .join-divider {
   margin: 0.9rem 0 0.7rem;
-  color: #6b8f89;
+  color: #3f5a54;
   font-size: 0.85rem;
 }
 .join-choice {
@@ -141,7 +141,7 @@ body {
 }
 .hint {
   font-size: 0.8rem;
-  color: #6b8f89;
+  color: #3f5a54;
 }
 
 /* click-away backdrop under the sheets (z 29), above the HUD (z 20) */
@@ -401,7 +401,7 @@ body {
   display: inline-block;
 }
 .crop-btn small {
-  color: #6b8f89;
+  color: #3f5a54;
 }
 
 /* recipes */
@@ -423,7 +423,7 @@ body {
 }
 .recipe-card .desc {
   font-size: 0.8rem;
-  color: #6b8f89;
+  color: #3f5a54;
   margin: 0 0 0.4rem;
 }
 .ingredient-row {
@@ -447,7 +447,7 @@ body {
 }
 .garden-dots {
   font-size: 0.8rem;
-  color: #6b8f89;
+  color: #3f5a54;
   margin-top: 0.3rem;
 }
 .contribute-row {
@@ -514,7 +514,7 @@ body {
 }
 .cookbook-entry .who {
   font-size: 0.78rem;
-  color: #6b8f89;
+  color: #3f5a54;
 }
 
 @media (max-width: 600px) {
@@ -650,7 +650,7 @@ body.playing #walkpad {
 }
 .dropoff-label {
   font-size: 0.8rem;
-  color: #6b8f89;
+  color: #3f5a54;
   margin-right: auto;
 }
 .takeback-btn {
@@ -1113,7 +1113,7 @@ body.compact #walkpad-label {
   margin: 0.15rem 0;
 }
 .story-n {
-  color: #6b8f89;
+  color: #3f5a54;
   font-size: 0.75rem;
 }
 @media (max-width: 560px) {
@@ -1318,4 +1318,31 @@ body.compact #walkpad-label {
   padding: 0 4px;
   font-weight: 600;
   color: #1f7a70;
+}
+
+/* --- focus: branded, ink-deep (≥3:1 on turquoise, cream and gold) --------- */
+#action-bar button:focus-visible,
+.emote:focus-visible,
+.sheet button:focus-visible,
+.sheet input:focus-visible,
+.sheet textarea:focus-visible,
+#chat-toggle:focus-visible,
+#chat-form button:focus-visible,
+.join-card button:focus-visible,
+.join-card input:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* --- reduced motion: the infinite celebrations stand still ---------------- */
+@media (prefers-reduced-motion: reduce) {
+  #feast-banner,
+  .cook-btn.cook-ready,
+  .tada-banner {
+    animation: none;
+  }
+  #walkpad,
+  #walkpad.active {
+    transition: none;
+  }
 }

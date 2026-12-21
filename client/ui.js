@@ -190,15 +190,62 @@ export class UI {
   }
 
   // --- sheets ---
+  // Sheets are modal dialogs: focus moves in on open, Tab is trapped,
+  // Escape closes, and focus returns to whatever opened them.
   bindSheets() {
+    for (const sheet of document.querySelectorAll('.sheet')) {
+      sheet.setAttribute('role', 'dialog');
+      sheet.setAttribute('aria-modal', 'true');
+    }
     for (const btn of document.querySelectorAll('.close-sheet')) {
       btn.addEventListener('click', () => this.closeSheet(btn.closest('.sheet')));
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.openSheetEl) {
+        e.preventDefault();
+        this.closeSheet(this.openSheetEl);
+        return;
+      }
+      if (e.key === 'Tab' && this.openSheetEl) this.trapTab(e);
+    });
+  }
+
+  /** First sensible focus target inside a sheet (never the backdrop). */
+  focusTarget(sheet) {
+    return (
+      sheet.querySelector('.close-sheet') ||
+      sheet.querySelector('button, input, textarea, [tabindex]') ||
+      sheet
+    );
+  }
+
+  /** Keep Tab cycling inside the open sheet (WCAG 2.4.3). */
+  trapTab(e) {
+    const sheet = this.openSheetEl;
+    const els = [
+      ...sheet.querySelectorAll(
+        'button, input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])'
+      ),
+    ].filter((el) => !el.disabled && el.offsetParent !== null);
+    if (!els.length) return;
+    const first = els[0];
+    const last = els[els.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
     }
   }
 
   openSheet(id) {
     for (const s of document.querySelectorAll('.sheet')) s.hidden = true;
-    $(id).hidden = false;
+    const sheet = $(id);
+    sheet.hidden = false;
+    this.openSheetEl = sheet;
+    this.opener = document.activeElement;
+    this.focusTarget(sheet).focus();
     this.refreshBackdrop();
   }
 
@@ -206,11 +253,16 @@ export class UI {
   closeSheet(el) {
     if (!el) return;
     el.hidden = true;
+    if (this.openSheetEl === el) this.openSheetEl = null;
+    if (this.opener && document.contains(this.opener)) this.opener.focus();
+    this.opener = null;
     this.refreshBackdrop();
   }
 
   closeAllSheets() {
     for (const s of document.querySelectorAll('.sheet')) s.hidden = true;
+    this.openSheetEl = null;
+    this.opener = null;
     this.refreshBackdrop();
   }
 
@@ -258,12 +310,7 @@ export class UI {
     });
     $('btn-paint').addEventListener('click', () => this.openSheet('paint-panel'));
     $('btn-help').addEventListener('click', () => this.openSheet('help-panel'));
-    $('btn-feedback').addEventListener('click', () => {
-      this.closeAllSheets();
-      $('feedback-panel').hidden = false;
-      this.refreshBackdrop();
-      $('feedback-text').focus();
-    });
+    $('btn-feedback').addEventListener('click', () => this.openSheet('feedback-panel'));
     $('feedback-send').addEventListener('click', () => this.sendFeedback());
     $('btn-profile').addEventListener('click', () => this.openProfile(this.me || {}));
     $('profile-save').addEventListener('click', () => this.saveProfile());
@@ -1518,13 +1565,19 @@ export class UI {
     this.celebrate(t('celebrate.tada', { what }));
   }
 
-  /** Celebratory confetti burst + bouncing banner. Pure delight, no stakes. */
+  /** Celebratory confetti burst + bouncing banner. Pure delight, no stakes.
+   *  Under prefers-reduced-motion the banner still shows — the confetti
+   *  canvas (140 particles) is skipped entirely. */
   celebrate(text) {
     const banner = document.createElement('div');
     banner.className = 'tada-banner';
     banner.textContent = text;
     document.body.appendChild(banner);
     setTimeout(() => banner.remove(), 3400);
+
+    const reduced =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
 
     const cv = document.createElement('canvas');
     cv.className = 'tada-confetti';

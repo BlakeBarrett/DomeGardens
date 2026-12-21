@@ -30,23 +30,25 @@ const DICT = {
       'A cozy village of geodesic domes and gardens beside a long river that ends in a lake with a rowboat.',
     'marketing.learnCta': 'What happens here?',
     'marketing.live': '{n} neighbors are in the village right now',
+    'marketing.livewandered':
+      '{n} gardeners have wandered in so far — the village is quiet and ready for you.',
     'marketing.featTitle': 'A neighborhood, not a leaderboard',
-    'marketing.featGardenT': '🌱 Grow together',
+    'marketing.featGardenT': 'Grow together',
     'marketing.featGardenD':
       'Plant, water and harvest plots around your dome. Neighbors help each other grow; crops never wither, so there is no punishment for living your life.',
-    'marketing.featDomeT': '🏡 Domes & flags',
+    'marketing.featDomeT': 'Domes & flags',
     'marketing.featDomeD':
       'Paint your dome, hang your flag, leave notes and gifts at a neighbor’s door. Every dome flies gold until you customize it.',
-    'marketing.featFeastT': '🍲 Feasts & recipes',
+    'marketing.featFeastT': 'Feasts & recipes',
     'marketing.featFeastD':
       'Cook communal meals at the pagoda pot — chowder, riverside rice — and sit down to feast when the pot is ready.',
-    'marketing.featRiverT': '🎣 River, lake & rowboats',
+    'marketing.featRiverT': 'River, lake & rowboats',
     'marketing.featRiverD':
       'Fish the long river north of the village, borrow a rowboat from the lake shore, and watch the bobber dip.',
-    'marketing.featMarketT': '🏪 A market that runs on sharing',
+    'marketing.featMarketT': 'A market that runs on sharing',
     'marketing.featMarketD':
       'Bushels are earned by giving: donating, gifting, watering a neighbor’s garden. Spend them at the stalls, or steward a recipe board.',
-    'marketing.featNeighborT': '🤝 Neighbors, human & bot',
+    'marketing.featNeighborT': 'Neighbors, human & bot',
     'marketing.featNeighborD':
       'Play with friends, or wander among bot neighbors who greet you, chat, fish and attend feasts. Chat works in both languages.',
     'marketing.howTitle': 'How it works',
@@ -516,7 +518,7 @@ const DICT = {
       'Dome Gardens es un juego acogedor y multijugador sobre cultivar jardines bajo domos y compartir la cosecha con los vecinos. Juega gratis en tu navegador, en inglés o español.',
     'marketing.tagline':
       'Cultiva un jardín bajo tu domo. Comparte la cosecha. Come en festín con los vecinos.',
-    'marketing.kick': 'Sí — este son los dome gardens que buscabas.',
+    'marketing.kick': 'Sí — este es el dome garden que buscabas.',
     'marketing.intro':
       'Si has buscado «dome gardens», quizá llegas desde la jardinería real: los domos en los patios son una práctica hermosa y antigua. Aquí son una forma de vida. Dome Gardens es un pequeño juego acogedor multijugador donde construyes una casa domo geodésica, cuidas un jardín compartido y cocinas con vecinos — personas y bots amables — de todo el mundo.',
     'marketing.playCta': 'Entrar a pasear',
@@ -525,23 +527,25 @@ const DICT = {
       'Un pueblo acogedor de domos geodésicos y jardines junto a un río largo que termina en un lago con un bote.',
     'marketing.learnCta': '¿Qué pasa aquí?',
     'marketing.live': '{n} vecinos están en el pueblo ahora mismo',
+    'marketing.livewandered':
+      'Hasta {n} jardineros han entrado a pasear; el pueblo está tranquilo y listo para ti.',
     'marketing.featTitle': 'Un barrio, no una tabla de posiciones',
-    'marketing.featGardenT': '🌱 Cultivar juntos',
+    'marketing.featGardenT': 'Cultivar juntos',
     'marketing.featGardenD':
       'Siembra, riega y cosecha lotes alrededor de tu domo. Los vecinos se ayudan a crecer; los cultivos nunca se secan, así que no hay castigo por vivir la vida.',
-    'marketing.featDomeT': '🏡 Domos y banderas',
+    'marketing.featDomeT': 'Domos y banderas',
     'marketing.featDomeD':
       'Pinta tu domo, cuelga tu bandera, deja notas y regalos en la puerta de un vecino. Cada domo vuela en dorado hasta que lo personalizas.',
-    'marketing.featFeastT': '🍲 Festines y recetas',
+    'marketing.featFeastT': 'Festines y recetas',
     'marketing.featFeastD':
       'Cocina comidas comunales en la olla de la pagoda — caldos, arroz ribereño — y siéntate al festín cuando la olla esté lista.',
-    'marketing.featRiverT': '🎣 Río, lago y botes',
+    'marketing.featRiverT': 'Río, lago y botes',
     'marketing.featRiverD':
       'Pesca en el largo río al norte del pueblo, toma un bote remable de la orilla del lago y mira bajar el bobber.',
-    'marketing.featMarketT': '🏪 Un mercado que funciona compartiendo',
+    'marketing.featMarketT': 'Un mercado que funciona compartiendo',
     'marketing.featMarketD':
-      'Las bushels se ganan dando: donar, regalar, regar el jardín de un vecino. Gástalas en los puestos, o administra un tablero de recetas.',
-    'marketing.featNeighborT': '🤝 Vecinos, personas y bots',
+      'Los bushels se ganan compartiendo: donando, regalando, regando el jardín de un vecino. Úsalos en los puestos o administra un tablero de recetas.',
+    'marketing.featNeighborT': 'Vecinos, personas y bots',
     'marketing.featNeighborD':
       'Juega con amistades, o pasea entre vecinos bot que te saludan, chat, pescan y asisten a los festines. El chat funciona en los dos idiomas.',
     'marketing.howTitle': 'Cómo funciona',

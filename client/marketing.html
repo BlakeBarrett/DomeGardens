@@ -466,16 +466,25 @@
         }
       }
 
-      // A quiet proof of life: who is in the village right now.
+      // A quiet proof of life — but only honest life: the pill counts real
+      // neighbors. With nobody online, fall back to a warm steady stat
+      // (everyone who ever wandered in), and hide that too if it's empty.
       async function liveCount() {
         try {
           const r = await fetch('/api/stats');
           const d = await r.json();
-          const n = (d.online || []).length;
-          if (!n) return;
           const el = document.getElementById('live');
-          el.textContent = t('marketing.live', { n });
-          el.hidden = false;
+          const humans = d.onlineHumans || 0;
+          if (humans > 0) {
+            el.textContent = t('marketing.live', { n: humans });
+            el.hidden = false;
+            return;
+          }
+          const wanderers = d.joins || 0;
+          if (wanderers > 0) {
+            el.textContent = t('marketing.livewandered', { n: wanderers });
+            el.hidden = false;
+          }
         } catch {
           /* the village is quiet; the chip simply stays hidden */
         }
