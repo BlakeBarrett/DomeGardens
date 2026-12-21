@@ -122,12 +122,23 @@ export class UI {
     el.innerHTML = '';
     for (const l of LANGS) {
       const chip = document.createElement('button');
-      chip.className = 'pick-chip' + (getLang() === l.id ? ' picked' : '');
+      const picked = getLang() === l.id;
+      chip.className = 'pick-chip' + (picked ? ' picked' : '');
       chip.textContent = l.label;
+      chip.setAttribute('aria-pressed', String(picked));
       chip.addEventListener('click', () => {
         setLang(l.id);
         document.documentElement.lang = l.id;
         this.renderLangPickers();
+        // Dynamic panels translate at open time — re-render the open ones
+        // so a language switch never leaves a half-English profile.
+        if (this.me && this.openSheetEl?.id === 'profile-panel') {
+          $('profile-identity').textContent =
+            this.me.id != null
+              ? t('profile.identity', { name: this.me.nickname, id: this.me.id })
+              : '';
+          this.renderProfile();
+        }
       });
       el.appendChild(chip);
     }
@@ -170,6 +181,7 @@ export class UI {
   firstTimeOnboarding() {
     if (localStorage.getItem('dg-onboarded')) return;
     localStorage.setItem('dg-onboarded', '1');
+    this.helpAutoOpened = true;
     setTimeout(() => this.openSheet('help-panel'), 900);
     const hints = [
       t('toast.walkPad'),
@@ -258,6 +270,12 @@ export class UI {
     if (this.opener && document.contains(this.opener)) this.opener.focus();
     this.opener = null;
     this.refreshBackdrop();
+    // The auto-help ends at "Let's garden!" — hand the first-timer one
+    // thread to pull, then leave them alone.
+    if (el.id === 'help-panel' && this.helpAutoOpened) {
+      this.helpAutoOpened = false;
+      this.toast(t('hint.firstThread'), 7000);
+    }
   }
 
   closeAllSheets() {
@@ -616,74 +634,92 @@ export class UI {
   renderInventoryBar() {
     const bar = $('inventory-bar');
     bar.innerHTML = '';
-    // Hungriness lives on screen, not buried in the profile.
+    // Three clusters — tools | seeds | basket — plus a tiny status row for
+    // the two counters. A basket reads as a basket, not a ledger.
+    const cluster = (id, title) => {
+      const el = document.createElement('div');
+      el.className = `inv-cluster inv-${id}`;
+      el.title = title;
+      bar.appendChild(el);
+      return el;
+    };
+    const chip = (parent, text, cls = '') => {
+      const el = document.createElement('span');
+      el.className = `inv-chip ${cls}`.trim();
+      el.textContent = text;
+      parent.appendChild(el);
+      return el;
+    };
+
+    // Status row: hungriness and bushels, each with a tooltip that says
+    // what it means for you right now.
+    const status = document.createElement('div');
+    status.className = 'inv-status';
+    bar.appendChild(status);
     const hunger = document.createElement('span');
     hunger.className = 'inv-chip hunger-chip';
     hunger.textContent = t('hud.hunger', { n: Math.floor(this.hunger || 0) });
     hunger.title = t('hud.hunger');
-    bar.appendChild(hunger);
-    // Bushels first: the market balance is always visible once you have any.
+    status.appendChild(hunger);
     if (this.bushels > 0) {
-      const chip = document.createElement('span');
-      chip.className = 'inv-chip bushel-chip';
-      chip.textContent = `🌾 ${this.bushels}`;
-      bar.appendChild(chip);
+      const b = chip(status, `🌾 ${this.bushels}`, 'bushel-chip');
+      b.title = t('hud.bushelsHint');
     }
+
     const items = this.items || { seeds: {}, tools: {} };
+    const tools = cluster('tools', t('inv.toolsHint'));
+    let toolCount = 0;
+    if ((items.tools?.can || 0) > 0) {
+      chip(tools, t('inv.can'));
+      toolCount++;
+    }
+    if ((items.tools?.shovel || 0) > 0) {
+      chip(tools, t('inv.shovel'));
+      toolCount++;
+    }
+    if (toolCount === 0) tools.remove();
+
+    const seeds = cluster('seeds', t('inv.seedsHint'));
+    let seedCount = 0;
     for (const crop of CROP_IDS) {
       const s = items.seeds?.[crop] || 0;
       if (s > 0) {
-        const chip = document.createElement('span');
-        chip.className = 'inv-chip seed-chip';
-        chip.textContent = t('inv.seeds', { crop: cropName(crop), n: s });
-        bar.appendChild(chip);
+        chip(seeds, t('inv.seeds', { crop: cropName(crop), n: s }), 'seed-chip');
+        seedCount++;
       }
     }
-    if ((items.tools?.can || 0) > 0) {
-      const chip = document.createElement('span');
-      chip.className = 'inv-chip';
-      chip.textContent = t('inv.can');
-      bar.appendChild(chip);
-    }
-    if ((items.tools?.shovel || 0) > 0) {
-      const chip = document.createElement('span');
-      chip.className = 'inv-chip';
-      chip.textContent = t('inv.shovel');
-      bar.appendChild(chip);
-    }
+    if (seedCount === 0) seeds.remove();
+
+    const basket = cluster('basket', t('inv.basketHint'));
+    let basketCount = 0;
     for (const crop of CROP_IDS) {
       const n = this.inventory?.[crop] || 0;
       if (n <= 0) continue;
-      const chip = document.createElement('span');
-      chip.className = 'inv-chip';
-      chip.innerHTML = `<span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#${CROPS[crop].color.toString(16).padStart(6, '0')};margin-right:4px;"></span>${cropName(crop)} ×${n}`;
-      bar.appendChild(chip);
+      const el = document.createElement('span');
+      el.className = 'inv-chip';
+      el.innerHTML = `<span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#${CROPS[crop].color.toString(16).padStart(6, '0')};margin-right:4px;"></span>${cropName(crop)} ×${n}`;
+      basket.appendChild(el);
+      basketCount++;
     }
     const fishN = this.inventory?.fish || 0;
     if (fishN > 0) {
-      const chip = document.createElement('span');
-      chip.className = 'inv-chip';
-      chip.textContent = t('inv.fish', { n: fishN });
-      bar.appendChild(chip);
+      chip(basket, t('inv.fish', { n: fishN }));
+      basketCount++;
     }
     const soupN = this.inventory?.soup || 0;
     if (soupN > 0) {
-      const chip = document.createElement('button');
-      chip.className = 'inv-chip soup-chip';
-      chip.textContent = t('inv.soup', { n: soupN });
-      chip.title = t('hud.soupHint');
-      chip.addEventListener('click', () => {
+      const el = document.createElement('button');
+      el.className = 'inv-chip soup-chip';
+      el.textContent = t('inv.soup', { n: soupN });
+      el.title = t('hud.soupHint');
+      el.addEventListener('click', () => {
         this.h.onInteract('eatSoup');
         this.toast(t('toast.soupEaten'), 4000);
       });
-      bar.appendChild(chip);
+      basket.appendChild(el);
+      basketCount++;
     }
-    if (bar.children.length <= 2) {
-      const chip = document.createElement('span');
-      chip.className = 'inv-chip';
-      chip.textContent = t('inv.basketEmpty');
-      bar.appendChild(chip);
-    }
+    if (basketCount === 0) chip(basket, t('inv.basketEmpty'));
   }
 
   // --- shared shed ---
@@ -1562,6 +1598,9 @@ export class UI {
     const recipe = RECIPES.find((r) => r.id === recipeId);
     const what = recipe ? recipeName(recipe.id, recipe.name) : t('common.theFeast');
     this.toast(t('notice.feastEnded', { what }));
+    // Soup discoverability: the feast leaves bowls behind, but the soup row
+    // only appeared inside a neighbor's gift panel. Say it where warmth peaks.
+    if ((this.inventory?.soup || 0) > 0) this.toast(t('hint.saveBowl'), 7000);
     // TA-DA: the soup is ready. Confetti, banner, and a little joy.
     this.celebrate(t('celebrate.tada', { what }));
   }

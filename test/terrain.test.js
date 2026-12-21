@@ -182,7 +182,7 @@ test('the rowboats moor at the water’s edge, not on a hillside', () => {
   // Boat homes from server/world.js (inside the lake disc near shore,
   // QA 2026-12-21): the shore there should be at the waterline, so a
   // moored boat floats instead of resting on dry ground.
-  for (const [x, z] of [[47, 46], [51, 43]]) {
+  for (const [x, z] of [[47.6, 46.6], [51.6, 43.8]]) {
     const h = heightAt(x, z);
     assert.ok(h > STREAM.waterY - 0.6, `boat home is a pit (h=${h.toFixed(2)})`);
     assert.ok(h < STREAM.waterY + 0.4, `boat home is perched away from the water (h=${h.toFixed(2)})`);

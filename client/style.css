@@ -169,14 +169,15 @@ body {
   right: 12px;
   background: rgba(255, 248, 236, 0.82);
   border: 1px solid var(--gold);
-  border-radius: 999px;
+  border-radius: 14px;
   padding: 0.35rem 0.9rem;
   font-size: 0.85rem;
   box-shadow: 0 2px 10px rgba(31, 122, 112, 0.18);
   max-width: min(46vw, 380px);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* Long hints wrap instead of truncating — a half-read toast is a lost
+     hint. (The pill shape only ever fit one line.) */
+  white-space: normal;
+  overflow-wrap: break-word;
   text-align: right;
 }
 
@@ -197,6 +198,20 @@ body {
   font-size: 0.85rem;
   box-shadow: var(--shadow);
   white-space: nowrap;
+}
+/* tools | seeds | basket clusters — a basket, not a ledger */
+.inv-cluster {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(42, 157, 143, 0.12);
+}
+.inv-status {
+  display: flex;
+  gap: 4px;
+  align-items: center;
 }
 
 #action-bar {
@@ -220,6 +235,12 @@ body {
   padding: 0.45rem 0.8rem;
   font-size: 0.9rem;
   cursor: pointer;
+  /* 44px touch targets everywhere — desktop mice are not more precise. */
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 #action-bar button:hover {
   background: var(--gold);

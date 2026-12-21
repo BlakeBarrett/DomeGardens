@@ -12,7 +12,8 @@ export function friendlyName(name, id) {
   const letters = (n.match(/[A-Za-z]/g) || []).length;
   const digits = (n.match(/\d/g) || []).length;
   // Real names have letters to spare; id-ish junk is mostly numbers.
-  if (n && letters >= 3 && digits <= 2 && digits <= letters) return n;
+  // "Fernwhistle286" is a person; "Vis83501" is a debug string.
+  if (n && letters >= 3 && digits <= 3 && digits <= letters) return n;
   return `${FRIENDLY_WORDS[Math.abs(Number(id) || 0) % FRIENDLY_WORDS.length]}-${
     Math.abs(Number(id) || 0) % 100
   }`;

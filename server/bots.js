@@ -20,6 +20,19 @@ const BOT_SEEDS = [
 const RING_RADIUS = 15;
 const MOVE_SPEED = 3.2; // bots stroll
 
+// Neighbors sound like neighbors, not tape decks: asks rotate through three
+// phrasings, and one ask per crop per neighborhood per hour.
+const ASK_VARIANTS = ['bot.askCrop', 'bot.askCrop2', 'bot.askCrop3'];
+const ASK_WINDOW_MS = 3600_000;
+const ASK_TEXTS = {
+  'bot.askCrop': (p) =>
+    `Hi ${p.name}! I'm gathering ${p.n} ${p.crop} for the ${p.recipe} — your basket has some, right? 💛`,
+  'bot.askCrop2': (p) =>
+    `Hello ${p.name}! The ${p.recipe} board is short ${p.n} ${p.crop} — if your basket has some, I'd love it. 💛`,
+  'bot.askCrop3': (p) =>
+    `Oh hi ${p.name}! I'm collecting ${p.n} ${p.crop} for ${p.recipe} — no worries at all if yours is empty. 💛`,
+};
+
 function pick(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
@@ -58,6 +71,24 @@ export class Bot {
     this.askHold = null; // { until } — one ask at a time, never naggy
     this.nextReplyAt = 0;
     this.replies = []; // { at, event }
+    this.recentChatter = []; // { key, sig, at } — neighbors are not tape decks
+  }
+
+  /** True when this bot has NOT said key+params inside the window; records
+   *  the line when true. A repeated canned line reads as a glitch. */
+  canSay(key, params = {}, windowMs = 120_000) {
+    const now = Date.now();
+    this.recentChatter = this.recentChatter.filter((r) => now - r.at <= windowMs);
+    const sig = `${key}|${JSON.stringify(params)}`;
+    if (this.recentChatter.some((r) => r.sig === sig)) return false;
+    this.recentChatter.push({ key, sig, at: now });
+    return true;
+  }
+
+  /** Has this bot used `key` in the last ten minutes? (variant rotation) */
+  saidRecently(key) {
+    const now = Date.now();
+    return this.recentChatter.some((r) => r.key === key && now - r.at < 600_000);
   }
 
   /** Recipe boards in progress that a neighbor could still feed. */
@@ -92,23 +123,36 @@ export class Bot {
       const shuffled = [...humans].sort(() => Math.random() - 0.5);
       for (const human of shuffled) {
         const ask = askFor(w, human, boards);
-        if (ask) {
-          this.askHold = { until: now + 180000 };
-          events.push({
-            type: 'botChat',
-            nickname: this.player.nickname,
-            key: 'bot.askCrop',
-            params: {
-              name: human.nickname,
-              n: ask.n,
-              crop: ask.crop,
-              recipeId: ask.recipeId,
-              recipe: ask.recipe,
-            },
-            text: `Hi ${human.nickname}! I'm gathering ${ask.n} ${ask.crop} for the ${ask.recipe} — your basket has some, right? 💛`,
-          });
-          break;
-        }
+        if (!ask) continue;
+        // One ask per crop per neighborhood per hour — three bots asking
+        // the same question in a row reads as a tape deck, not a world.
+        w.botAskLedger ??= new Map();
+        for (const [k, at] of w.botAskLedger)
+          if (now - at > ASK_WINDOW_MS) w.botAskLedger.delete(k);
+        const sig = `${ask.crop}:${ask.recipeId}`;
+        if (w.botAskLedger.has(sig)) continue;
+        // Rotate the phrasing: never the same line twice in a row.
+        const fresh = ASK_VARIANTS.filter((v) => !this.saidRecently(v));
+        if (!fresh.length) continue;
+        const key = pick(fresh);
+        const params = {
+          name: human.nickname,
+          n: ask.n,
+          crop: ask.crop,
+          recipeId: ask.recipeId,
+          recipe: ask.recipe,
+        };
+        this.recentChatter.push({ key, sig: `${key}|ask`, at: now });
+        w.botAskLedger.set(sig, now);
+        this.askHold = { until: now + 180000 };
+        events.push({
+          type: 'botChat',
+          nickname: this.player.nickname,
+          key,
+          params,
+          text: ASK_TEXTS[key](params),
+        });
+        break;
       }
       this.nextAskAt = now + 100000 + Math.random() * 100000;
     }
@@ -535,33 +579,47 @@ export class BotRoster {
       this.joinAsks.splice(i, 1);
       const bot = this.bots.find((b) => !b.askHold) || this.bots[0];
       const ask = askFor(this.world, q, bot.activeBoards(now));
-      if (ask) {
+      this.world.botAskLedger ??= new Map();
+      for (const [k, at] of this.world.botAskLedger)
+        if (now - at > ASK_WINDOW_MS) this.world.botAskLedger.delete(k);
+      const sig = ask ? `${ask.crop}:${ask.recipeId}` : null;
+      const fresh = ask ? ASK_VARIANTS.filter((v) => !bot.saidRecently(v)) : [];
+      if (ask && sig && !this.world.botAskLedger.has(sig) && fresh.length) {
+        const key = pick(fresh);
+        const params = {
+          name: q.nickname,
+          n: ask.n,
+          crop: ask.crop,
+          recipeId: ask.recipeId,
+          recipe: ask.recipe,
+        };
+        bot.recentChatter.push({ key, sig: `${key}|ask`, at: now });
+        this.world.botAskLedger.set(sig, now);
         bot.askHold = { until: now + 180000 };
         events.push({
           type: 'botChat',
           nickname: bot.player.nickname,
-          key: 'bot.askCrop',
-          params: {
-            name: q.nickname,
-            n: ask.n,
-            crop: ask.crop,
-            recipeId: ask.recipeId,
-            recipe: ask.recipe,
-          },
-          text: `Hi ${q.nickname}! I'm gathering ${ask.n} ${ask.crop} for the ${ask.recipe} — your basket has some, right? 💛`,
+          key,
+          params,
+          text: ASK_TEXTS[key](params),
         });
-      } else {
+      } else if (!ask) {
         // New neighbors get the welcome; returning ones get a hello back.
+        // A greeting repeated within the window is silence, not an echo.
         const back = q.isNew === false;
-        events.push({
-          type: 'botChat',
-          nickname: bot.player.nickname,
-          key: back ? 'bot.helloBack' : 'bot.hi',
-          params: { name: q.nickname },
-          text: back
-            ? `Hi ${q.nickname}! Good to see you again 💛`
-            : `Hi ${q.nickname}! Welcome to the neighborhood 💛`,
-        });
+        const key = back ? 'bot.helloBack' : 'bot.hi';
+        const params = { name: q.nickname };
+        if (bot.canSay(key, params, 600_000)) {
+          events.push({
+            type: 'botChat',
+            nickname: bot.player.nickname,
+            key,
+            params,
+            text: back
+              ? `Hi ${q.nickname}! Good to see you again 💛`
+              : `Hi ${q.nickname}! Welcome to the neighborhood 💛`,
+          });
+        }
       }
     }
     for (const bot of this.bots) events.push(...bot.update(now, dt, humans));
@@ -682,6 +740,8 @@ export class BotRoster {
         text: `"${text}" — yes! 💛`,
       };
     }
+    // The same line twice in two minutes reads as a tape deck — stay quiet.
+    if (!event || !free.canSay(event.key, event.params)) return;
     free.replies.push({ at: now + 1200 + Math.random() * 2300, event });
   }
 
@@ -718,6 +778,8 @@ export class BotRoster {
         text: `"${text}" — yes! 💛`,
       };
     }
+    // Same as chat: a repeated line in the window is silence, not an echo.
+    if (!event || !bot.canSay(event.key, event.params)) return;
     bot.replies.push({
       at: now + 1200 + Math.random() * 2300,
       event: {

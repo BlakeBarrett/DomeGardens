@@ -83,7 +83,7 @@
     </div>
 
     <!-- HUD -->
-    <div id="hud" hidden>
+    <div id="hud" role="main" hidden>
       <div id="notice-toast" class="toast" role="status" aria-live="polite" hidden></div>
       <div id="inventory-bar" aria-label="Your basket"></div>
       <div id="action-bar">
@@ -142,6 +142,7 @@
             maxlength="140"
             placeholder="say something kind…"
             autocomplete="off"
+            data-i18n-title="hud.chat"
             data-i18n-ph="hud.chatPlaceholder"
           />
           <button type="submit" data-i18n="hud.send">Send</button>

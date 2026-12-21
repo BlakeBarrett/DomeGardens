@@ -30,6 +30,7 @@ import {
   LAKE,
 } from '../shared/terrain.js';
 import { rollFish, biteTiming } from '../shared/fishing.js';
+import { CROP_IDS } from '../shared/crops.js';
 import { MSG } from '../shared/protocol.js';
 // Display names all flow through the shared rule so plates, chat, dome
 // tags, and toasts never disagree about who is who.
@@ -124,7 +125,7 @@ function buildTerrainMesh() {
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(
     geo,
-    new THREE.MeshLambertMaterial({ color: 0x7ecfa5 }) // turquoise-leaning meadow
+    new THREE.MeshLambertMaterial({ color: 0x69c3a8 }) // meadow nudged toward brand turquoise
   );
   mesh.receiveShadow = true;
   return mesh;
@@ -422,6 +423,14 @@ for (const spot of fishingSpots()) {
 // Deterministic (index-derived) reeds and lily pads at the waterlines,
 // flower patches on the hills, a few rocks. Pure visuals: placement keeps
 // clear of the village, the stream banks, the docks, and every tree.
+// Lily pads bob gently on the water (module scope: the render loop needs them).
+const lilyPads = []; // { mesh, baseY, phase }
+// The moorings in server/world.js — dressing stays clear of them.
+const BOAT_HOMES = [
+  [47.6, 46.6],
+  [51.6, 43.8],
+];
+
 function placeDressing() {
   const reedMat = new THREE.MeshLambertMaterial({ color: 0x6fae7e });
   const padMat = new THREE.MeshLambertMaterial({ color: 0x4dbb8f });
@@ -430,7 +439,9 @@ function placeDressing() {
     (c) => new THREE.MeshLambertMaterial({ color: c })
   );
   const reedGeo = new THREE.ConeGeometry(0.07, 0.9, 4);
-  const padGeo = new THREE.CircleGeometry(0.34, 8);
+  // Notched pads (a 300° disc with a wedge cut) read as lily pads; the old
+  // full 8-sided circle read as a hard-edged static portal on the mud.
+  const padGeo = new THREE.CircleGeometry(0.34, 10, 0, Math.PI * (5 / 3));
   const rockGeo = new THREE.IcosahedronGeometry(0.42, 0);
   const stemGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.3, 4);
   const bloomGeo = new THREE.SphereGeometry(0.09, 6, 5);
@@ -446,7 +457,36 @@ function placeDressing() {
   const nearDock = (x, z) =>
     fishingSpots().some((s) => Math.hypot(s.x - x, s.z - z) < 4.5);
 
-  // Reeds + lily pads at the lake rim.
+  // Lily pads at the lake rim: their own pass, because the waterline band is
+  // thin (the shared reed loop found two pads in two hundred tries).
+  let pads = 0;
+  for (let i = 0; pads < 10 && i < 400; i++) {
+    const a = i * 2.399963;
+    const r = LAKE.radius + 0.2 + ((i * 53) % 100) / 100 * 2.2;
+    const x = LAKE.x + Math.cos(a) * r;
+    const z = LAKE.z + Math.sin(a) * r;
+    const h = heightAt(x, z);
+    // Pads sit ON the water, not the mud: a tight shoreline band (the wide
+    // reed band let them hover over dry mud with hard edges), and never
+    // parked beside a moored boat.
+    if (h < STREAM.waterY - 0.15 || h > STREAM.waterY + 0.1) continue;
+    if (nearTree(x, z) || nearDock(x, z)) continue;
+    if (BOAT_HOMES.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < 2.5)) continue;
+    pads++;
+    const pad = new THREE.Mesh(padGeo, padMat);
+    pad.userData.isLilyPad = true; // audit hook (tests/debug)
+    pad.rotation.set(-Math.PI / 2, 0, (((i * 47) % 100) / 100) * Math.PI * 2);
+    const size = 0.25 + (((i * 41) % 100) / 100) * 0.2; // 0.25–0.45, by index
+    pad.scale.setScalar(size / 0.34);
+    pad.position.set(x, STREAM.waterY + 0.03, z);
+    lilyPads.push({
+      mesh: pad,
+      baseY: STREAM.waterY + 0.03,
+      phase: ((((i * 13) % 100) / 100) * Math.PI * 2),
+    });
+    scene.add(pad);
+  }
+  // Reed tufts at the lake rim (the wide band is right for reeds).
   let placed = 0;
   for (let i = 0; placed < 26 && i < 200; i++) {
     const a = i * 2.399963;
@@ -457,23 +497,15 @@ function placeDressing() {
     if (h < STREAM.waterY - 0.5 || h > STREAM.waterY + 0.35) continue;
     if (nearTree(x, z) || nearDock(x, z)) continue;
     placed++;
-    if (i % 3 === 0) {
-      const pad = new THREE.Mesh(padGeo, padMat);
-      pad.rotation.x = -Math.PI / 2;
-      pad.position.set(x, STREAM.waterY + 0.03, z);
-      pad.scale.setScalar(0.7 + ((i * 29) % 10) / 20);
-      scene.add(pad);
-    } else {
-      const tuft = new THREE.Group();
-      for (let k = 0; k < 3; k++) {
-        const reed = new THREE.Mesh(reedGeo, reedMat);
-        reed.position.set((k - 1) * 0.12, 0.45, (k % 2) * 0.1);
-        reed.rotation.z = (k - 1) * 0.18;
-        tuft.add(reed);
-      }
-      tuft.position.set(x, Math.max(h, STREAM.waterY - 0.1), z);
-      scene.add(tuft);
+    const tuft = new THREE.Group();
+    for (let k = 0; k < 3; k++) {
+      const reed = new THREE.Mesh(reedGeo, reedMat);
+      reed.position.set((k - 1) * 0.12, 0.45, (k % 2) * 0.1);
+      reed.rotation.z = (k - 1) * 0.18;
+      tuft.add(reed);
     }
+    tuft.position.set(x, Math.max(h, STREAM.waterY - 0.1), z);
+    scene.add(tuft);
   }
   // Reeds along the stream banks (outside the carve so they never block a dock).
   placed = 0;
@@ -1152,10 +1184,20 @@ function addDomeFlag(dome) {
 
 /** Gold flag + name over my dome, and a sign at my plot, so "which dome is
  *  mine?" has an obvious answer. */
+/** The first-timer thread: one gold ring on my square until the first
+ *  harvest, then it retires and never comes back. */
+function updateGuideRing() {
+  if (!state.me) return;
+  const g = plotGroups.get(state.me.id);
+  const ring = g?.userData?.guideRing;
+  if (ring) ring.visible = !state.hasHarvested;
+}
+
 function markMyDome() {
   if (!state.me) return;
   const dome = domes.get(state.me.id);
   const plot = plots.get(state.me.id);
+  updateGuideRing();
   if (!dome || dome.userData.marked || !plot) return;
   dome.userData.marked = true;
   // The flag flies gold over my home, whoever got here first.
@@ -1208,6 +1250,9 @@ const state = {
   savedNickname: null, // what auto-rejoin will send (set at startup)
   market: null, // neighborhood market state
   bushels: 0,
+  hasHarvested: false, // the gold guide ring retires after the first harvest
+  invPeak: 0, // highest basket total seen — harvests are the main climb
+  lastFeastNoticeAt: 0, // stacked feast notices collapse to one toast
 };
 
 const ui = new UI({
@@ -1385,6 +1430,9 @@ function handleMessage(msg) {
       state.growthScale = msg.growthScale || 1;
       state.commons = msg.world.commons;
       state.recipes = msg.world.recipes;
+      // Returning gardeners skip the guide ring; first-timers get the thread.
+      state.hasHarvested = Object.values(msg.you.stats?.harvests || {}).some((n) => n > 0);
+      updateGuideRing();
       localStorage.setItem('dg-token', msg.token);
       // Keep the saved identity in sync with what the server actually gave
       // us (the server may suffix a taken name: "Grace" -> "Grace 2").
@@ -1542,6 +1590,15 @@ function handleMessage(msg) {
         ui.setInventory(msg.inventory);
         if (!document.getElementById('recipe-panel').hidden) ui.renderRecipes();
         if (!document.getElementById('commons-panel').hidden) ui.renderCommons();
+        // A basket richer than the starter kit means the garden worked —
+        // retire the guide ring (harvest is the honest signal; a gifted
+        // tomato retiring it early is a kind kind of wrong).
+        const total = CROP_IDS.reduce((sum, c) => sum + (msg.inventory[c] || 0), 0);
+        state.invPeak = Math.max(state.invPeak, total);
+        if (!state.hasHarvested && state.invPeak > 5) {
+          state.hasHarvested = true;
+          updateGuideRing();
+        }
       }
       break;
     }
@@ -1606,6 +1663,13 @@ function handleMessage(msg) {
       ui.feastEnded(msg.recipeId);
       if (msg.cookbook) ui.setCookbook(msg.cookbook);
       feastLights.visible = false;
+      // Signpost the long journey to water: the pier and boats live ~70
+      // units north, and nothing in the village points there. One toast,
+      // after the first feast, then silence.
+      if (!localStorage.getItem('dg-docksHinted')) {
+        localStorage.setItem('dg-docksHinted', '1');
+        ui.toast(t('hint.docksNorth'), 8000);
+      }
       break;
     }
     case MSG.CHAT: {
@@ -1626,7 +1690,14 @@ function handleMessage(msg) {
     case MSG.NOTICE: {
       const text = noticeText(msg);
       chat.addLine(null, text, { system: true });
-      ui.toast(text);
+      // Stacked feast notices collapse to one line — four "feasted at the
+      // table" toasts in a row reads as spam, not a neighborhood.
+      const now = Date.now();
+      const feastish = msg.key === 'notice.feastFed' || msg.key === 'notice.feastStarted';
+      if (!feastish || now - state.lastFeastNoticeAt > 8000) {
+        state.lastFeastNoticeAt = now;
+        ui.toast(text);
+      }
       break;
     }
     case MSG.ERROR: {
@@ -1853,7 +1924,7 @@ input.onTap = (clientX, clientY) => {
 setInterval(() => {
   if (!state.joined || state.inside != null) return; // inside: look, don't wander
   const d = input.getDirection();
-  net.send({ t: MSG.MOVE, dx: +d.x.toFixed(2), dz: +d.z.toFixed(2) });
+  net.send({ t: MSG.MOVE, dx: +d.x.toFixed(2), dz: +d.z.toFixed(2), run: input.getRun() });
 }, 100);
 
 // --- identity bootstrap: magic link (?auth=), saved session, guest token -----
@@ -2015,14 +2086,21 @@ function animate() {
       }
     }
   }
-  // The pagoda fades when you stand under it, so the roof never hides you.
+  // The pagoda fades when you stand under it, so the roof never hides you —
+  // and when the camera itself comes near the canopy, before the eaves can
+  // hard-clip the near plane at eye height.
+  const camAtCanopy =
+    Math.hypot(camera.position.x - pagoda.position.x, camera.position.z - pagoda.position.z) <
+      5.4 && camera.position.y > 1.8 && camera.position.y < 6.8;
   const underPagoda =
-    focus && Math.hypot(focus.x - pagoda.position.x, focus.z - pagoda.position.z) < 4.0;
+    (focus && Math.hypot(focus.x - pagoda.position.x, focus.z - pagoda.position.z) < 4.0) ||
+    camAtCanopy;
   if (pagoda.userData.faded !== underPagoda) {
     pagoda.userData.faded = underPagoda;
     for (const m of pagoda.userData.fadeMats) {
       m.transparent = underPagoda;
       m.opacity = underPagoda ? 0.3 : 1;
+      m.depthWrite = !underPagoda;
       m.needsUpdate = true;
     }
   }
@@ -2036,6 +2114,12 @@ function animate() {
   const myDome = state.me ? domes.get(state.me.id) : null;
   if (myDome?.userData.flag) {
     myDome.userData.flag.rotation.y = Math.sin(t * 2.2) * 0.22;
+  }
+  // Lily pads ride a slow swell (still water under reduced motion).
+  if (!REDUCED_MOTION) {
+    for (const p of lilyPads) {
+      p.mesh.position.y = p.baseY + Math.sin(t * 1.1 + p.phase) * 0.02;
+    }
   }
   // Inside a room, neighbors walking past the doorway would fill the view
   // with a capsule wall — tuck anyone inside the room volume away.

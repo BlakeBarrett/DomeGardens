@@ -36,19 +36,50 @@ export function createDomeHouse(radius = 4) {
   struts.scale.y = 0.75;
   group.add(struts);
 
-  // Warm glowing door. Inset onto the shell surface: the shell is an
-  // ellipsoid (scale.y = 0.75), so the door is placed at the shell's own
-  // radius for its height — the old flat offset left it floating outside
-  // the dome as a crescent sliver. No tilt: a small disc reads flush
-  // enough against the local curvature (and tilting made it stick out).
+  // Warm glowing door, curved onto the shell itself. The shell is an
+  // ellipsoid (scale.y = 0.75); a flat disc at the shell's radius left its
+  // edges outside the surface — the "crescent sliver" — so the door is a
+  // patch of the ellipsoid, lifted a hair above it to glow.
   const doorR = radius * 0.28;
   const doorY = radius * 0.3;
-  const surfaceR = radius * Math.sqrt(Math.max(0, 1 - Math.pow(doorY / (radius * 0.75), 2)));
-  const door = new THREE.Mesh(
-    new THREE.CircleGeometry(doorR, 12, Math.PI, Math.PI),
-    new THREE.MeshBasicMaterial({ color: 0xffd98e })
-  );
-  door.position.set(0, doorY, surfaceR - doorR * 0.5);
+  const shellCY = radius * 0.55;
+  const shellSY = 0.75;
+  const surfZ = (x, y) => {
+    const q = 1 - (x / radius) ** 2 - ((y - shellCY) / (radius * shellSY)) ** 2;
+    return radius * Math.sqrt(Math.max(0, q)) + 0.03;
+  };
+  const door = (() => {
+    const RINGS = 12;
+    const STEPS = 24;
+    const pos = [0, doorY, surfZ(0, doorY)];
+    const idx = [];
+    for (let i = 1; i <= RINGS; i++) {
+      const rr = (doorR * i) / RINGS;
+      for (let j = 0; j <= STEPS; j++) {
+        const a = Math.PI + (Math.PI * j) / STEPS;
+        const x = rr * Math.cos(a);
+        const y = doorY + rr * Math.sin(a);
+        pos.push(x, y, surfZ(x, y));
+      }
+    }
+    const ring = (i) => 1 + (i - 1) * (STEPS + 1);
+    for (let j = 0; j < STEPS; j++) idx.push(0, ring(1) + j, ring(1) + j + 1);
+    for (let i = 1; i < RINGS; i++) {
+      for (let j = 0; j < STEPS; j++) {
+        const a = ring(i) + j;
+        const b = ring(i + 1) + j;
+        idx.push(a, b, b + 1, a, b + 1, a + 1);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return new THREE.Mesh(
+      geo,
+      new THREE.MeshBasicMaterial({ color: 0xffd98e, side: THREE.DoubleSide })
+    );
+  })();
   group.add(door);
 
   // Chimney with a gentle puff anchor

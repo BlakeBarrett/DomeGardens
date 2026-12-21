@@ -130,6 +130,7 @@ export const DICT = {
     'hud.emoteDish': 'Share a dish',
     'hud.exitDome': '🚪 step outside',
     'hud.hunger': '🍽️ {n}/10',
+    'hud.bushelsHint': 'Earned by sharing; they buy food at the market. 🌾',
     'pier.title': 'The pier 🎣',
     'pier.hint':
       "Cast off when you're ready — or scatter a seed and watch the shy ones come closer.",
@@ -145,6 +146,9 @@ export const DICT = {
     'inv.can': '🚿 can',
     'inv.shovel': '⛏️ shovel',
     'inv.basketEmpty': '🧺 basket empty — the shed has seeds!',
+    'inv.toolsHint': 'Borrowed from the shed — free forever. 🛖',
+    'inv.seedsHint': 'Tap a square in your plot to plant these. 🌱',
+    'inv.basketHint': 'Food you grew — share it at the table or the market. 🧺',
     // generic
     'common.close': 'Close',
     'common.cancel': 'Cancel',
@@ -174,6 +178,9 @@ export const DICT = {
     'notice.slugClaimed': 'Slug claimed — {slug} is yours! 🔗',
     'notice.domeInvite': '👋 {who} invited {name} to their dome — tap their dome to visit! 💛',
     'hint.hungerFeast': 'Your hungriness eases at a feast table 🍲',
+    'hint.firstThread': 'Tap your square and choose a seed — the shed by the plaza lends tools. 🌱',
+    'hint.docksNorth': 'Rowan rows out past the hills some mornings — the docks are north. 🚣',
+    'hint.saveBowl': "Save a bowl for someone who couldn't make it — soup waits in your basket. 🍲",
     'celebrate.tada': '✨ {what} is ready! 🎉',
     'err.no-feast': 'No feast is cooking right now — the recipe book comes first. 📖',
     'notice.shedDonated': '{who} stocked the shed with {n} {crop} seed{s}. 💛',
@@ -464,6 +471,10 @@ export const DICT = {
     // neighbor chatter (bots chat through keys so it translates)
     'bot.askCrop':
       "Hi {name}! I'm gathering {n} {crop} for the {recipe} — your basket has some, right? 💛",
+    'bot.askCrop2':
+      "Hello {name}! The {recipe} board is short {n} {crop} — if your basket has some, I'd love it. 💛",
+    'bot.askCrop3':
+      "Oh hi {name}! I'm collecting {n} {crop} for {recipe} — no worries at all if yours is empty. 💛",
     'bot.hi': 'Hi {name}! Welcome to the neighborhood 💛',
     'bot.helloBack': 'Hi {name}! Good to see you again 💛',
     'bot.echo': '"{text}" — yes! 💛',
@@ -513,7 +524,7 @@ export const DICT = {
     'marketing.tagline':
       'Cultiva un jardín bajo tu domo. Comparte la cosecha. Come en festín con los vecinos.',
     'marketing.kick':
-      '¿Buscas dome gardens? Estás en el lugar correcto: este es el juego.',
+      '¿Buscas dome gardens? Justo llegaste — este pueblo es el juego.',
     'marketing.category': 'Un juego acogedor de jardines multijugador, gratis en tu navegador.',
     'marketing.intro':
       'Si llegas desde los dome gardens del mundo real, estás en buena compañía: aquí son una forma de vida. Dome Gardens es un juego acogedor y multijugador: construyes una casa domo geodésica, cuidas un jardín compartido y cocinas con vecinos de todo el mundo.',
@@ -539,7 +550,7 @@ export const DICT = {
       'Cocina comidas comunales en la olla de la pagoda — caldos, arroz ribereño — y siéntate al festín cuando la olla esté lista.',
     'marketing.featRiverT': 'Río, lago y botes',
     'marketing.featRiverD':
-      'Pesca en el largo río al norte del pueblo, toma un bote remable de la orilla del lago y mira bajar el bobber.',
+      'Pesca en el largo río al norte del pueblo, pide un bote de remos en la orilla del lago y mira bajar el flotador.',
     'marketing.featMarketT': 'Un mercado que funciona compartiendo',
     'marketing.featMarketD':
       'Los bushels se ganan compartiendo: donando, regalando, regando el jardín de un vecino. Úsalos en los puestos o administra un tablero de recetas.',
@@ -555,7 +566,7 @@ export const DICT = {
       'Todo el juego es tu navegador — teléfono, tableta o laptop. Sin instalar, sin tiendas, sin cuenta para jugar.',
     'marketing.how3T': 'Cuida tu lote',
     'marketing.how3D':
-      'Acércate a tu jardín, toca un cuadro, siembra y riega. Las cosechas fluyen al commons; los recetarios y los festines crecen a partir de ahí.',
+      'Acércate a tu jardín, toca un cuadro, siembra y riega. Las cosechas fluyen al comedor del vecindario; los recetarios y los festines crecen a partir de ahí.',
     'marketing.faqTitle': 'Preguntas que hacen los vecinos',
     'marketing.faq1Q': '¿Es gratis?',
     'marketing.faq1A':
@@ -577,7 +588,7 @@ export const DICT = {
     'marketing.returning':
       'Vecino que vuelve — te llevamos de regreso a tu jardín…',
     'marketing.wanderIn': '…o entra a pasear',
-    'join.tagline': 'cultiva, comparte y festín juntos 🌱',
+    'join.tagline': 'cultiva, comparte y disfruta el festín 🌱',
     'join.guestLabel': '¿Cómo deben llamarte los vecinos?',
     'join.guestPlaceholder': 'p. ej. Arce',
     'join.guestBtn': 'Entrar a pasear',
@@ -631,6 +642,7 @@ export const DICT = {
     'hud.emoteDish': 'Compartir un plato',
     'hud.exitDome': '🚪 salir afuera',
     'hud.hunger': '🍽️ {n}/10',
+    'hud.bushelsHint': 'Se ganan compartiendo; compran comida en el mercado. 🌾',
     'pier.title': 'El muelle 🎣',
     'pier.hint': 'Lanza cuando quieras — o esparce una semilla y mira acercarse a los tímidos.',
     'pier.cast': 'Lanzar 🎣',
@@ -644,6 +656,9 @@ export const DICT = {
     'inv.can': '🚿 regadera',
     'inv.shovel': '⛏️ pala',
     'inv.basketEmpty': '🧺 cesta vacía — ¡el cobertizo tiene semillas!',
+    'inv.toolsHint': 'Pedidas prestadas al cobertizo — gratis para siempre. 🛖',
+    'inv.seedsHint': 'Toca un cuadrado de tu huerto para sembrarlas. 🌱',
+    'inv.basketHint': 'Comida que cultivaste — compártela en la mesa o el mercado. 🧺',
     'common.close': 'Cerrar',
     'common.cancel': 'Cancelar',
     'common.you': 'tú',
@@ -668,9 +683,12 @@ export const DICT = {
     'profile.hunger': '🍽️ hambrecita {n}/10 — un asiento en un festín la calma',
     'notice.feastFed': '{who} comió en la mesa — la hambrecita se calmó. 🍲',
     'notice.wavedIn': '👋 {who} le dio la bienvenida a {newbie} — ¡qué bien que llegas!',
-    'notice.slugClaimed': 'Slug reclamado — ¡{slug} es tuyo! 🔗',
+    'notice.slugClaimed': 'Reclamaste tu enlace — ¡{slug} es tuyo! 🔗',
     'notice.domeInvite': '👋 {who} invitó a {name} a su cúpula — ¡toca su cúpula para visitar! 💛',
     'hint.hungerFeast': 'Tu hambrecita se calma en la mesa de un festín 🍲',
+    'hint.firstThread': 'Toca tu cuadrado y elige una semilla — el cobertizo junto a la plaza presta herramientas. 🌱',
+    'hint.docksNorth': 'Rowan rema más allá de las colinas algunas mañanas — los muelles están al norte. 🚣',
+    'hint.saveBowl': 'Guarda un plato para quien no pudo venir — la sopa espera en tu cesta. 🍲',
     'celebrate.tada': '✨ ¡{what} está lista! 🎉',
     'err.no-feast': 'Ningún festín se está cocinando — primero el libro de recetas. 📖',
     'notice.shedDonated': '{who} llenó el cobertizo con {n} {sem} de {crop}. 💛',
@@ -683,7 +701,7 @@ export const DICT = {
     'market.atStalls': 'En los puestos',
     'market.myBasket': 'Mi cesta',
     'market.myOrders': 'Mis pedidos',
-    'market.pledgeBtn': '🏪 Montar mi puesto (hacer la promesa)',
+    'market.pledgeBtn': '🏪 Hacer la promesa y montar mi puesto',
     'market.pickCrop': 'Elige un cultivo de tu cesta para ponerlo a la venta.',
     'market.listBtn': 'Vender en mi puesto',
     'market.myListings': 'Mis anuncios',
@@ -702,7 +720,7 @@ export const DICT = {
     'market.waiting': 'esperando entrega…',
     'market.allTheyHave': '¡Eso es todo lo que tienen!',
     'market.copied': '¡Enlace de perfil copiado — ve a hacerte un amigo! 🔗',
-    'market.claimFirst': '¡Reclama un slug primero! 🌱',
+    'market.claimFirst': '¡Reclama tu enlace primero! 🌱',
     'market.wheatX': '{n} × {crop} = {price} 🌾',
     'recipes.title': 'Libro de recetas',
     'recipes.hint':
@@ -734,9 +752,9 @@ export const DICT = {
     'profile.save': 'Guardar ✨',
     'profile.account': 'Tu cuenta',
     'profile.accountHint':
-      'Inicia sesión con un enlace mágico para guardar tu jardín en todos tus dispositivos, reclamar un slug y desbloquear tu panel de historias.',
+      'Inicia sesión con un enlace mágico para guardar tu jardín en todos tus dispositivos, reclamar tu enlace y desbloquear tu panel de historias.',
     'profile.signInBtn': 'Envíame un enlace 🕊️',
-    'profile.slugLabel': 'Tu slug público',
+    'profile.slugLabel': 'Tu enlace público',
     'profile.slugPlaceholder': 'p. ej. grace',
     'profile.claim': 'Reclamar',
     'profile.copyLink': '🔗 Copiar enlace de perfil',
@@ -880,11 +898,11 @@ export const DICT = {
     'err.slow-down': 'Un enlace a la vez — espera un minuto y pídelo de nuevo.',
     'err.invalid-token': 'Ese enlace no es válido. ¿Pides uno nuevo?',
     'err.expired': 'Ese enlace expiró (durán 15 minutos). ¿Pides uno nuevo?',
-    'err.account-required': 'Inicia sesión con correo primero para reclamar tu slug. 💌',
-    'err.reserved-slug': 'Ese slug está reservado por el vecindario — prueba otro.',
-    'err.bad-slug': 'Los slugs son de 3–20 caracteres: letras, números y guiones.',
-    'err.slug-taken': 'Ese slug ya pertenece a un vecino.',
-    'err.slug-locked': 'Los slugs son para siempre una vez reclamados — el tuyo está a salvo. 🔗',
+    'err.account-required': 'Inicia sesión con correo primero para reclamar tu enlace. 💌',
+    'err.reserved-slug': 'Ese enlace está reservado por el vecindario — prueba otro.',
+    'err.bad-slug': 'Los enlaces personalizados usan 3–20 caracteres: letras, números y guiones.',
+    'err.slug-taken': 'Ese enlace ya pertenece a un vecino.',
+    'err.slug-locked': 'Los enlaces son para siempre una vez reclamados — el tuyo está a salvo. 🔗',
     'profile.claimed': 'Reclamado ✓',
     'err.bad-fish': 'El estanque no reconoció esa captura. 🐟',
     'err.unknown-kind': 'Hmm, no estoy seguro de eso.',
@@ -948,6 +966,10 @@ export const DICT = {
     'cookbook.neighborhood': 'el vecindario',
     'bot.askCrop':
       '¡Hola {name}! Estoy juntando {n} {crop} para la {recipe} — ¿tienes en tu cesta? 💛',
+    'bot.askCrop2':
+      '¡Hola {name}! En el tablero de la {recipe} faltan {n} {crop} — si tu cesta tiene, me encantaría. 💛',
+    'bot.askCrop3':
+      '¡Hola {name}! Reúno {n} {crop} para la {recipe} — sin problema si tu cesta está vacía. 💛',
     'bot.hi': '¡Hola {name}! Bienvenido al vecindario 💛',
     'bot.helloBack': '¡Hola {name}! Qué gusto verte otra vez 💛',
     'bot.echo': '«{text}» — ¡sí! 💛',

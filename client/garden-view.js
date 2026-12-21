@@ -100,6 +100,24 @@ export function createPlotGroup(plot) {
     group.add(cellGroup);
     group.userData.cells.push(cellGroup);
   }
+
+  // The first-timer thread: one gold ring around an empty square until the
+  // first harvest — a single thing to pull, not a ledger to read.
+  const guide = new THREE.Mesh(
+    new THREE.RingGeometry(2.55, 2.75, 48),
+    new THREE.MeshBasicMaterial({
+      color: 0xe9c46a,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+    })
+  );
+  guide.rotation.x = -Math.PI / 2;
+  guide.position.y = 0.06;
+  guide.visible = false;
+  group.userData.guideRing = guide;
+  group.add(guide);
+
   return group;
 }
 

@@ -1,19 +1,13 @@
 {
-  "_comment": "Seed world state applied to fresh instances (e.g. Cloud Run) so the neighborhood starts with the LAN progress. Update by copying from data/world.json and redeploying.",
+  "_comment": "Seed world state applied to fresh instances (e.g. Cloud Run). Boards start PARTIAL — one garden's half-drop on the two starter recipes, the big one empty — so the grow→share→cook arc is earned together, never handed finished. Update by copying from data/world.json and redeploying.",
   "recipes": {
     "boards": [
       [
         "neighborhood-soup",
         {
           "contributions": {
-            "8": {
-              "tomato": 3
-            },
-            "9": {
-              "wheat": 1
-            },
-            "11": {
-              "wheat": 2
+            "99": {
+              "tomato": 1
             }
           },
           "cooking": null,
@@ -24,16 +18,8 @@
         "garden-pot-pie",
         {
           "contributions": {
-            "8": {
-              "carrot": 4
-            },
-            "9": {
-              "pumpkin": 2,
-              "herb": 2,
+            "99": {
               "carrot": 2
-            },
-            "11": {
-              "carrot": 1
             }
           },
           "cooking": null,
@@ -43,21 +29,7 @@
       [
         "harvest-feast",
         {
-          "contributions": {
-            "8": {
-              "tomato": 4
-            },
-            "9": {
-              "carrot": 2
-            },
-            "10": {
-              "wheat": 2,
-              "carrot": 2
-            },
-            "12": {
-              "wheat": 3
-            }
-          },
+          "contributions": {},
           "cooking": null,
           "metAt": 1797392932810
         }
