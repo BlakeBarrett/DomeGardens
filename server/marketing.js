@@ -51,28 +51,28 @@ export function renderMarketing(html, lang = 'en') {
   );
   // OG + twitter title/description
   out = out.replace(
-    /(<meta property="og:title"\s+content=")[^"]*(")/,
+    /(<meta\s+property="og:title"\s+content=")[^"]*(")/,
     `$1${esc(t('marketing.title'))}$2`
   );
   out = out.replace(
-    /(<meta property="og:description"\s+content=")[^"]*(")/,
+    /(<meta\s+property="og:description"\s+content=")[^"]*(")/,
     `$1${esc(t('marketing.desc'))}$2`
   );
   out = out.replace(
-    /(<meta name="twitter:title"\s+content=")[^"]*(")/,
+    /(<meta\s+name="twitter:title"\s+content=")[^"]*(")/,
     `$1${esc(t('marketing.title'))}$2`
   );
   out = out.replace(
-    /(<meta name="twitter:description"\s+content=")[^"]*(")/,
+    /(<meta\s+name="twitter:description"\s+content=")[^"]*(")/,
     `$1${esc(t('marketing.desc'))}$2`
   );
   if (lang === 'es') {
     out = out.replace(
-      /<meta property="og:locale" content="en_US" \/>/,
+      /<meta\s+property="og:locale"\s+content="en_US"\s*\/>/,
       '<meta property="og:locale" content="es_ES" />'
     );
     out = out.replace(
-      /<meta property="og:locale:alternate" content="es_ES" \/>/,
+      /<meta\s+property="og:locale:alternate"\s+content="es_ES"\s*\/>/,
       '<meta property="og:locale:alternate" content="en_US" />'
     );
   }

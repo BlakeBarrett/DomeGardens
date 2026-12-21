@@ -132,16 +132,18 @@ summary:focus-visible {
   display: block;
   width: 100%;
   height: auto;
+  margin-top: 1.2rem;
   border-radius: 22px;
   border: 3px solid var(--gold);
   box-shadow: var(--shadow);
   animation: scene-rise 0.9s ease-out backwards;
 }
+/* The copy stacks above the scene at every width: .page caps the scene
+   at 1060px, so an overlay copy block can never clear the hill line no
+   matter how wide the viewport is (701–1280 all collided; the stacked
+   composition is the verified-good one). */
 .hero-copy {
-  position: absolute;
-  left: 4.5%;
-  top: 4.5%;
-  max-width: 36rem;
+  max-width: 44rem;
 }
 .hero-copy h1 {
   font-family: var(--display);
@@ -434,12 +436,8 @@ h2 {
   font-weight: 600;
 }
 
-/* Below ~1100px the scene's sky band shrinks faster than the copy grows:
-   the overlay collides with the diorama. The stacked (mobile) composition
-   works at every narrower width, so it takes over there. */
 @media (max-width: 1100px) {
   .hero-copy {
-    position: static;
     max-width: none;
     padding: 1.3rem 1.3rem 0.2rem;
   }

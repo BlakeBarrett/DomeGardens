@@ -420,6 +420,8 @@
 
       const params = new URLSearchParams(location.search);
       const svg = document.getElementById('scene-svg');
+      // Last /api/stats payload, so a language toggle can re-translate the pill.
+      let liveStats = null;
 
       // Magic links and invites belong to the game, not the landing page.
       if (params.get('auth') || params.get('invitedBy')) {
@@ -447,6 +449,7 @@
       function paint() {
         document.documentElement.lang = getLang();
         document.title = t('marketing.title');
+        paintLive(); // the neighbor pill is imperative text — re-translate it too
         document
           .querySelector('meta[name="description"]')
           .setAttribute('content', t('marketing.desc'));
@@ -482,22 +485,26 @@
       // A quiet proof of life — but only honest life: the pill counts real
       // neighbors. With nobody online, fall back to a warm steady stat
       // (everyone who ever wandered in), and hide that too if it's empty.
+      function paintLive() {
+        if (!liveStats) return;
+        const el = document.getElementById('live');
+        const humans = liveStats.onlineHumans || 0;
+        if (humans > 0) {
+          el.textContent = t('marketing.live', { n: humans });
+          el.hidden = false;
+          return;
+        }
+        const wanderers = liveStats.joins || 0;
+        if (wanderers > 0) {
+          el.textContent = t('marketing.livewandered', { n: wanderers });
+          el.hidden = false;
+        }
+      }
       async function liveCount() {
         try {
           const r = await fetch('/api/stats');
-          const d = await r.json();
-          const el = document.getElementById('live');
-          const humans = d.onlineHumans || 0;
-          if (humans > 0) {
-            el.textContent = t('marketing.live', { n: humans });
-            el.hidden = false;
-            return;
-          }
-          const wanderers = d.joins || 0;
-          if (wanderers > 0) {
-            el.textContent = t('marketing.livewandered', { n: wanderers });
-            el.hidden = false;
-          }
+          liveStats = await r.json();
+          paintLive();
         } catch {
           /* the village is quiet; the chip simply stays hidden */
         }
