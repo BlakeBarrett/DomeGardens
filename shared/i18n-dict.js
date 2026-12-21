@@ -278,7 +278,7 @@ export const DICT = {
     'paint.flagPlain': 'Plain flag',
     'paint.fromPhoto': '📷 From a photo…',
     'paint.backToPlain': 'Back to plain',
-    'paint.sparkle': 'Your dome sparkles with your photo! 🎨',
+    'paint.sparkle': 'Your flag sparkles with your photo! 🎨',
     'paint.tooBig': 'That photo is too big — try a smaller one.',
     'paint.didNotStick': 'Hmm, the photo did not stick.',
     // feedback panel
@@ -420,7 +420,7 @@ export const DICT = {
     'hint.table': '🎉 feasts happen at this table',
     'hint.shareWith': '💛 tap {name} to share',
     // misc toasts
-    'toast.photoDone': 'Your dome sparkles with your photo! 🎨',
+    'toast.photoDone': 'Your flag sparkles with your photo! 🎨',
     'toast.walkPad': 'Walk with the 🚶 pad (bottom-left), or WASD on a keyboard.',
     'toast.lookAround': 'Drag anywhere else to look around — 🧭 eases you home. 🎥',
     'toast.tapSquare': 'Tap a garden square to plant, water, or harvest. 🌱',
@@ -771,7 +771,7 @@ export const DICT = {
     'paint.flagPlain': 'Bandera lisa',
     'paint.fromPhoto': '📷 De una foto…',
     'paint.backToPlain': 'Volver a liso',
-    'paint.sparkle': '¡Tu cúpula brilla con tu foto! 🎨',
+    'paint.sparkle': '¡Tu bandera brilla con tu foto! 🎨',
     'paint.tooBig': 'Esa foto es demasiado grande — prueba una más pequeña.',
     'paint.didNotStick': 'Hmm, la foto no se quedó.',
     'feedback.title': 'Enviar comentarios 💌',
@@ -905,7 +905,7 @@ export const DICT = {
     'hint.tableFeast': '🍲 el festín se está cocinando — ¡reúnanse!',
     'hint.table': '🎉 los festines ocurren en esta mesa',
     'hint.shareWith': '💛 toca a {name} para compartir',
-    'toast.photoDone': '¡Tu cúpula brilla con tu foto! 🎨',
+    'toast.photoDone': '¡Tu bandera brilla con tu foto! 🎨',
     'toast.walkPad': 'Camina con la almohadilla 🚶 (abajo a la izquierda), o WASD con teclado.',
     'toast.lookAround':
       'Arrastra en cualquier otro lado para mirar — 🧭 te trae de vuelta. 🎥',
