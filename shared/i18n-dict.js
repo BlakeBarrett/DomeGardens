@@ -23,6 +23,8 @@ export const DICT = {
     'marketing.live': '{n} neighbors are in the village right now',
     'marketing.livewandered':
       '{n} gardeners have wandered in so far — the village is quiet and ready for you.',
+    'marketing.livewanderedOne':
+      '{n} gardener has wandered in so far — the village is quiet and ready for you.',
     'marketing.featTitle': 'A neighborhood, not a leaderboard',
     'marketing.featGardenT': 'Grow together',
     'marketing.featGardenD':
@@ -523,6 +525,8 @@ export const DICT = {
     'marketing.live': '{n} vecinos están en el pueblo ahora mismo',
     'marketing.livewandered':
       'Hasta {n} jardineros han entrado a pasear; el pueblo está tranquilo y listo para ti.',
+    'marketing.livewanderedOne':
+      '{n} jardinero ha entrado a pasear; el pueblo está tranquilo y listo para ti.',
     'marketing.featTitle': 'Un barrio, no una tabla de posiciones',
     'marketing.featGardenT': 'Cultivar juntos',
     'marketing.featGardenD':

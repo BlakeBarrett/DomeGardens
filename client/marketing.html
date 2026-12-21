@@ -499,7 +499,10 @@
         }
         const wanderers = liveStats.joins || 0;
         if (wanderers > 0) {
-          el.textContent = t('marketing.livewandered', { n: wanderers });
+          el.textContent = t(
+            wanderers === 1 ? 'marketing.livewanderedOne' : 'marketing.livewandered',
+            { n: wanderers }
+          );
           el.hidden = false;
         }
       }
