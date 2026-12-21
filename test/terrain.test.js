@@ -81,26 +81,49 @@ test('the river never runs dry: its bed stays under the water along the whole co
 
 test('the banks rise to meet the water at the ribbon edge', () => {
   // The water ribbon is drawn out to halfWidth + 0.9; by that distance the
-  // bank should be at or above the waterline, so the ribbon tucks under the
+  // bank should have climbed out of the bed, so the ribbon tucks under the
   // shore instead of ending in mid-air. (Past the river mouth the lake takes
-  // over — there is no bank to meet.)
+  // over — there is no bank to meet.) With the waterY-0.45 shore anchor the
+  // waterline sits at d≈3.34, just inside the ribbon edge (3.5).
   const ribbon = STREAM.halfWidth + 0.9;
+  const shoreAnchor = STREAM.waterY - 0.45;
   for (let i = 5; i <= 80; i += 5) {
     const p = streamPoint(i / 100);
+    const ahead = streamPoint(Math.min(1, i / 100 + 0.01));
+    const behind = streamPoint(Math.max(0, i / 100 - 0.01));
+    const tx = ahead.x - behind.x;
+    const tz = ahead.z - behind.z;
+    const len = Math.hypot(tx, tz) || 1;
+    const nx = -tz / len;
+    const nz = tx / len;
     for (const s of [-1, 1]) {
-      const h = heightAt(p.x, p.z + ribbon * s);
+      // Walk the true bank normal: the terrain must climb out of the bed
+      // by the ribbon's edge (measured as distance to the centerline, not
+      // a straight offset — the curve makes those differ).
+      let prevH = heightAt(p.x, p.z);
+      let hAtRibbon = null;
+      for (let d = 0.1; d <= ribbon + 0.5; d += 0.05) {
+        const h = heightAt(p.x + nx * d * s, p.z + nz * d * s);
+        if (Math.abs(d - ribbon) < 0.026) hAtRibbon = h;
+        assert.ok(
+          h >= prevH - 1e-9 || h >= shoreAnchor,
+          `bank dips past the bed at t=${i / 100} side=${s} d=${d.toFixed(2)}`
+        );
+        prevH = h;
+      }
       assert.ok(
-        h >= STREAM.waterY - 0.03,
-        `bank floats past the ribbon at t=${i / 100} side=${s} (h=${h.toFixed(2)})`
+        hAtRibbon >= shoreAnchor + 0.2,
+        `bank floats past the ribbon at t=${i / 100} side=${s} (h=${hAtRibbon.toFixed(2)})`
       );
     }
   }
 });
 
 test('the fishing docks land on the bank, just above the water', () => {
-  // Docks are built 3.4 off the centerline on the higher bank (client):
-  // they should sit on damp sand at the waterline — never submerged, never
-  // perched on the hillside above a hidden river.
+  // Docks park 2.6 off the centerline over the shallows (the raised deck
+  // clears the bed); the bank beside them should be damp sand at the
+  // waterline — never submerged, never perched on the hillside above a
+  // hidden river.
   for (const s of fishingSpots()) {
     const nx = -Math.sin(s.tangent);
     const nz = Math.cos(s.tangent);
@@ -110,6 +133,35 @@ test('the fishing docks land on the bank, just above the water', () => {
     );
     assert.ok(dock > STREAM.waterY, `dock bank is underwater (h=${dock.toFixed(2)})`);
     assert.ok(dock < STREAM.waterY + 1.2, `dock perched away from the water (h=${dock.toFixed(2)})`);
+  }
+});
+
+test('the waterline reads wide: terrain crosses the surface well past the bed', () => {
+  // QA 2026-12-21: the old shore anchor (waterY-0.05) put the waterline at
+  // d≈2.87 inside a ~2.85-deep V — the river read as a strip at the bottom
+  // of a slope. With the waterY-0.45 anchor the crossing climbs the bank to
+  // d≈3.3: a visible ribbon of water, not a crack.
+  for (const s of fishingSpots()) {
+    const nx = -Math.sin(s.tangent);
+    const nz = Math.cos(s.tangent);
+    let crossing = null;
+    let prevD = 0;
+    let prevH = heightAt(s.x, s.z);
+    for (let d = 0.1; d <= 6; d += 0.05) {
+      const h = heightAt(s.x + nx * d, s.z + nz * d);
+      if ((prevH - STREAM.waterY) * (h - STREAM.waterY) <= 0 && prevH !== h) {
+        const k = (STREAM.waterY - prevH) / (h - prevH);
+        crossing = prevD + k * 0.05;
+        break;
+      }
+      prevD = d;
+      prevH = h;
+    }
+    assert.ok(crossing !== null, `no waterline crossing at spot ${s.t}`);
+    assert.ok(
+      crossing >= 3.2,
+      `waterline too narrow at spot ${s.t}: crosses at d=${crossing.toFixed(2)}`
+    );
   }
 });
 
@@ -127,11 +179,12 @@ test('the lake is a lake: the whole water disc sits under the waterline', () => 
 });
 
 test('the rowboats moor at the water’s edge, not on a hillside', () => {
-  // Boat homes from server/world.js: the shore there should be at the
-  // waterline, so a moored boat floats instead of resting on dry ground.
-  for (const [x, z] of [[43.2, 47.5], [50, 40.8]]) {
+  // Boat homes from server/world.js (inside the lake disc near shore,
+  // QA 2026-12-21): the shore there should be at the waterline, so a
+  // moored boat floats instead of resting on dry ground.
+  for (const [x, z] of [[47, 46], [51, 43]]) {
     const h = heightAt(x, z);
-    assert.ok(h > STREAM.waterY - 0.5, `boat home is a pit (h=${h.toFixed(2)})`);
+    assert.ok(h > STREAM.waterY - 0.6, `boat home is a pit (h=${h.toFixed(2)})`);
     assert.ok(h < STREAM.waterY + 0.4, `boat home is perched away from the water (h=${h.toFixed(2)})`);
   }
 });

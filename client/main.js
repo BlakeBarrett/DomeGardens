@@ -86,8 +86,11 @@ scene.add(sun);
 // The living area stays flat (client/terrain.js keeps r < 30 at y=0), so
 // plots, commons, and movement never change — hills are scenery beyond.
 function buildTerrainMesh() {
-  const rings = 58;
-  const segs = 84;
+  // High resolution: the old 58x84 polar grid chopped the water ribbon
+  // into hard zig-zags along the whole waterfront (QA 2026-12-21).
+  // ~20k vertices / ~40k triangles is trivial for a static mesh.
+  const rings = 120;
+  const segs = 168;
   const R = 92;
   const positions = [0, heightAt(0, 0), 0];
   for (let i = 1; i <= rings; i++) {
@@ -179,7 +182,9 @@ function buildStreamMesh() {
     fp.setX(i * 2 + 1, cx + (bp.getX(i * 2 + 1) - cx) * 1.24);
     fp.setZ(i * 2 + 1, cz + (bp.getZ(i * 2 + 1) - cz) * 1.24);
   }
-  foam.position.y = -0.012;
+  // Above the surface, at the waterline: below it the band was buried
+  // and the soft shore never rendered (QA 2026-12-21).
+  foam.position.y = 0.02;
   scene.add(foam);
   const mesh = new THREE.Mesh(
     geo,
@@ -319,13 +324,17 @@ for (const spot of fishingSpots()) {
   const dockX = spot.x + nx * sgn * 2.6;
   const dockZ = spot.z + nz * sgn * 2.6;
   const dock = new THREE.Group();
+  // Raised clear of the bank rise (QA 2026-12-21): at the old 0.35 the
+  // rear deck corners sat below the slope behind them and read as
+  // half-embedded in a dirt wall. Legs reach the bed; the deck top
+  // still reads as a pier at the waterline.
   const platform = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.18, 1.4), dockMat);
-  platform.position.y = 0.35;
+  platform.position.y = 0.7;
   platform.castShadow = true;
   dock.add(platform);
   for (const px of [-0.8, 0.8]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.7, 5), dockMat);
-    leg.position.set(px, 0, 0);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.05, 5), dockMat);
+    leg.position.set(px, 0.17, 0);
     dock.add(leg);
   }
   dock.position.set(dockX, heightAt(dockX, dockZ), dockZ);
@@ -1140,10 +1149,12 @@ function markMyDome() {
   );
   const plotGroup = plotGroups.get(state.me.id);
   if (plotGroup) {
-    signPost.position.set(0, 0.45, 2.3);
+    // Off to a plot corner: centered, the sign sat right under the
+    // avatar's own nameplate when standing on the plot (QA 2026-12-21).
+    signPost.position.set(1.7, 0.45, 1.7);
     plotGroup.add(signPost);
     const sign = nameSprite(friendlyName(state.me.nickname, state.me.id));
-    sign.position.set(0, 1.3, 2.3);
+    sign.position.set(1.7, 1.3, 1.7);
     sign.scale.set(2.2, 0.55, 1);
     sign.userData.baseScale = sign.scale.clone();
     plotGroup.add(sign);

@@ -931,3 +931,26 @@ test('a hard drop still remembers the wander: position is saved on the way', () 
   const av2 = world.avatars.get(a.id);
   assert.ok(Math.abs(av2.x - 40) < 0.01 && Math.abs(av2.z - 45) < 0.01, 'reappears mid-journey, not at the gate');
 });
+
+test('beached boats migrate to their lake homes on load; taken boats stay put', () => {
+  // QA 2026-12-21: the old homes sat in the river channel at the lake
+  // mouth. Snapshots with un-taken boats there must snap to the new lake
+  // homes; a boat out on the water is never yanked.
+  const persist = { loadSnapshot: () => null, saveSnapshot: () => {}, appendAction: () => {} };
+  const w = new World({ persist, now: () => 1000 });
+  assert.ok(
+    w.load({
+      boats: [
+        { id: 0, homeX: 43.2, homeZ: 47.5, x: 43.2, z: 47.5, takenBy: null },
+        { id: 1, homeX: 50, homeZ: 40.8, x: 30, z: 44, takenBy: 7 },
+      ],
+    })
+  );
+  const b0 = w.boatsView().find((b) => b.id === 0);
+  const b1 = w.boatsView().find((b) => b.id === 1);
+  assert.deepEqual([b0.x, b0.z], [47, 46], 'un-taken boat snaps to its new home');
+  assert.deepEqual([b1.x, b1.z], [30, 44], 'taken boat is left where the rider put it');
+  // Idempotent: loading the migrated fleet again changes nothing.
+  assert.ok(w.load({ boats: w.boatsView() }));
+  assert.deepEqual([w.boatsView().find((b) => b.id === 0).x, w.boatsView().find((b) => b.id === 0).z], [47, 46]);
+});

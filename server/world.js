@@ -101,15 +101,44 @@ export class World extends EventEmitter {
     this.plots = new Map();
     this.joinedOrder = [];
     // The rowboat fleet: moored at the lake's west and south shores.
+    // Moored inside the lake disc near the shore (QA 2026-12-21: the old
+    // homes sat in the river channel at the lake mouth, hulls resting on
+    // the foam wedge — they read as beached).
     this.boats = [
-      { id: 0, homeX: 43.2, homeZ: 47.5, x: 43.2, z: 47.5, takenBy: null },
-      { id: 1, homeX: 50, homeZ: 40.8, x: 50, z: 40.8, takenBy: null },
+      { id: 0, homeX: 47, homeZ: 46, x: 47, z: 46, takenBy: null },
+      { id: 1, homeX: 51, homeZ: 43, x: 51, z: 43, takenBy: null },
     ];
   }
 
   /** Plain view of the fleet for the wire. */
   boatsView() {
     return this.boats.map((b) => ({ ...b }));
+  }
+
+  /**
+   * Snap un-taken boats that sit at an old beached home (the river-channel
+   * positions from before 2026-12-21) back to their new lake homes.
+   * Taken boats are never yanked — they stay where the rider left them.
+   */
+  migrateBoatHomes() {
+    const OLD_HOMES = [
+      [43.2, 47.5],
+      [50, 40.8],
+    ];
+    const NEW_HOMES = { 0: [47, 46], 1: [51, 43] };
+    for (const b of this.boats) {
+      if (b.takenBy != null) continue;
+      const atOld = OLD_HOMES.some(
+        ([ox, oz]) => Math.hypot(b.x - ox, b.z - oz) < 0.5 && Math.hypot(b.homeX - ox, b.homeZ - oz) < 0.5
+      );
+      const home = NEW_HOMES[b.id];
+      if (atOld && home) {
+        b.homeX = home[0];
+        b.homeZ = home[1];
+        b.x = home[0];
+        b.z = home[1];
+      }
+    }
   }
 
   /**
@@ -134,6 +163,7 @@ export class World extends EventEmitter {
     // Players get a fresh avatar when they join (see join()).
     this.joinedOrder = snap.joinedOrder || [];
     if (Array.isArray(snap.boats) && snap.boats.length) this.boats = snap.boats;
+    this.migrateBoatHomes();
     this.redistributePlots();
     return true;
   }

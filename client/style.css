@@ -1194,7 +1194,9 @@ body.compact #walkpad-label {
 .exit-dome-btn {
   position: fixed;
   left: 50%;
-  bottom: calc(96px + env(safe-area-inset-bottom));
+  /* Clears the interact hint chip below it (QA 2026-12-21: the two
+     bottom-center chips overlapped). */
+  bottom: calc(122px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 25;
   border: none;

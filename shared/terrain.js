@@ -92,9 +92,11 @@ export function heightAt(x, z) {
     const n = valueNoise(x * 0.07 + 13.7, z * 0.07 + 7.3); // 0..1
     h = Math.min(2.6, rise * 0.13 * (0.55 + 0.9 * n));
   }
-  // Terrain meets the water just under the surface, so banks tuck over the
-  // water ribbon's edge instead of floating past it.
-  const shore = STREAM.waterY - 0.05;
+  // Terrain meets the water below the surface (QA 2026-12-21: the old
+  // waterY-0.05 anchor put the waterline at d≈2.87 inside a ~2.85-deep V,
+  // so the river read as a thin strip at the bottom of a slope). Anchoring
+  // at waterY-0.45 climbs the waterline out to d≈3.34 — a visible ribbon.
+  const shore = STREAM.waterY - 0.45;
   const d = distanceToStream(x, z);
   const margin = STREAM.halfWidth + STREAM.carveMargin;
   if (d < margin) {
