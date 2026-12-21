@@ -8,6 +8,7 @@ import { Persist } from './persist.js';
 import { BotRoster } from './bots.js';
 import { log, newCorrelationId } from './log.js';
 import { isValidEmail, sendMagicLink } from './auth.js';
+import { pickLang, renderMarketing } from './marketing.js';
 import {
   MSG,
   validateJoin,
@@ -111,6 +112,22 @@ function sendJson(res, status, obj, correlationId) {
 }
 
 function serveStatic(req, res, urlPath) {
+  // The marketing page is rendered server-side in the requested language
+  // (?lang=es, or Accept-Language es): crawlers and link previews get the
+  // language they asked for, and hreflang stays honest.
+  if (urlPath === '/' || urlPath === '/index.html') {
+    const html = fs.readFileSync(path.join(ROOT, 'client', 'marketing.html'), 'utf8');
+    const lang = pickLang(new URL(req.url, `http://${req.headers.host || 'localhost'}`), req.headers);
+    const body = renderMarketing(html, lang);
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Length': Buffer.byteLength(body),
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-cache',
+    });
+    res.end(body);
+    return;
+  }
   // Only two roots: client/ and public/, plus the vendored three.js build.
   let filePath;
   if (urlPath.startsWith('/vendor/three/')) {
@@ -126,10 +143,6 @@ function serveStatic(req, res, urlPath) {
   } else if (urlPath.startsWith('/shared/')) {
     // The client imports the shared protocol/crops/recipes modules directly.
     filePath = path.join(ROOT, 'shared', urlPath.slice('/shared/'.length));
-  } else if (urlPath === '/' || urlPath === '/index.html') {
-    // Searchers and walk-ups land on the marketing page; the game shell
-    // lives at /game, and returning neighbors are bounced there client-side.
-    filePath = path.join(ROOT, 'client', 'marketing.html');
   } else if (urlPath === '/game' || urlPath === '/game/') {
     filePath = path.join(ROOT, 'client', 'index.html');
   } else if (urlPath === '/favicon.ico') {

@@ -164,11 +164,18 @@ summary:focus-visible {
   margin: 0 0 0.8rem;
 }
 .hero-copy .tagline {
-  margin: 0 0 1.1rem;
+  margin: 0 0 0.5rem;
   max-width: 30rem;
   font-size: clamp(1rem, 2.4vw, 1.2rem);
   color: #3f5a54;
   font-weight: 600;
+}
+/* The category line: what this *is*, in one breath, under the tagline. */
+.hero-copy .category {
+  margin: 0 0 1.1rem;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--turquoise-deep);
 }
 .hero-copy .cta-row {
   display: flex;
@@ -255,8 +262,7 @@ h2 {
 .intro {
   background: var(--cream);
   border: 2px solid var(--gold);
-  border-left: 7px solid var(--gold-deep);
-  border-radius: 6px 18px 18px 6px;
+  border-radius: 18px;
   padding: 1.2rem 1.5rem;
   font-size: 1.02rem;
 }
@@ -306,14 +312,34 @@ h2 {
   margin: 0;
   font-size: 0.95rem;
 }
+/* One card earns the attention: the feast runs the full row. */
+@media (min-width: 700px) {
+  .packet.wide {
+    grid-column: 1 / -1;
+  }
+}
 
-/* steps: a real sequence, so numbered circles are earned */
+/* steps: a real sequence, so numbered circles are earned — and a dashed
+   hand-drawn path so the 1-2-3 is felt, not just asserted. */
 .steps {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 1.4rem;
 }
+@media (min-width: 700px) {
+  .steps::before {
+    content: '';
+    position: absolute;
+    top: 1.25rem;
+    left: 12%;
+    right: 12%;
+    border-top: 3px dashed var(--gold-deep);
+    opacity: 0.6;
+  }
+}
 .step .num {
+  position: relative;
   display: grid;
   place-items: center;
   width: 2.5rem;
@@ -338,7 +364,8 @@ h2 {
   font-size: 0.94rem;
 }
 
-/* faq: quiet rows that open when asked */
+/* faq: quiet rows that open when asked, with a drawn chevron instead of
+   the browser's default disclosure triangle */
 .faq details {
   background: var(--cream);
   border: 2px solid var(--turquoise-pale);
@@ -351,6 +378,23 @@ h2 {
   font-family: var(--display);
   font-weight: 600;
   color: var(--turquoise-deep);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary::after {
+  content: '▾';
+  flex: none;
+  font-size: 1rem;
+  transition: transform 0.2s ease;
+}
+.faq details:not([open]) summary::after {
+  transform: rotate(-90deg);
 }
 .faq details p {
   margin: 0.6rem 0 0.2rem;
@@ -380,6 +424,15 @@ h2 {
   flex-wrap: wrap;
   margin-top: 0.9rem;
 }
+/* …and the last word is for players, not just maintainers. */
+.intro.oss .quiet-cta {
+  margin: 0.9rem 0 0;
+  font-size: 0.95rem;
+}
+.intro.oss .quiet-cta a {
+  color: #3f5a54;
+  font-weight: 600;
+}
 
 /* Below ~1100px the scene's sky band shrinks faster than the copy grows:
    the overlay collides with the diorama. The stacked (mobile) composition
@@ -404,5 +457,14 @@ h2 {
   .lang-toggle button {
     padding: 0.25rem 0.6rem;
     font-size: 0.8rem;
+  }
+  /* The primary CTA owns the row: full width, visibly dominant. */
+  .hero-copy .cta-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .hero-copy .cta-row .btn {
+    text-align: center;
+    padding: 0.85rem 1.7rem;
   }
 }

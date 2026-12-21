@@ -86,6 +86,14 @@
             "mainEntity": [
               {
                 "@type": "Question",
+                "name": "What is a dome garden, really?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "In the real world, a dome in a garden is a geodesic structure people build for plants, art or shelter. In Dome Gardens it is your home and your greenhouse at once — the game’s whole premise is that domes are places to grow things together."
+                }
+              },
+              {
+                "@type": "Question",
                 "name": "Is it free?",
                 "acceptedAnswer": {
                   "@type": "Answer",
@@ -98,14 +106,6 @@
                 "acceptedAnswer": {
                   "@type": "Answer",
                   "text": "Nothing. Open the page and wander in; it also installs as an app on your phone if you like (Add to Home Screen)."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "What is a dome garden, really?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "In the real world, a dome in a garden is a geodesic structure people build for plants, art or shelter. In Dome Gardens it is your home and your greenhouse at once — the game’s whole premise is that domes are places to grow things together."
                 }
               }
             ]
@@ -131,15 +131,20 @@
         </div>
       </header>
 
+      <main>
       <div class="hero">
         <div class="hero-copy">
           <p class="kick" data-i18n="marketing.kick">
-            Yes — this is the dome gardens you were looking for.
+            Looking for dome gardens? You're in the right place — this is the
+            game.
           </p>
           <h1>Dome Gardens 🌱</h1>
           <p class="tagline" data-i18n="marketing.tagline">
             Grow a garden under your dome. Share the harvest. Feast together
             with neighbors.
+          </p>
+          <p class="category" data-i18n="marketing.category">
+            A cozy multiplayer garden game, free in your browser.
           </p>
           <div class="cta-row">
             <a class="btn" href="/game" data-i18n="marketing.playCta">Wander in</a>
@@ -181,54 +186,58 @@
             opacity="0.92"
           />
           <ellipse cx="905" cy="366" rx="95" ry="30" fill="#53b8c9" />
-          <!-- a rowboat at the lake shore -->
-          <path d="M872,358 q30,14 60,0 l-9,10 q-21,6 -42,0 Z" fill="#a9744f" />
-          <line x1="902" y1="356" x2="902" y2="342" stroke="#a9744f" stroke-width="3" />
+          <!-- a rowboat moored at the lake shore: hull, bench, a pair of oars -->
+          <path d="M868,356 q37,16 74,0 l-12,13 q-25,7 -50,0 Z" fill="#a9744f" stroke="#8a5a3b" stroke-width="2" />
+          <rect x="893" y="356" width="22" height="4" rx="2" fill="#8a5a3b" />
+          <line x1="884" y1="352" x2="862" y2="338" stroke="#8a5a3b" stroke-width="3" stroke-linecap="round" />
+          <line x1="926" y1="352" x2="948" y2="338" stroke="#8a5a3b" stroke-width="3" stroke-linecap="round" />
           <!-- meadow in front of the river, village on it -->
           <path d="M0,384 Q300,372 600,382 T1000,378 L1000,520 L0,520 Z" fill="#7ecfa5" />
+          <!-- trees with a little variety: round, tall, and a stacked pine -->
           <circle cx="70" cy="398" r="13" fill="#4dbb8f" />
           <rect x="67" y="408" width="6" height="12" fill="#a9744f" />
-          <circle cx="648" cy="396" r="15" fill="#4dbb8f" />
-          <rect x="645" y="408" width="6" height="13" fill="#a9744f" />
-          <!-- dome one, with the gold flag and its garden -->
+          <ellipse cx="648" cy="394" rx="12" ry="16" fill="#5cc493" />
+          <rect x="645" y="406" width="6" height="14" fill="#a9744f" />
+          <path d="M962,392 l14,22 h-28 Z M962,404 l17,26 h-34 Z" fill="#4dbb8f" />
+          <rect x="959" y="428" width="6" height="10" fill="#a9744f" />
+          <!-- dome one, with geodesic facets, a lit window, and its garden -->
           <path d="M128,432 a52,52 0 0 1 104,0 Z" fill="#d8f3ef" stroke="#2a9d8f" stroke-width="3" />
           <path
-            d="M128,432 L154,387 L180,380 L206,387 L232,432 M137,406 L223,406"
+            d="M128,432 L154,387 L180,380 L206,387 L232,432 M137,406 L223,406 M154,387 L163,432 M206,387 L197,432 M137,406 L163,432 M223,406 L197,432 M163,432 L180,380 M197,432 L180,380"
             fill="none"
             stroke="#2a9d8f"
-            stroke-width="2"
-            opacity="0.55"
+            stroke-width="1.6"
+            opacity="0.5"
           />
+          <circle cx="180" cy="414" r="7" fill="#ffd98e" stroke="#d4a943" stroke-width="2" />
           <line x1="180" y1="380" x2="180" y2="346" stroke="#a9744f" stroke-width="4" />
-          <rect class="scene-flag" x="180" y="328" width="34" height="18" fill="#e9c46a" stroke="#d4a943" stroke-width="2" />
+          <path class="scene-flag" d="M180,328 h34 l-9,9 9,9 h-34 Z" fill="#e9c46a" stroke="#d4a943" stroke-width="2" />
           <rect x="140" y="436" width="82" height="20" rx="4" fill="#a9744f" opacity="0.85" />
-          <circle cx="156" cy="446" r="3.5" fill="#4dbb8f" />
-          <circle cx="176" cy="446" r="3.5" fill="#4dbb8f" />
-          <circle cx="196" cy="446" r="3.5" fill="#4dbb8f" />
+          <path d="M148,441 h66 M148,446 h66 M148,451 h66" stroke="#4dbb8f" stroke-width="2.5" stroke-linecap="round" />
           <!-- dome two -->
           <path d="M292,420 a40,40 0 0 1 80,0 Z" fill="#d8f3ef" stroke="#2a9d8f" stroke-width="3" />
           <path
-            d="M292,420 L312,386 L332,380 L352,386 L372,420 M299,399 L365,399"
+            d="M292,420 L312,386 L332,380 L352,386 L372,420 M299,399 L365,399 M312,386 L319,420 M352,386 L345,420 M299,399 L319,420 M365,399 L345,420"
             fill="none"
             stroke="#2a9d8f"
-            stroke-width="2"
-            opacity="0.55"
+            stroke-width="1.6"
+            opacity="0.5"
           />
+          <circle cx="332" cy="404" r="6" fill="#ffd98e" stroke="#d4a943" stroke-width="2" />
           <rect x="302" y="424" width="64" height="18" rx="4" fill="#a9744f" opacity="0.85" />
-          <circle cx="316" cy="433" r="3" fill="#4dbb8f" />
-          <circle cx="334" cy="433" r="3" fill="#4dbb8f" />
-          <circle cx="352" cy="433" r="3" fill="#4dbb8f" />
+          <path d="M309,429 h50 M309,434 h50 M309,439 h50" stroke="#e9c46a" stroke-width="2.5" stroke-linecap="round" />
           <!-- dome three -->
           <path d="M478,436 a46,46 0 0 1 92,0 Z" fill="#d8f3ef" stroke="#2a9d8f" stroke-width="3" />
           <path
-            d="M478,436 L501,396 L524,390 L547,396 L570,436 M486,413 L562,413"
+            d="M478,436 L501,396 L524,390 L547,396 L570,436 M486,413 L562,413 M501,396 L509,436 M547,396 L539,436 M486,413 L509,436 M562,413 L539,436"
             fill="none"
             stroke="#2a9d8f"
-            stroke-width="2"
-            opacity="0.55"
+            stroke-width="1.6"
+            opacity="0.5"
           />
+          <circle cx="524" cy="420" r="6.5" fill="#ffd98e" stroke="#d4a943" stroke-width="2" />
           <line x1="524" y1="390" x2="524" y2="352" stroke="#a9744f" stroke-width="4" />
-          <rect class="scene-flag" x="524" y="334" width="30" height="16" fill="#e9c46a" stroke="#d4a943" stroke-width="2" />
+          <path class="scene-flag" d="M524,334 h30 l-8,8 8,8 h-30 Z" fill="#e9c46a" stroke="#d4a943" stroke-width="2" />
           <!-- foreground meadow band -->
           <path d="M0,478 Q400,462 1000,472 L1000,520 L0,520 Z" fill="#6cc494" />
         </svg>
@@ -267,7 +276,7 @@
               neighbor’s door. Every dome flies gold until you customize it.
             </p>
           </div>
-          <div class="packet">
+          <div class="packet wide">
             <span class="stamp" aria-hidden="true">🍲</span>
             <h3 data-i18n="marketing.featFeastT">Feasts &amp; recipes</h3>
             <p data-i18n="marketing.featFeastD">
@@ -335,6 +344,15 @@
 
       <section class="faq">
         <h2 data-i18n="marketing.faqTitle">Questions neighbors ask</h2>
+        <details open>
+          <summary data-i18n="marketing.faq3Q">What is a dome garden, really?</summary>
+          <p data-i18n="marketing.faq3A">
+            In the real world, a dome in a garden is a geodesic structure
+            people build for plants, art or shelter. In Dome Gardens it is
+            your home and your greenhouse at once — the game’s whole premise
+            is that domes are places to grow things together.
+          </p>
+        </details>
         <details>
           <summary data-i18n="marketing.faq1Q">Is it free?</summary>
           <p data-i18n="marketing.faq1A">
@@ -347,15 +365,6 @@
           <p data-i18n="marketing.faq2A">
             Nothing. Open the page and wander in; it also installs as an app
             on your phone if you like (Add to Home Screen).
-          </p>
-        </details>
-        <details>
-          <summary data-i18n="marketing.faq3Q">What is a dome garden, really?</summary>
-          <p data-i18n="marketing.faq3A">
-            In the real world, a dome in a garden is a geodesic structure
-            people build for plants, art or shelter. In Dome Gardens it is
-            your home and your greenhouse at once — the game’s whole premise
-            is that domes are places to grow things together.
           </p>
         </details>
       </section>
@@ -384,8 +393,12 @@
               >Read the self-hosting guide</a
             >
           </div>
+          <p class="quiet-cta">
+            <a href="/game" data-i18n="marketing.wanderIn">…or just wander in</a>
+          </p>
         </div>
       </section>
+      </main>
 
       <footer class="mkt-foot">
         <p data-i18n="marketing.footer">

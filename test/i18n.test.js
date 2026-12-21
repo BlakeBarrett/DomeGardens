@@ -74,8 +74,8 @@ test('every t("…") key used in client js exists in english', () => {
 });
 
 test('english and spanish dictionaries have the same keys', () => {
-  // Collect keys from both dictionary sources by parsing i18n.js itself.
-  const src = read('client/i18n.js');
+  // Collect keys from both dictionary sources by parsing the shared dict.
+  const src = read('shared/i18n-dict.js');
   const enStart = src.indexOf('  en: {');
   const esStart = src.indexOf('  es: {');
   const dictEnd = src.indexOf('\n};', esStart);
