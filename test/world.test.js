@@ -57,6 +57,23 @@ test('movement: integrates direction, respects soft boundary', () => {
   assert.ok(Math.hypot(world.avatars.get(player.id).x, world.avatars.get(player.id).z) <= 80.001);
 });
 
+test('movement: holding Shift runs at a server-enforced faster factor', () => {
+  const { world } = makeWorld();
+  const { player } = world.join({ nickname: 'Maple' });
+  world.setDirection(player.id, 1, 0);
+  const start = world.avatars.get(player.id).x;
+  world.tick(0.1);
+  const walkStep = world.avatars.get(player.id).x - start;
+  world.setDirection(player.id, 1, 0, 1.75);
+  const mid = world.avatars.get(player.id).x;
+  world.tick(0.1);
+  const runStep = world.avatars.get(player.id).x - mid;
+  assert.ok(runStep > walkStep * 1.5, `run ${runStep} vs walk ${walkStep}`);
+  // The factor is clamped server-side: absurd values never exceed the cap.
+  world.setDirection(player.id, 1, 0, 99);
+  assert.equal(world.avatars.get(player.id).run, 2);
+});
+
 test('full solo loop: plant -> water -> harvest -> surplus flows to commons', () => {
   const { world, advance } = makeWorld();
   const { player } = world.join({ nickname: 'Maple' });
@@ -948,9 +965,9 @@ test('beached boats migrate to their lake homes on load; taken boats stay put', 
   );
   const b0 = w.boatsView().find((b) => b.id === 0);
   const b1 = w.boatsView().find((b) => b.id === 1);
-  assert.deepEqual([b0.x, b0.z], [47, 46], 'un-taken boat snaps to its new home');
+  assert.deepEqual([b0.x, b0.z], [47.6, 46.6], 'un-taken boat snaps to its new home');
   assert.deepEqual([b1.x, b1.z], [30, 44], 'taken boat is left where the rider put it');
   // Idempotent: loading the migrated fleet again changes nothing.
   assert.ok(w.load({ boats: w.boatsView() }));
-  assert.deepEqual([w.boatsView().find((b) => b.id === 0).x, w.boatsView().find((b) => b.id === 0).z], [47, 46]);
+  assert.deepEqual([w.boatsView().find((b) => b.id === 0).x, w.boatsView().find((b) => b.id === 0).z], [47.6, 46.6]);
 });

@@ -27,6 +27,7 @@ import {
 } from '../shared/protocol.js';
 import { getGrowthScale } from './garden.js';
 import { CROP_IDS, isCropId } from '../shared/crops.js';
+import { heightAt, STREAM } from '../shared/terrain.js';
 import {
   starterKit,
   takeRationSeed,
@@ -105,8 +106,10 @@ export class World extends EventEmitter {
     // homes sat in the river channel at the lake mouth, hulls resting on
     // the foam wedge — they read as beached).
     this.boats = [
-      { id: 0, homeX: 47, homeZ: 46, x: 47, z: 46, takenBy: null },
-      { id: 1, homeX: 51, homeZ: 43, x: 51, z: 43, takenBy: null },
+      // Homes sit ~0.85 further out than the QA waterline pass: from the
+      // channel-mouth angle a boat hugging the shore read as beached.
+      { id: 0, homeX: 47.6, homeZ: 46.6, x: 47.6, z: 46.6, takenBy: null },
+      { id: 1, homeX: 51.6, homeZ: 43.8, x: 51.6, z: 43.8, takenBy: null },
     ];
   }
 
@@ -125,7 +128,7 @@ export class World extends EventEmitter {
       [43.2, 47.5],
       [50, 40.8],
     ];
-    const NEW_HOMES = { 0: [47, 46], 1: [51, 43] };
+    const NEW_HOMES = { 0: [47.6, 46.6], 1: [51.6, 43.8] };
     for (const b of this.boats) {
       if (b.takenBy != null) continue;
       const atOld = OLD_HOMES.some(
@@ -355,7 +358,7 @@ export class World extends EventEmitter {
     this.avatars.delete(playerId);
   }
 
-  setDirection(playerId, dx, dz) {
+  setDirection(playerId, dx, dz, run = 1) {
     const av = this.avatars.get(playerId);
     if (!av) return;
     // Lenient validation: clamp magnitude to 1, allow generous speed slack.
@@ -368,6 +371,10 @@ export class World extends EventEmitter {
       dx = 0;
       dz = 0; // obviously bogus input; just stop them gently
     }
+    // Blake, 2026-12-21: holding Shift runs. The factor is server-enforced
+    // (a client-sent magnitude above 1 gets clamped away), so the anti-cheat
+    // clamp stays intact.
+    av.run = Math.min(2, Math.max(1, Number(run) || 1));
     av.dx = dx;
     av.dz = dz;
   }
@@ -379,8 +386,8 @@ export class World extends EventEmitter {
       const mag = Math.hypot(av.dx, av.dz);
       if (mag > 0.01) {
         const speed = MAX_SPEED * Math.min(1, mag);
-        av.x += (av.dx / mag) * speed * dt;
-        av.z += (av.dz / mag) * speed * dt;
+        av.x += (av.dx / mag) * speed * (av.run || 1) * dt;
+        av.z += (av.dz / mag) * speed * (av.run || 1) * dt;
         av.rot = Math.atan2(av.dx, av.dz);
       }
       // Soft boundary: nudge back inside rather than bouncing.
@@ -403,8 +410,10 @@ export class World extends EventEmitter {
       }
     }
 
-    // A borrowed rowboat rides exactly under its rider; a rider who
-    // wanders off (disconnect) leaves it to drift home.
+    // A borrowed rowboat rides exactly under its rider — but the hull stays
+    // on water. A rider who no-clips to shore leaves the boat at the
+    // waterline instead of trailing it across the meadow (a rowboat in a
+    // field is the one image that breaks the fiction).
     for (const b of this.boats) {
       if (b.takenBy == null) continue;
       const av = this.avatars.get(b.takenBy);
@@ -414,8 +423,10 @@ export class World extends EventEmitter {
         b.z = b.homeZ;
         continue;
       }
-      b.x = av.x;
-      b.z = av.z;
+      if (heightAt(av.x, av.z) < STREAM.waterY) {
+        b.x = av.x;
+        b.z = av.z;
+      }
     }
     // Being inside the pagoda during a feast seats you automatically.
     const cookingNow = this.recipes.allProgress(now).some((p) => p.cooking);

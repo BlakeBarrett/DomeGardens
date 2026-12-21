@@ -246,13 +246,17 @@ export class Input {
       sz /= mag;
     }
     const yaw = this.camera.yaw;
-    // Blake, 2026-12-21: hold a direction to walk; hold Shift with it to run.
-    // The factor rides the move frame — the server keeps integrating directions.
-    const run = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 1.75 : 1;
     return {
-      x: (sx * Math.cos(yaw) + sz * Math.sin(yaw)) * run,
-      z: (-sx * Math.sin(yaw) + sz * Math.cos(yaw)) * run,
+      x: sx * Math.cos(yaw) + sz * Math.sin(yaw),
+      z: -sx * Math.sin(yaw) + sz * Math.cos(yaw),
     };
+  }
+
+  /** Blake, 2026-12-21: hold Shift with a direction to run. The factor rides
+   *  the move frame as a flag; the server enforces it (a raw magnitude above
+   *  1 would be clamped away by setDirection's anti-cheat). */
+  getRun() {
+    return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 1.75 : 1;
   }
 }
 

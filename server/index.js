@@ -758,7 +758,7 @@ wss.on('connection', (ws) => {
       case MSG.MOVE: {
         const dx = Number(msg.dx) || 0;
         const dz = Number(msg.dz) || 0;
-        world.setDirection(player.id, dx, dz);
+        world.setDirection(player.id, dx, dz, Number(msg.run) || 1);
         break;
       }
       case MSG.INTERACT: {
