@@ -1173,22 +1173,19 @@ function markMyDome() {
   // The flag flies gold over my home, whoever got here first.
   if (dome.userData.flag) dome.userData.flag.material.color.set(0xe9c46a);
 
-  // Small wooden sign at the plot edge.
+  // A single centered stake marks the plot (Blake: "the stake should be
+  // centered in the garden"). The floating name chip that used to hover
+  // here is gone on his call (a): the dome flag, dome tag and avatar
+  // plate already carry the name — a fourth label over the crops was
+  // clutter, not information.
   const signPost = new THREE.Mesh(
     new THREE.CylinderGeometry(0.05, 0.05, 0.9, 5),
     new THREE.MeshLambertMaterial({ color: 0xa9744f })
   );
   const plotGroup = plotGroups.get(state.me.id);
   if (plotGroup) {
-    // Centered in the plot (Blake: "the stake should be centered in the garden").
-    // The avatar nameplate sits at y=2.6; the sign at y=1.3 — no overlap.
     signPost.position.set(0, 0.45, 0);
     plotGroup.add(signPost);
-    const sign = nameSprite(friendlyName(state.me.nickname, state.me.id));
-    sign.position.set(0, 1.3, 0);
-    sign.scale.set(2.2, 0.55, 1);
-    sign.userData.baseScale = sign.scale.clone();
-    plotGroup.add(sign);
   }
   refreshDomeTags();
 }
