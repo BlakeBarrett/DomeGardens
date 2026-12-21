@@ -128,6 +128,18 @@ summary:focus-visible {
   position: relative;
   margin: 0.6rem 0 0;
 }
+/* Wide widths: the hero goes full-bleed (100vw, escaping the .page cap)
+   so the sky band grows tall enough for the overlay composition again —
+   the village greets the stranger above the fold. Below 1101px the
+   stacked composition takes over (copy above, scene band below). */
+@media (min-width: 1101px) {
+  .hero {
+    width: 100vw;
+    max-width: 100vw;
+    margin-left: calc(50% - 50vw);
+    margin-right: calc(50% - 50vw);
+  }
+}
 .hero-scene {
   display: block;
   width: 100%;
@@ -138,10 +150,9 @@ summary:focus-visible {
   box-shadow: var(--shadow);
   animation: scene-rise 0.9s ease-out backwards;
 }
-/* The copy stacks above the scene at every width: .page caps the scene
-   at 1060px, so an overlay copy block can never clear the hill line no
-   matter how wide the viewport is (701–1280 all collided; the stacked
-   composition is the verified-good one). */
+/* Stacked by default; the overlay returns at >=1101px, where the
+   full-bleed scene's sky band is tall enough to carry it (verified by
+   the bounding-box sweep at 1101/1150/1280/1440). */
 .hero-copy {
   max-width: 44rem;
 }
@@ -190,7 +201,13 @@ summary:focus-visible {
   font-size: 0.92rem;
   color: #3f5a54;
 }
-.hero-copy .live {
+/* The live pill floats at the hero's bottom-left over the foreground
+   meadow: out of the copy block's flow (the long fallback string used
+   to push the play-note into the hills at 1101–1280). */
+.hero > .live {
+  position: absolute;
+  left: 4.5%;
+  bottom: 1.1rem;
   display: inline-block;
   background: var(--gold);
   color: var(--ink);
@@ -198,12 +215,39 @@ summary:focus-visible {
   padding: 0.25rem 0.9rem;
   font-size: 0.88rem;
   font-weight: 700;
+  max-width: min(90%, 34rem);
 }
 .hero-copy .returning {
   margin: 0.8rem 0 0;
   font-size: 0.9rem;
   color: #3f5a54;
   font-weight: 600;
+}
+
+@media (min-width: 1101px) {
+  .hero-copy {
+    position: absolute;
+    left: 4.5%;
+    top: 4.5%;
+    max-width: 36rem;
+  }
+  /* Tightened rhythm so the block clears the hill line even at the
+     narrowest overlay width (1101px). */
+  .hero-copy .kick {
+    margin-bottom: 0.55rem;
+  }
+  .hero-copy .tagline {
+    margin-bottom: 0.35rem;
+  }
+  .hero-copy .category {
+    margin-bottom: 0.8rem;
+  }
+  .hero-copy .cta-row {
+    margin-bottom: 0.55rem;
+  }
+  .hero-copy .play-note {
+    margin-bottom: 0.3rem;
+  }
 }
 
 /* the one orchestrated moment: the scene rises, the sun glows once,

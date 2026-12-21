@@ -155,11 +155,14 @@
           <p class="play-note" data-i18n="marketing.playNote">
             Free to play in your browser — no download needed.
           </p>
-          <p class="live" id="live" hidden></p>
           <p class="returning" id="returning" hidden data-i18n="marketing.returning">
             Returning neighbor — taking you back to your garden…
           </p>
         </div>
+        <!-- The live pill floats at the hero's bottom-left, over the
+             foreground meadow: out of the copy block's flow so the long
+             fallback string can never push the play-note into the hills. -->
+        <p class="live" id="live" hidden></p>
 
         <svg
           class="hero-scene"
