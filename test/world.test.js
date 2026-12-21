@@ -971,3 +971,23 @@ test('beached boats migrate to their lake homes on load; taken boats stay put', 
   assert.ok(w.load({ boats: w.boatsView() }));
   assert.deepEqual([w.boatsView().find((b) => b.id === 0).x, w.boatsView().find((b) => b.id === 0).z], [47.6, 46.6]);
 });
+
+test('noticeFor: identical notices inside the window emit once, then the "again" line', () => {
+  const { world, advance } = makeWorld();
+  const notices = [];
+  world.on('notice', (n) => notices.push(n));
+  const again = { key: 'notice.caughtAgain', text: 'again' };
+  world.noticeFor('Marigold', 'notice.caught', { who: 'Marigold' }, 'first', again);
+  advance(10_000);
+  world.noticeFor('Marigold', 'notice.caught', { who: 'Marigold' }, 'first', again);
+  advance(10_000);
+  world.noticeFor('Marigold', 'notice.caught', { who: 'Marigold' }, 'first', again);
+  assert.equal(notices.filter((n) => n.key === 'notice.caught').length, 1, 'original emitted once');
+  assert.equal(notices.filter((n) => n.key === 'notice.caughtAgain').length, 2, 'repeats aggregate');
+  // A different actor is unaffected; after the window the original resumes.
+  world.noticeFor('Thistle', 'notice.caught', { who: 'Thistle' }, 'first', again);
+  assert.equal(notices.filter((n) => n.key === 'notice.caught').length, 2);
+  advance(200_000);
+  world.noticeFor('Marigold', 'notice.caught', { who: 'Marigold' }, 'first', again);
+  assert.equal(notices.filter((n) => n.key === 'notice.caught').length, 3, 'window expired: original again');
+});

@@ -228,6 +228,24 @@ export class World extends EventEmitter {
     return result;
   }
 
+  /** Notice de-dupe: the same actor repeating the same notice inside the
+   *  window becomes a gentle "again" line instead of a verbatim repeat (a
+   *  bot catching Trout every ten seconds read as a tape deck in the feed).
+   *  `who` is a stable identity (player id or nickname). */
+  noticeFor(who, key, params, text, again = null, windowMs = 180_000) {
+    const now = this.now();
+    this.noticeWindow ??= new Map();
+    for (const [k, at] of this.noticeWindow) if (now - at > windowMs) this.noticeWindow.delete(k);
+    const id = `${who}:${key}`;
+    const last = this.noticeWindow.get(id);
+    this.noticeWindow.set(id, now);
+    if (last != null && now - last <= windowMs) {
+      if (again) this.emit('notice', { key: again.key, params, text: again.text });
+      return; // inside the window: one line, then silence or the "again" variant
+    }
+    this.emit('notice', { key, params, text });
+  }
+
   /** Per-player market state: public listings + bulletin + your private view. */
   marketStateFor(player) {
     const nicknameFor = (id) => this.players.byId(id)?.nickname || 'a neighbor';
@@ -967,12 +985,18 @@ export class World extends EventEmitter {
         inv.fish = (inv.fish || 0) + 1;
         this.emit('inventory', { playerId: player.id, inventory: inv });
         // Rare catches and curiosities are worth announcing; minnows are not.
+        // A repeat inside the window says "another", never the same line twice.
         if (fish.rarity !== 'common') {
-          this.emit('notice', {
-            key: 'notice.caught',
-            params: { who: player.nickname, fish: species },
-            text: `🎣 ${player.nickname} caught a ${fish.name}!`,
-          });
+          this.noticeFor(
+            player.id,
+            'notice.caught',
+            { who: player.nickname, fish: species },
+            `🎣 ${player.nickname} caught a ${fish.name}!`,
+            {
+              key: 'notice.caughtAgain',
+              text: `🎣 ${player.nickname} caught another ${fish.name}!`,
+            }
+          );
         }
         this.persist?.appendAction({ type: 'fishCatch', playerId: player.id, species });
         return { ok: true, fish: fish.name };

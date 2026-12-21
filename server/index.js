@@ -1071,12 +1071,18 @@ setInterval(() => {
       else if (ev.type === 'botAction') {
         // Gentle visibility: bots' helpful acts are noticed, never ranked.
         if (ev.action === 'donate' || ev.action === 'contribute') {
-          broadcast(() => true, {
-            t: MSG.NOTICE,
-            key: 'notice.helpingCommons',
-            params: { who: ev.nickname },
-            text: `${ev.nickname} is helping at the commons. 💛`,
-          });
+          // Through the notice window: a bot helping twice in a row says
+          // "still helping", not the same line at 1.1s gaps.
+          world.noticeFor(
+            ev.nickname,
+            'notice.helpingCommons',
+            { who: ev.nickname },
+            `${ev.nickname} is helping at the commons. 💛`,
+            {
+              key: 'notice.helpingAgain',
+              text: `${ev.nickname} is still helping at the commons. 💛`,
+            }
+          );
         }
       }
     }
