@@ -138,15 +138,28 @@ function buildStreamMesh() {
   const w = STREAM.halfWidth + 0.9;
   const positions = [];
   const indices = [];
+  // Per-row center/normal, reused for the foam band.
+  const rows = [];
   for (let i = 0; i <= N; i++) {
-    const p = streamPoint(i / N);
-    const prev = streamPoint(Math.max(0, (i - 1) / N));
-    const next = streamPoint(Math.min(1, (i + 1) / N));
+    const t = i / N;
+    let p = streamPoint(t);
+    const prev = streamPoint(Math.max(0, t - 1 / N));
+    const next = streamPoint(Math.min(1, t + 1 / N));
     const tx = next.x - prev.x;
     const tz = next.z - prev.z;
     const len = Math.hypot(tx, tz) || 1;
     const nx = -tz / len;
     const nz = tx / len;
+    // The river's last rows run inside the lake disc: clip them to the
+    // rim (degenerate quads) so neither the water nor the foam draws a
+    // band across the lake — the lake has its own rim treatment.
+    const dl = Math.hypot(p.x - LAKE.x, p.z - LAKE.z);
+    const clipped = dl < LAKE.radius + 0.6;
+    if (clipped) {
+      const k = (LAKE.radius + 0.6) / (dl || 1);
+      p = { x: LAKE.x + (p.x - LAKE.x) * k, z: LAKE.z + (p.z - LAKE.z) * k };
+    }
+    rows.push({ x: p.x, z: p.z, nx, nz, t, clipped, ox: p.x, oz: p.z });
     positions.push(p.x + nx * w, STREAM.waterY, p.z + nz * w);
     positions.push(p.x - nx * w, STREAM.waterY, p.z - nz * w);
   }
@@ -161,8 +174,35 @@ function buildStreamMesh() {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+  // Foam: a thin shore band hugging the waterline only. The waterline sits
+  // at d≈3.34 (shore anchor waterY-0.45); the band ends at ~3.95, and each
+  // vertex rides just above the terrain so the outer edge can never spike
+  // over the bank (gate2: zigzag pale spikes along the far bank). Rows
+  // inside the lake disc were already clipped to the rim above.
+  const foamGeo = geo.clone();
+  const fp = foamGeo.attributes.position;
+  for (let i = 0; i <= N; i++) {
+    const r = rows[i];
+    // Rows clipped into the lake disc get a degenerate foam quad (both
+    // vertices at the rim point, along the row's original direction): the
+    // band must never draw over the bank at the mouth — the lake rim ring
+    // handles the shoreline there.
+    for (const side of [1, -1]) {
+      const vi = i * 2 + (side === 1 ? 0 : 1);
+      let x = r.x + r.nx * 3.95 * side;
+      let z = r.z + r.nz * 3.95 * side;
+      if (r.clipped) {
+        const dl = Math.hypot(r.ox - LAKE.x, r.oz - LAKE.z);
+        const k = (LAKE.radius + 0.6) / (dl || 1);
+        x = LAKE.x + (r.ox - LAKE.x) * k;
+        z = LAKE.z + (r.oz - LAKE.z) * k;
+      }
+      const y = Math.max(STREAM.waterY + 0.015, heightAt(x, z) + 0.012);
+      fp.setXYZ(vi, x, y, z);
+    }
+  }
   const foam = new THREE.Mesh(
-    geo.clone(),
+    foamGeo,
     new THREE.MeshBasicMaterial({
       color: 0xa8e0e8,
       transparent: true,
@@ -171,20 +211,6 @@ function buildStreamMesh() {
       depthWrite: false,
     })
   );
-  // Widen the foam ribbon slightly beyond the water's edge.
-  const fp = foam.geometry.attributes.position;
-  const bp = geo.attributes.position;
-  for (let i = 0; i <= N; i++) {
-    const cx = (bp.getX(i * 2) + bp.getX(i * 2 + 1)) / 2;
-    const cz = (bp.getZ(i * 2) + bp.getZ(i * 2 + 1)) / 2;
-    fp.setX(i * 2, cx + (bp.getX(i * 2) - cx) * 1.24);
-    fp.setZ(i * 2, cz + (bp.getZ(i * 2) - cz) * 1.24);
-    fp.setX(i * 2 + 1, cx + (bp.getX(i * 2 + 1) - cx) * 1.24);
-    fp.setZ(i * 2 + 1, cz + (bp.getZ(i * 2 + 1) - cz) * 1.24);
-  }
-  // Above the surface, at the waterline: below it the band was buried
-  // and the soft shore never rendered (QA 2026-12-21).
-  foam.position.y = 0.02;
   scene.add(foam);
   const mesh = new THREE.Mesh(
     geo,
