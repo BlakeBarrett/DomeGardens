@@ -246,6 +246,7 @@ export class UI {
     this.openSheetEl = sheet;
     this.opener = document.activeElement;
     this.focusTarget(sheet).focus();
+    sheet.scrollTop = 0; // the focus jump used to leave the help mid-sentence
     this.refreshBackdrop();
   }
 

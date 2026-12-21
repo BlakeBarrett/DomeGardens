@@ -8,6 +8,7 @@ export const MSG = {
   INTERACT: 'interact', // { kind, target, payload }
   CHAT: 'chat', // client { text }; server { id, nickname, text, at }
   EMOTE: 'emote', // client { kind }; server { id, kind }
+  MARKET: 'market', // client { action, ... } — neighborhood-market dispatch
 
   // server -> client
   WELCOME: 'welcome', // { you, world, plots, players, growthScale }

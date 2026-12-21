@@ -31,6 +31,9 @@ import {
 } from '../shared/terrain.js';
 import { rollFish, biteTiming } from '../shared/fishing.js';
 import { MSG } from '../shared/protocol.js';
+// Display names all flow through the shared rule so plates, chat, dome
+// tags, and toasts never disagree about who is who.
+import { friendlyName } from '../shared/friendly-name.js';
 import { t, getLang, content, applyToDom, has } from './i18n.js';
 
 // Startup: apply saved/detected language to the static markup.
@@ -762,21 +765,6 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-// A plate always carries a *name*, never a raw id: early headless test
-// joins ("Vis83501") and any id-looking nickname used to walk around as
-// debug text. A deterministic cozy fallback keeps the fiction intact.
-const FRIENDLY_WORDS = ['Maple', 'Fern', 'Wren', 'Clover', 'Sorrel', 'Juniper', 'Petal', 'Moss'];
-function friendlyName(name, id) {
-  const n = String(name ?? '').trim();
-  const letters = (n.match(/[A-Za-z]/g) || []).length;
-  const digits = (n.match(/\d/g) || []).length;
-  // Real names have letters to spare; id-ish junk is mostly numbers.
-  if (n && letters >= 3 && digits <= 2 && digits <= letters) return n;
-  return `${FRIENDLY_WORDS[Math.abs(Number(id) || 0) % FRIENDLY_WORDS.length]}-${
-    Math.abs(Number(id) || 0) % 100
-  }`;
-}
-
 function nameSprite(text) {
   // Shrink-to-fit: the canvas is sized to the text (and the font shrinks
   // for the longest names), so nothing is ever clipped or overflows pill.
@@ -1403,7 +1391,7 @@ function handleMessage(msg) {
       localStorage.setItem('dg-nick', msg.you.nickname);
       const wanted = state.sentNickname || state.savedNickname;
       if (wanted && msg.you.nickname !== wanted) {
-        ui.toast(t('profile.welcomeBack', { name: msg.you.nickname }), 6000);
+        ui.toast(t('profile.welcomeBack', { name: friendlyName(msg.you.nickname, msg.you.id) }), 6000);
       }
       state.sentNickname = null;
       state.invitedBy = null; // the invite is spent once we're in
@@ -1454,8 +1442,8 @@ function handleMessage(msg) {
         chat.addLine(
           null,
           msg.isNew === false
-            ? t('chat.welcomeBack', { name: msg.you.nickname })
-            : t('chat.welcome', { name: msg.you.nickname }),
+            ? t('chat.welcomeBack', { name: friendlyName(msg.you.nickname, msg.you.id) })
+            : t('chat.welcome', { name: friendlyName(msg.you.nickname, msg.you.id) }),
           { system: true }
         );
         // A taken name is refused at the join screen now; if the server ever
@@ -1628,7 +1616,7 @@ function handleMessage(msg) {
         break;
       }
       const text = msg.key ? localize(msg.key, msg.params) : msg.text;
-      chat.addLine(msg.nickname, text);
+      chat.addLine(friendlyName(msg.nickname, msg.id), text);
       break;
     }
     case MSG.EMOTE: {

@@ -238,6 +238,9 @@ body {
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
+  /* The container spans empty space over the emote pills — only the log,
+     form, and toggle should ever swallow a tap. */
+  pointer-events: none;
 }
 #chat-log {
   display: flex;
@@ -263,6 +266,7 @@ body {
 #chat-form {
   display: flex;
   gap: 6px;
+  pointer-events: auto;
 }
 #chat-form input {
   flex: 1;
@@ -280,6 +284,7 @@ body {
 }
 #chat-toggle {
   align-self: flex-end;
+  pointer-events: auto;
   border: none;
   background: var(--cream);
   border-radius: 999px;
