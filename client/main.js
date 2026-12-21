@@ -807,6 +807,9 @@ function nameSprite(text) {
       transparent: true,
     })
   );
+  // renderOrder guarantees plates draw after transparent water (Blake:
+  // "water still overflows the tool tip over my character").
+  sprite.renderOrder = 999;
   // World size follows the canvas aspect: a long name stays readable
   // instead of ballooning past the character.
   const sh = 0.8;
@@ -833,6 +836,7 @@ function emoteSprite(kind) {
       transparent: true,
     })
   );
+  sprite.renderOrder = 999;
   sprite.scale.set(1.1, 1.1, 1);
   sprite.position.y = 3.3;
   return sprite;
@@ -1176,12 +1180,12 @@ function markMyDome() {
   );
   const plotGroup = plotGroups.get(state.me.id);
   if (plotGroup) {
-    // Off to a plot corner: centered, the sign sat right under the
-    // avatar's own nameplate when standing on the plot (QA 2026-12-21).
-    signPost.position.set(1.7, 0.45, 1.7);
+    // Centered in the plot (Blake: "the stake should be centered in the garden").
+    // The avatar nameplate sits at y=2.6; the sign at y=1.3 — no overlap.
+    signPost.position.set(0, 0.45, 0);
     plotGroup.add(signPost);
     const sign = nameSprite(friendlyName(state.me.nickname, state.me.id));
-    sign.position.set(1.7, 1.3, 1.7);
+    sign.position.set(0, 1.3, 0);
     sign.scale.set(2.2, 0.55, 1);
     sign.userData.baseScale = sign.scale.clone();
     plotGroup.add(sign);
@@ -1327,6 +1331,11 @@ async function uploadFlagPhoto(file) {
     cv.width = 200;
     cv.height = 108;
     const ctx = cv.getContext('2d');
+    // Fill with the brand cream first: a fresh canvas is transparent, and
+    // JPEG flattens transparency to black (Blake's "black quad with a
+    // magenta splash" was his design on a transparent canvas → black bg).
+    ctx.fillStyle = '#fff8ec';
+    ctx.fillRect(0, 0, 200, 108);
     const side = Math.min(bitmap.width, bitmap.height);
     ctx.drawImage(
       bitmap,
