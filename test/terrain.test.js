@@ -260,3 +260,14 @@ test('the lake is water, the shore is land, and trees keep their distance', () =
   }
   assert.ok(minZ > 40 && maxZ < 60, `river band stays north (${minZ.toFixed(0)}..${maxZ.toFixed(0)})`);
 });
+
+test('wading is detectable from the terrain height alone', () => {
+  // The client's ripple ring keys off heightAt < waterY: the river bed
+  // must read as water everywhere along the stream, the village as land.
+  for (let i = 0; i <= 100; i++) {
+    const p = streamPoint(i / 100);
+    assert.ok(heightAt(p.x, p.z) < STREAM.waterY, `river bed underwater at t=${i / 100}`);
+  }
+  assert.ok(heightAt(0, 0) > STREAM.waterY, 'the plaza is dry land');
+  assert.ok(heightAt(LAKE.x, LAKE.z) < STREAM.waterY, 'the lake is wadeable water');
+});

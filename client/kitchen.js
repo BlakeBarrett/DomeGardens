@@ -6,7 +6,9 @@ import * as THREE from 'three';
 const cream = new THREE.MeshLambertMaterial({ color: 0xf7ead0 });
 const goldMat = new THREE.MeshLambertMaterial({ color: 0xe9c46a });
 const turquoiseMat = new THREE.MeshLambertMaterial({ color: 0x2a9d8f });
-const woodMat = new THREE.MeshLambertMaterial({ color: 0xa9744f });
+// Warm mid-brown: the old dark wood read near-black in shadow. (Shadow
+// darkness is handled by the lighting pass — materials stay opaque.)
+const woodMat = new THREE.MeshLambertMaterial({ color: 0xb98a5e });
 
 // Mirrors server/commons.js shelfVisuals (client can't import server code).
 function shelfVisuals(commons) {
@@ -34,12 +36,19 @@ export function createDomeHouse(radius = 4) {
   struts.scale.y = 0.75;
   group.add(struts);
 
-  // Warm glowing door
+  // Warm glowing door. Inset onto the shell surface: the shell is an
+  // ellipsoid (scale.y = 0.75), so the door is placed at the shell's own
+  // radius for its height — the old flat offset left it floating outside
+  // the dome as a crescent sliver. No tilt: a small disc reads flush
+  // enough against the local curvature (and tilting made it stick out).
+  const doorR = radius * 0.28;
+  const doorY = radius * 0.3;
+  const surfaceR = radius * Math.sqrt(Math.max(0, 1 - Math.pow(doorY / (radius * 0.75), 2)));
   const door = new THREE.Mesh(
-    new THREE.CircleGeometry(radius * 0.28, 12, Math.PI, Math.PI),
+    new THREE.CircleGeometry(doorR, 12, Math.PI, Math.PI),
     new THREE.MeshBasicMaterial({ color: 0xffd98e })
   );
-  door.position.set(0, radius * 0.3, radius * 0.93);
+  door.position.set(0, doorY, surfaceR - doorR * 0.5);
   group.add(door);
 
   // Chimney with a gentle puff anchor
@@ -169,12 +178,39 @@ export function createStringLights(radius = 6, count = 18) {
   const group = new THREE.Group();
   const bulbGeo = new THREE.SphereGeometry(0.12, 6, 5);
   const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe9a8 });
+  // A soft radial glow sprite per bulb: the plaza's darkest zone turns
+  // lamplit instead of shadowed.
+  const cv = document.createElement('canvas');
+  cv.width = 64;
+  cv.height = 64;
+  const ctx = cv.getContext('2d');
+  const grad = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(255,233,168,0.85)');
+  grad.addColorStop(1, 'rgba(255,233,168,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const glowTex = new THREE.CanvasTexture(cv);
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2;
     const bulb = new THREE.Mesh(bulbGeo, bulbMat);
     bulb.position.set(Math.cos(a) * radius, 2.6 + Math.sin(i * 1.7) * 0.25, Math.sin(a) * radius);
     group.add(bulb);
+    const glow = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: glowTex,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    glow.scale.set(0.9, 0.9, 1);
+    glow.position.copy(bulb.position);
+    group.add(glow);
   }
+  // One warm ambient bounce so the feast zone glows as a whole.
+  const warm = new THREE.PointLight(0xffd98e, 6, radius * 2.2);
+  warm.position.y = 2.4;
+  group.add(warm);
   group.visible = false;
   return group;
 }
@@ -286,9 +322,11 @@ export function createPagoda() {
     post.castShadow = true;
     group.add(post);
   }
-  // Two flared tiers: wide eaves, warm tiles, a gold finial.
-  const eaveMat = new THREE.MeshLambertMaterial({ color: 0x2a9d8f, flatShading: true });
-  const eaveMat2 = new THREE.MeshLambertMaterial({ color: 0x1f7a70, flatShading: true });
+  // Two flared tiers: wide eaves, warm tiles, a gold finial. The canopy
+  // stays a warm mid-green/teal — the darkest value in the plaza should
+  // still read as color, never as a near-black mass.
+  const eaveMat = new THREE.MeshLambertMaterial({ color: 0x3fa896, flatShading: true });
+  const eaveMat2 = new THREE.MeshLambertMaterial({ color: 0x2f8f7f, flatShading: true });
   const tier1 = new THREE.Mesh(new THREE.ConeGeometry(3.9, 1.1, 8), eaveMat);
   tier1.position.y = 3.5;
   tier1.castShadow = true;
@@ -360,9 +398,11 @@ export function createDomeInterior(radius = 3.4) {
     stool.position.set(sx, 0.25, sz);
     group.add(stool);
   }
-  // Shelf with preserves.
+  // Shelf with preserves — pulled in off the wall so it never penetrates
+  // the shell (the old position buried its back edge in the curve).
+  const shelfX = -radius * 0.42;
   const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 0.4), woodMat);
-  shelf.position.set(-radius * 0.55, 1.1, 0);
+  shelf.position.set(shelfX, 1.1, 0);
   group.add(shelf);
   const jarColors = [0xe76f51, 0xe9c46a, 0x2a9d8f];
   jarColors.forEach((c, i) => {
@@ -370,9 +410,43 @@ export function createDomeInterior(radius = 3.4) {
       new THREE.CylinderGeometry(0.09, 0.09, 0.22, 6),
       new THREE.MeshLambertMaterial({ color: c })
     );
-    jar.position.set(-radius * 0.55 - 0.4 + i * 0.4, 1.26, 0);
+    jar.position.set(shelfX - 0.4 + i * 0.4, 1.26, 0);
     group.add(jar);
   });
+  // A window with the peach evening sky outside: an emissive plane in a
+  // wooden frame on the wall the camera looks toward.
+  const winX = radius * 0.55;
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.0, 1.3), woodMat);
+  frame.position.set(winX, 1.5, 0);
+  group.add(frame);
+  const pane = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.1, 0.8),
+    new THREE.MeshBasicMaterial({ color: 0xffcfa0 })
+  );
+  pane.position.set(winX - 0.06, 1.5, 0);
+  pane.rotation.y = -Math.PI / 2;
+  group.add(pane);
+  // Two small props so the room reads as home, not empty: a potted plant
+  // by the shelf, a book on the table.
+  const pot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.14, 0.11, 0.22, 8),
+    new THREE.MeshLambertMaterial({ color: 0xc98f5f })
+  );
+  pot.position.set(-radius * 0.3, 0.13, radius * 0.45);
+  group.add(pot);
+  const leaves = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.2, 0),
+    new THREE.MeshLambertMaterial({ color: 0x4dbb8f, flatShading: true })
+  );
+  leaves.position.set(-radius * 0.3, 0.38, radius * 0.45);
+  group.add(leaves);
+  const book = new THREE.Mesh(
+    new THREE.BoxGeometry(0.3, 0.05, 0.22),
+    new THREE.MeshLambertMaterial({ color: 0xe76f51 })
+  );
+  book.position.set(0.15, 0.84, 0.1);
+  book.rotation.y = 0.5;
+  group.add(book);
   // Lamplight: a glowing bulb plus a real light while inside.
   const bulb = new THREE.Mesh(
     new THREE.SphereGeometry(0.16, 8, 6),
@@ -384,6 +458,10 @@ export function createDomeInterior(radius = 3.4) {
   const glow = new THREE.PointLight(0xffd98e, 12, radius * 3);
   glow.position.y = radius * 0.9;
   group.add(glow);
+  // A second warm source low by the table: lamplight where the room lives.
+  const tableGlow = new THREE.PointLight(0xffe0b0, 5, radius * 1.6);
+  tableGlow.position.set(0, 1.1, 0);
+  group.add(tableGlow);
   return group;
 }
 

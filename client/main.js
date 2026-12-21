@@ -25,6 +25,7 @@ import {
   streamPoint,
   fishingSpots,
   treeSpots,
+  distanceToWater,
   STREAM,
   LAKE,
 } from '../shared/terrain.js';
@@ -45,7 +46,9 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xffdfb0); // warm evening sky
-scene.fog = new THREE.Fog(0xffdfb0, 40, 85);
+// Fog is a horizon effect, not a mid-distance eraser: landmarks at
+// gameplay distances stay crisp (the old 40/85 dissolved the village).
+scene.fog = new THREE.Fog(0xffdfb0, 60, 140);
 
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
 
@@ -63,10 +66,14 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 100));
 resize();
 
 // --- lights: golden evening over a turquoise meadow ---------------------------
-const hemi = new THREE.HemisphereLight(0xfff2d0, 0x3fa896, 0.85);
+// The ground bounce is a soft sage/sand: the old deep teal painted every
+// surface olive and buried the brand meadow. Strength stays generous so
+// the meadow reads turquoise, not moss.
+const hemi = new THREE.HemisphereLight(0xfff2d0, 0x9fd8c0, 0.85);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffd98e, 1.5);
-sun.position.set(-18, 26, 12);
+// Low and warm: long soft shadows, golden-hour pools instead of dark pits.
+const sun = new THREE.DirectionalLight(0xffc978, 1.9);
+sun.position.set(-18, 14, 12);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.camera.left = -40;
@@ -119,6 +126,10 @@ function buildTerrainMesh() {
 scene.add(buildTerrainMesh());
 
 // The stream: a ribbon of water following the carved valley.
+// A second, wider ribbon in a lighter tone sits just under the surface:
+// the waterline gains a soft shore band instead of a hard stair-step.
+let streamMesh = null;
+let streamBase = null; // Float32Array of rest positions, for the shimmer
 function buildStreamMesh() {
   const N = 120;
   const w = STREAM.halfWidth + 0.9;
@@ -147,32 +158,87 @@ function buildStreamMesh() {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+  const foam = new THREE.Mesh(
+    geo.clone(),
+    new THREE.MeshBasicMaterial({
+      color: 0xa8e0e8,
+      transparent: true,
+      opacity: 0.5,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  // Widen the foam ribbon slightly beyond the water's edge.
+  const fp = foam.geometry.attributes.position;
+  const bp = geo.attributes.position;
+  for (let i = 0; i <= N; i++) {
+    const cx = (bp.getX(i * 2) + bp.getX(i * 2 + 1)) / 2;
+    const cz = (bp.getZ(i * 2) + bp.getZ(i * 2 + 1)) / 2;
+    fp.setX(i * 2, cx + (bp.getX(i * 2) - cx) * 1.24);
+    fp.setZ(i * 2, cz + (bp.getZ(i * 2) - cz) * 1.24);
+    fp.setX(i * 2 + 1, cx + (bp.getX(i * 2 + 1) - cx) * 1.24);
+    fp.setZ(i * 2 + 1, cz + (bp.getZ(i * 2 + 1) - cz) * 1.24);
+  }
+  foam.position.y = -0.012;
+  scene.add(foam);
   const mesh = new THREE.Mesh(
     geo,
     new THREE.MeshLambertMaterial({
-      color: 0x53b8c9,
+      color: 0x63c4d4,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.94,
       side: THREE.DoubleSide,
     })
   );
+  streamBase = Float32Array.from(geo.attributes.position.array);
   return mesh;
 }
-scene.add(buildStreamMesh());
+streamMesh = buildStreamMesh();
+scene.add(streamMesh);
+
+/** Gentle vertex shimmer on the stream ribbon (skipped under reduced
+ *  motion — the water rests perfectly still then). */
+const REDUCED_MOTION =
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function updateWaterShimmer(t) {
+  if (!streamMesh || REDUCED_MOTION) return;
+  const pos = streamMesh.geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = streamBase[i * 3];
+    const z = streamBase[i * 3 + 2];
+    pos.setY(i, streamBase[i * 3 + 1] + Math.sin(x * 0.9 + z * 0.7 + t * 1.8) * 0.035);
+  }
+  pos.needsUpdate = true;
+}
 
 // The lake where the river runs out: a wide, calm disc of the same water.
 const lakeWater = new THREE.Mesh(
   new THREE.CircleGeometry(LAKE.radius + 0.6, 40),
   new THREE.MeshLambertMaterial({
-    color: 0x53b8c9,
+    color: 0x63c4d4,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.94,
     side: THREE.DoubleSide,
   })
 );
 lakeWater.rotation.x = -Math.PI / 2;
 lakeWater.position.set(LAKE.x, STREAM.waterY + 0.01, LAKE.z);
 scene.add(lakeWater);
+// A thin lighter band at the lake rim: the shoreline stops being a
+// sawtooth and reads as a soft, shallow edge.
+const lakeFoam = new THREE.Mesh(
+  new THREE.RingGeometry(LAKE.radius + 0.3, LAKE.radius + 1.6, 48),
+  new THREE.MeshBasicMaterial({
+    color: 0xa8e0e8,
+    transparent: true,
+    opacity: 0.55,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  })
+);
+lakeFoam.rotation.x = -Math.PI / 2;
+lakeFoam.position.set(LAKE.x, STREAM.waterY + 0.03, LAKE.z);
+scene.add(lakeFoam);
 
 // --- boats: two rowboats moored at the lake, borrowable by anyone ---
 const boats = new Map(); // boatId -> mesh
@@ -208,6 +274,12 @@ scene.add(plaza);
 const trunkMat = new THREE.MeshLambertMaterial({ color: 0x8a5a3b });
 const leafMat = new THREE.MeshLambertMaterial({ color: 0x4dbb8f, flatShading: true });
 const leafMat2 = new THREE.MeshLambertMaterial({ color: 0x69c9a8, flatShading: true });
+// Soft shadow casters: leaf pools stay warm mid-greens, not dark masses.
+for (const m of [leafMat, leafMat2]) {
+  m.transparent = true;
+  m.opacity = 0.55;
+  m.depthWrite = false;
+}
 const trees = []; // { group, x, z } — domes claim their clearing
 for (const [i, { x, z }] of treeSpots().entries()) {
   const tree = new THREE.Group();
@@ -306,6 +378,124 @@ for (const spot of fishingSpots()) {
   scene.add(marker);
   fishingMarkers.push({ marker, bobber, spot });
 }
+
+// --- world dressing: the journey has things to see -----------------------------
+// Deterministic (index-derived) reeds and lily pads at the waterlines,
+// flower patches on the hills, a few rocks. Pure visuals: placement keeps
+// clear of the village, the stream banks, the docks, and every tree.
+function placeDressing() {
+  const reedMat = new THREE.MeshLambertMaterial({ color: 0x6fae7e });
+  const padMat = new THREE.MeshLambertMaterial({ color: 0x4dbb8f });
+  const rockMat = new THREE.MeshLambertMaterial({ color: 0xc9b8a0 });
+  const flowerMats = [0xe9c46a, 0xe76f51, 0xf4a259].map(
+    (c) => new THREE.MeshLambertMaterial({ color: c })
+  );
+  const reedGeo = new THREE.ConeGeometry(0.07, 0.9, 4);
+  const padGeo = new THREE.CircleGeometry(0.34, 8);
+  const rockGeo = new THREE.IcosahedronGeometry(0.42, 0);
+  const stemGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.3, 4);
+  const bloomGeo = new THREE.SphereGeometry(0.09, 6, 5);
+  const stemMat = new THREE.MeshLambertMaterial({ color: 0x5f9e77 });
+
+  // Spot sampling on the unit circle, deterministic by index.
+  const spot = (i, rMin, rMax) => {
+    const a = i * 2.399963; // golden angle
+    const r = rMin + ((i * 37) % 100) / 100 * (rMax - rMin);
+    return { x: Math.cos(a) * r, z: Math.sin(a) * r };
+  };
+  const nearTree = (x, z) => trees.some((t) => Math.hypot(t.x - x, t.z - z) < 1.8);
+  const nearDock = (x, z) =>
+    fishingSpots().some((s) => Math.hypot(s.x - x, s.z - z) < 4.5);
+
+  // Reeds + lily pads at the lake rim.
+  let placed = 0;
+  for (let i = 0; placed < 26 && i < 200; i++) {
+    const a = i * 2.399963;
+    const r = LAKE.radius + 0.2 + ((i * 53) % 100) / 100 * 2.2;
+    const x = LAKE.x + Math.cos(a) * r;
+    const z = LAKE.z + Math.sin(a) * r;
+    const h = heightAt(x, z);
+    if (h < STREAM.waterY - 0.5 || h > STREAM.waterY + 0.35) continue;
+    if (nearTree(x, z) || nearDock(x, z)) continue;
+    placed++;
+    if (i % 3 === 0) {
+      const pad = new THREE.Mesh(padGeo, padMat);
+      pad.rotation.x = -Math.PI / 2;
+      pad.position.set(x, STREAM.waterY + 0.03, z);
+      pad.scale.setScalar(0.7 + ((i * 29) % 10) / 20);
+      scene.add(pad);
+    } else {
+      const tuft = new THREE.Group();
+      for (let k = 0; k < 3; k++) {
+        const reed = new THREE.Mesh(reedGeo, reedMat);
+        reed.position.set((k - 1) * 0.12, 0.45, (k % 2) * 0.1);
+        reed.rotation.z = (k - 1) * 0.18;
+        tuft.add(reed);
+      }
+      tuft.position.set(x, Math.max(h, STREAM.waterY - 0.1), z);
+      scene.add(tuft);
+    }
+  }
+  // Reeds along the stream banks (outside the carve so they never block a dock).
+  placed = 0;
+  for (let i = 0; placed < 22 && i < 200; i++) {
+    const p = streamPoint(((i * 17) % 100) / 100);
+    const side = i % 2 ? 1 : -1;
+    const off = STREAM.halfWidth + 1.1 + ((i * 31) % 100) / 100 * 1.2;
+    const ahead = streamPoint(Math.min(1, ((i * 17) % 100) / 100 + 0.01));
+    const tx = ahead.x - p.x;
+    const tz = ahead.z - p.z;
+    const len = Math.hypot(tx, tz) || 1;
+    const x = p.x + (-tz / len) * off * side;
+    const z = p.z + (tx / len) * off * side;
+    if (distanceToWater(x, z) > 5.5) continue;
+    if (nearTree(x, z) || nearDock(x, z)) continue;
+    placed++;
+    const tuft = new THREE.Group();
+    for (let k = 0; k < 3; k++) {
+      const reed = new THREE.Mesh(reedGeo, reedMat);
+      reed.position.set((k - 1) * 0.12, 0.45, (k % 2) * 0.1);
+      reed.rotation.z = (k - 1) * 0.18;
+      tuft.add(reed);
+    }
+    tuft.position.set(x, Math.max(heightAt(x, z), STREAM.waterY - 0.05), z);
+    scene.add(tuft);
+  }
+  // Flower patches on the hills + a few rocks (outside the village ring,
+  // off the water, clear of trees).
+  placed = 0;
+  for (let i = 0; placed < 34 && i < 400; i++) {
+    const { x, z } = spot(i, 38, 78);
+    if (Math.hypot(x, z) > 84) continue;
+    if (distanceToWater(x, z) < 5) continue;
+    if (nearTree(x, z)) continue;
+    placed++;
+    if (i % 4 === 0) {
+      const rock = new THREE.Mesh(rockGeo, rockMat);
+      rock.position.set(x, heightAt(x, z) + 0.18, z);
+      rock.rotation.y = i;
+      rock.scale.set(0.7 + ((i * 13) % 10) / 14, 0.6, 0.8);
+      rock.castShadow = true;
+      scene.add(rock);
+    } else {
+      const patch = new THREE.Group();
+      const n = 3 + (i % 3);
+      for (let k = 0; k < n; k++) {
+        const fx = Math.cos(k * 2.1 + i) * 0.5;
+        const fz = Math.sin(k * 2.1 + i) * 0.5;
+        const stem = new THREE.Mesh(stemGeo, stemMat);
+        stem.position.set(fx, 0.15, fz);
+        patch.add(stem);
+        const bloom = new THREE.Mesh(bloomGeo, flowerMats[(i + k) % 3]);
+        bloom.position.set(fx, 0.32, fz);
+        patch.add(bloom);
+      }
+      patch.position.set(x, heightAt(x, z), z);
+      scene.add(patch);
+    }
+  }
+}
+placeDressing();
 
 // --- ambient fish: the stream should look like it has fish in it ---------------
 // A few species cruise the current, wiggle along their lane, and jump now and
@@ -536,19 +726,44 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+// A plate always carries a *name*, never a raw id: early headless test
+// joins ("Vis83501") and any id-looking nickname used to walk around as
+// debug text. A deterministic cozy fallback keeps the fiction intact.
+const FRIENDLY_WORDS = ['Maple', 'Fern', 'Wren', 'Clover', 'Sorrel', 'Juniper', 'Petal', 'Moss'];
+function friendlyName(name, id) {
+  const n = String(name ?? '').trim();
+  const letters = (n.match(/[A-Za-z]/g) || []).length;
+  const digits = (n.match(/\d/g) || []).length;
+  // Real names have letters to spare; id-ish junk is mostly numbers.
+  if (n && letters >= 3 && digits <= 2 && digits <= letters) return n;
+  return `${FRIENDLY_WORDS[Math.abs(Number(id) || 0) % FRIENDLY_WORDS.length]}-${
+    Math.abs(Number(id) || 0) % 100
+  }`;
+}
+
 function nameSprite(text) {
+  // Shrink-to-fit: the canvas is sized to the text (and the font shrinks
+  // for the longest names), so nothing is ever clipped or overflows pill.
   const cv = document.createElement('canvas');
-  cv.width = 256;
-  cv.height = 64;
   const ctx = cv.getContext('2d');
-  ctx.font = '600 30px system-ui, sans-serif';
+  let size = 30;
+  ctx.font = `600 ${size}px system-ui, sans-serif`;
+  let tw = ctx.measureText(text).width;
+  const MAX_W = 460;
+  if (tw + 36 > MAX_W) {
+    size = Math.max(18, Math.floor((size * (MAX_W - 36)) / tw));
+    ctx.font = `600 ${size}px system-ui, sans-serif`;
+    tw = ctx.measureText(text).width;
+  }
+  cv.width = Math.max(64, Math.ceil(tw + 36));
+  cv.height = 64;
+  ctx.font = `600 ${size}px system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(255,248,236,0.92)';
-  const w = Math.min(240, ctx.measureText(text).width + 28);
-  roundRect(ctx, (256 - w) / 2, 8, w, 44, 22);
+  roundRect(ctx, 0, 8, cv.width, 44, 22);
   ctx.fill();
   ctx.fillStyle = '#1f7a70';
-  ctx.fillText(text, 128, 40);
+  ctx.fillText(text, cv.width / 2, 40);
   const sprite = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: new THREE.CanvasTexture(cv),
@@ -556,7 +771,11 @@ function nameSprite(text) {
       transparent: true,
     })
   );
-  sprite.scale.set(3.2, 0.8, 1);
+  // World size follows the canvas aspect: a long name stays readable
+  // instead of ballooning past the character.
+  const sh = 0.8;
+  sprite.scale.set((sh * cv.width) / cv.height, sh, 1);
+  sprite.userData.baseScale = sprite.scale.clone();
   sprite.position.y = 2.6;
   return sprite;
 }
@@ -586,7 +805,11 @@ function emoteSprite(kind) {
 const bodyGeo = new THREE.CapsuleGeometry(0.42, 0.7, 4, 10);
 const headGeo = new THREE.SphereGeometry(0.34, 10, 8);
 const skinMat = new THREE.MeshLambertMaterial({ color: 0xf7d9b8 });
+// The two greenest bodies sat right on the meadow hue — a neighbor could
+// vanish into the grass. The cream-and-gold trim ring below is the
+// shadow-catcher that pops the figure; the palette stays as it is.
 const bodyColors = [0x2a9d8f, 0xe9c46a, 0xe76f51, 0x69c9a8, 0xf4a259, 0x4dbb8f];
+const trimMat = new THREE.MeshBasicMaterial({ color: 0xf7ead0 });
 
 function tagText(nickname, pronouns) {
   return pronouns ? `${nickname} (${pronouns})` : nickname;
@@ -603,6 +826,12 @@ function createAvatar(id, nickname, x, z, rot, profile = {}) {
   body.position.y = 0.85;
   body.castShadow = true;
   group.add(body);
+  // Thin cream trim ring at the base: reads as a shadow-catcher, keeps the
+  // avatar from blending into turquoise grass.
+  const trim = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.055, 6, 20), trimMat);
+  trim.rotation.x = -Math.PI / 2;
+  trim.position.y = 0.08;
+  group.add(trim);
   // Per-avatar skin material so profile changes repaint just this neighbor.
   const headMat = new THREE.MeshLambertMaterial({
     color: profile.skinTone || skinMat.color,
@@ -618,7 +847,7 @@ function createAvatar(id, nickname, x, z, rot, profile = {}) {
   hitZone.position.y = 1.15;
   hitZone.userData.playerId = id;
   group.add(hitZone);
-  const tag = nameSprite(tagText(nickname, profile.pronouns));
+  const tag = nameSprite(tagText(friendlyName(nickname, id), profile.pronouns));
   group.add(tag);
   group.position.set(x, 0, z);
   group.rotation.y = rot || 0;
@@ -636,6 +865,7 @@ function createAvatar(id, nickname, x, z, rot, profile = {}) {
     target: { x, z, rot: rot || 0 },
     emote: null,
     emoteUntil: 0,
+    rippleAt: 0,
   };
   avatars.set(id, av);
   return av;
@@ -654,7 +884,7 @@ function applyAvatarProfile(id, { nickname, pronouns, bodyColor, skinTone }) {
   if (skinTone !== undefined) av.head.material.color.set(skinTone || 0xf7d9b8);
   // Rebuild the name tag (pronouns may have changed).
   av.group.remove(av.tag);
-  av.tag = nameSprite(tagText(av.nickname, av.pronouns));
+  av.tag = nameSprite(tagText(friendlyName(nickname ?? av.nickname, id), av.pronouns));
   av.group.add(av.tag);
 }
 
@@ -665,6 +895,79 @@ function showEmote(id, kind) {
   av.emote = emoteSprite(kind);
   av.group.add(av.emote);
   av.emoteUntil = performance.now() + 3000;
+}
+
+// --- water interaction: ripple rings + droplets (wading feedback) ------------
+const rippleGeo = new THREE.RingGeometry(0.42, 0.52, 20);
+const rippleMat = new THREE.MeshBasicMaterial({
+  color: 0xd8f3ef,
+  transparent: true,
+  opacity: 0.7,
+  side: THREE.DoubleSide,
+  depthWrite: false,
+});
+const ripplePool = [];
+const dropletGeo = new THREE.SphereGeometry(0.06, 6, 5);
+const dropletMat = new THREE.MeshBasicMaterial({ color: 0xa8e0e8 });
+const droplets = []; // { mesh, vx, vy, vz, life }
+
+function spawnRipple(x, z) {
+  let r = ripplePool.find((p) => !p.active);
+  if (!r) {
+    if (ripplePool.length >= 14) return; // pool exhausted: skip, never leak
+    const mesh = new THREE.Mesh(rippleGeo, rippleMat.clone());
+    mesh.rotation.x = -Math.PI / 2;
+    scene.add(mesh);
+    r = { mesh, active: false, age: 0 };
+    ripplePool.push(r);
+  }
+  r.active = true;
+  r.age = 0;
+  r.mesh.visible = true;
+  r.mesh.position.set(x, STREAM.waterY + 0.03, z);
+  r.mesh.scale.setScalar(0.5);
+  r.mesh.material.opacity = 0.7;
+}
+
+function spawnDroplet(pos) {
+  if (droplets.length >= 8) return;
+  const mesh = new THREE.Mesh(dropletGeo, dropletMat);
+  mesh.position.set(pos.x + (Math.random() - 0.5) * 0.4, STREAM.waterY + 0.1, pos.z + (Math.random() - 0.5) * 0.4);
+  scene.add(mesh);
+  droplets.push({
+    mesh,
+    vx: (Math.random() - 0.5) * 1.2,
+    vy: 1.6 + Math.random(),
+    vz: (Math.random() - 0.5) * 1.2,
+    life: 0.7,
+  });
+}
+
+function updateRipples(dt) {
+  for (const r of ripplePool) {
+    if (!r.active) continue;
+    r.age += dt;
+    const k = r.age / 1.3;
+    if (k >= 1) {
+      r.active = false;
+      r.mesh.visible = false;
+      continue;
+    }
+    r.mesh.scale.setScalar(0.5 + k * 1.6);
+    r.mesh.material.opacity = 0.7 * (1 - k);
+  }
+  for (let i = droplets.length - 1; i >= 0; i--) {
+    const d = droplets[i];
+    d.life -= dt;
+    d.vy -= 6 * dt;
+    d.mesh.position.x += d.vx * dt;
+    d.mesh.position.y += d.vy * dt;
+    d.mesh.position.z += d.vz * dt;
+    if (d.life <= 0 || d.mesh.position.y < STREAM.waterY) {
+      scene.remove(d.mesh);
+      droplets.splice(i, 1);
+    }
+  }
 }
 
 // --- plots + domes ----------------------------------------------------------------
@@ -685,8 +988,9 @@ function enterDome(ownerId) {
   // The outer shell would stand between us and our own room from within:
   // hide the house while we're inside it.
   dome.visible = false;
-  // A comfortable opening pose: mid-room, looking across the table.
-  input.target.dist = 2.6;
+  // A comfortable opening pose: mid-room, looking across the table —
+  // pulled back a touch so the table never clips the camera.
+  input.target.dist = 2.9;
   input.target.pitch = 0.35;
   document.getElementById('btn-exit-dome').hidden = false;
   ui.toast(t('toast.insideDome'), 5000);
@@ -838,9 +1142,10 @@ function markMyDome() {
   if (plotGroup) {
     signPost.position.set(0, 0.45, 2.3);
     plotGroup.add(signPost);
-    const sign = nameSprite(state.me.nickname);
+    const sign = nameSprite(friendlyName(state.me.nickname, state.me.id));
     sign.position.set(0, 1.3, 2.3);
     sign.scale.set(2.2, 0.55, 1);
+    sign.userData.baseScale = sign.scale.clone();
     plotGroup.add(sign);
   }
   refreshDomeTags();
@@ -855,13 +1160,16 @@ function refreshDomeTags() {
     const name = plotOwnerNames.get(ownerId);
     if (!name) continue;
     const mine = state.me && ownerId === state.me.id;
-    const want = mine ? `${name} (${t('common.you')})` : name;
+    const want = mine ? `${friendlyName(name, ownerId)} (${t('common.you')})` : friendlyName(name, ownerId);
     const existing = domeTags.get(ownerId);
     if (existing && existing.userData.text === want) continue;
     if (existing) dome.remove(existing);
     const tag = nameSprite(want);
     tag.position.y = 5.3;
-    tag.scale.set(3.6, 0.9, 1);
+    // Cap wide plates so the chip never outruns the dome it labels.
+    const maxW = 3.6;
+    if (tag.scale.x > maxW) tag.scale.multiplyScalar(maxW / tag.scale.x);
+    tag.userData.baseScale = tag.scale.clone();
     tag.userData.isTarget = 'neighborplate';
     tag.userData.ownerId = ownerId;
     tag.userData.text = want;
@@ -1599,11 +1907,24 @@ function animate() {
       }
     }
     g.position.y = groundY + Math.sin(t * 2 + g.position.x) * 0.03;
+    // Wading: standing in the river or lake gets a soft expanding ripple
+    // ring (and the occasional droplet) — water should feel like water.
+    const inWater = groundY < STREAM.waterY - 0.02;
+    if (inWater) {
+      if (t - av.rippleAt > 0.75) {
+        av.rippleAt = t;
+        spawnRipple(g.position.x, g.position.z);
+        if (Math.random() < 0.3) spawnDroplet(g.position);
+      }
+    } else av.rippleAt = t;
     if (av.emote && performance.now() > av.emoteUntil) {
       g.remove(av.emote);
       av.emote = null;
     }
   }
+
+  updateRipples(dt);
+  updateWaterShimmer(t);
 
   // Ambient fish cruise the stream every frame.
   for (const f of ambientFish) updateFish(f, t, dt);
@@ -1684,6 +2005,11 @@ function animate() {
     }
   }
 
+  // Nameplates: dim + shrink with distance, hide when far, and fade when a
+  // dome stands between the camera and the plate (same idea as the shell
+  // fade above — plates used to float over everything as debug text).
+  fadePlates(t);
+
   // The home flag flutters.
   const myDome = state.me ? domes.get(state.me.id) : null;
   if (myDome?.userData.flag) {
@@ -1728,6 +2054,67 @@ function animate() {
   kitchenMarker.position.y = 4.6 + Math.sin(t * 1.6 + 1.3) * 0.15;
 
   renderer.render(scene, camera);
+}
+
+/** Nameplates: distance fade (dim + smaller past ~25 units, hidden when
+ *  very far) plus the dome-occlusion fade — a plate whose neighbor stands
+ *  behind a dome softens instead of floating over the roof. */
+const _platePos = new THREE.Vector3();
+const _plateSeg = new THREE.Vector3();
+function fadePlates() {
+  const a = camera.position;
+  for (const av of avatars.values()) {
+    const plate = av.tag;
+    if (!plate || !plate.userData.baseScale) continue;
+    plate.getWorldPosition(_platePos);
+    const dist = a.distanceTo(_platePos);
+    if (dist > 70) {
+      plate.visible = false;
+      continue;
+    }
+    plate.visible = true;
+    let opacity = 1;
+    let k = 1;
+    if (dist > 25) {
+      k = Math.max(0.45, 25 / dist);
+      opacity = Math.max(0.25, 1 - (dist - 25) / 40);
+    }
+    // Occlusion: a dome shell between camera and plate?
+    _plateSeg.copy(_platePos).sub(a);
+    const segLenSq = _plateSeg.lengthSq() || 1;
+    for (const dome of domes.values()) {
+      if (!dome.visible) continue;
+      const cx = dome.position.x - a.x;
+      const cz = dome.position.z - a.z;
+      const tParam = Math.max(0, Math.min(1, (cx * _plateSeg.x + cz * _plateSeg.z) / segLenSq));
+      const dx = a.x + cx - _platePos.x;
+      const dz = a.z + cz - _platePos.z;
+      if (Math.hypot(dx, dz) < 3.4 && tParam < 0.98) {
+        opacity = Math.min(opacity, 0.25);
+        break;
+      }
+    }
+    plate.material.opacity = opacity;
+    plate.scale.set(
+      plate.userData.baseScale.x * k,
+      plate.userData.baseScale.y * k,
+      1
+    );
+  }
+  // Dome name chips fade the same way (they hang above the shell).
+  for (const tag of domeTags.values()) {
+    if (!tag.userData.baseScale) continue;
+    tag.getWorldPosition(_platePos);
+    const dist = a.distanceTo(_platePos);
+    if (dist > 80) {
+      tag.visible = false;
+      continue;
+    }
+    tag.visible = true;
+    const k = dist > 30 ? Math.max(0.5, 30 / dist) : 1;
+    tag.scale.set(tag.userData.baseScale.x * k, tag.userData.baseScale.y * k, 1);
+    tag.material.opacity = dist > 30 ? Math.max(0.3, 1 - (dist - 30) / 50) : 1;
+  }
 }
 
 /** Find the nearest interactable thing and light it up with a ring + hint. */
