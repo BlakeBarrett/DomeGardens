@@ -4,6 +4,11 @@
    palette memory). The one memorable thing is the village diorama at the
    top; everything around it stays quiet. Type: Baloo 2 for display, Nunito
    for body, with the game's system stack as the offline fallback. */
+/* Author display rules (like .hero > .live) would otherwise beat the UA
+   [hidden] rule and render "hidden" elements as empty pills. */
+[hidden] {
+  display: none !important;
+}
 :root {
   --turquoise: #2a9d8f;
   --turquoise-deep: #1f7a70;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -22,7 +22,14 @@ test('the landing page carries the SEO basics', () => {
   assert.match(html, /property="og:description"/);
   assert.match(html, /property="og:image"/);
   assert.match(html, /property="og:locale:alternate" content="es_ES"/);
-  assert.match(html, /name="twitter:card" content="summary"/);
+  assert.match(html, /name="twitter:card" content="summary_large_image"/);
+  assert.match(html, /property="og:image:width" content="1200"/);
+  assert.match(html, /property="og:image:height" content="630"/);
+  assert.match(html, /og-image\.png/);
+  assert.ok(
+    existsSync(join(ROOT, 'public', 'icons', 'og-image.png')),
+    'OG image file exists'
+  );
   assert.match(html, /rel="manifest"/);
   assert.match(html, /rel="icon"/);
   assert.match(html, /rel="apple-touch-icon"/);

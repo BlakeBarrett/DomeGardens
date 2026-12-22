@@ -74,3 +74,22 @@ test('the served / renders spanish for ?lang=es', async (t) => {
   const en = await fetch(`http://127.0.0.1:${PORT}/`);
   assert.match(await en.text(), /<html lang="en">/);
 });
+
+test('JSON-LD follows the page language, built from the same dictionary', () => {
+  const grab = (out) =>
+    JSON.parse(out.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  const es = grab(renderMarketing(html, 'es'));
+  const esFaq = es['@graph'].find((g) => g['@type'] === 'FAQPage');
+  const esNames = esFaq.mainEntity.map((q) => q.name).join(' ');
+  assert.ok(!esNames.includes('What is a dome garden'), 'no English FAQ on the Spanish page');
+  assert.ok(esNames.includes('¿Qué es un dome garden, de verdad?'), 'Spanish FAQ present');
+  const esGame = es['@graph'].find((g) => g['@type'] === 'VideoGame');
+  assert.ok(esGame.description.startsWith('Dome Gardens es un juego'), 'Spanish description');
+  assert.equal(esGame.image, 'https://domegardens.co/public/icons/og-image.png');
+  const en = grab(renderMarketing(html, 'en'));
+  const enFaq = en['@graph'].find((g) => g['@type'] === 'FAQPage');
+  assert.ok(
+    enFaq.mainEntity.some((q) => q.name === 'What is a dome garden, really?'),
+    'English FAQ intact'
+  );
+});

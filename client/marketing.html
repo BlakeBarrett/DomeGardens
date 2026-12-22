@@ -27,13 +27,14 @@
     <meta property="og:url" content="https://domegardens.co/" />
     <meta
       property="og:image"
-      content="https://domegardens.co/public/icons/icon-512.png"
+      content="https://domegardens.co/public/icons/og-image.png"
     />
-    <meta property="og:image:width" content="512" />
-    <meta property="og:image:height" content="512" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Dome Gardens — geodesic domes and gardens beside a river and lake" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:locale:alternate" content="es_ES" />
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
       content="Dome Gardens 🌱 — a cozy multiplayer garden game"
@@ -44,7 +45,7 @@
     />
     <meta
       name="twitter:image"
-      content="https://domegardens.co/public/icons/icon-512.png"
+      content="https://domegardens.co/public/icons/og-image.png"
     />
     <link rel="icon" href="/public/icons/icon.svg" type="image/svg+xml" />
     <link
@@ -77,7 +78,7 @@
             "applicationCategory": "Game",
             "operatingSystem": "Web browser",
             "isAccessibleForFree": true,
-            "image": "https://domegardens.co/public/icons/icon-512.png",
+            "image": "https://domegardens.co/public/icons/og-image.png",
             "codeRepository": "https://github.com/BlakeBarrett/DomeGardens",
             "license": "https://github.com/BlakeBarrett/DomeGardens/blob/main/LICENSE"
           },
@@ -420,6 +421,7 @@
     <script type="module">
       import { loadIdentity } from '/net.js';
       import { getLang, setLang, t, applyToDom } from '/i18n.js';
+      import { buildMarketingJsonLd } from '/shared/marketing-jsonld.js';
 
       const params = new URLSearchParams(location.search);
       const svg = document.getElementById('scene-svg');
@@ -464,6 +466,10 @@
           svg.appendChild(title);
         }
         title.textContent = label;
+        // Structured data follows the toggle too (crawlers that execute JS
+        // see the language they landed on).
+        const ld = document.querySelector('script[type="application/ld+json"]');
+        if (ld) ld.textContent = JSON.stringify(buildMarketingJsonLd(t), null, 2);
       }
 
       function wireLang() {

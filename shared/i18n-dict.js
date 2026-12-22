@@ -558,14 +558,14 @@ export const DICT = {
       'Los bushels se ganan compartiendo: donando, regalando, regando el jardín de un vecino. Úsalos en los puestos o administra un tablero de recetas.',
     'marketing.featNeighborT': 'Vecinos, personas y bots',
     'marketing.featNeighborD':
-      'Juega con amistades, o pasea entre vecinos bot que te saludan, chat, pescan y asisten a los festines. El chat funciona en los dos idiomas.',
+      'Juega con amistades, o pasea entre vecinos bot que te saludan, conversan, pescan y asisten a los festines. El chat funciona en los dos idiomas.',
     'marketing.howTitle': 'Cómo funciona',
     'marketing.how1T': 'Elige un nombre',
     'marketing.how1D':
       'Los invitados entran con un apodo en un toque. Una cuenta (enlace mágico por correo, sin contraseña) conserva tu jardín entre dispositivos.',
     'marketing.how2T': 'Entra a pasear',
     'marketing.how2D':
-      'Todo el juego es tu navegador — teléfono, tableta o laptop. Sin instalar, sin tiendas, sin cuenta para jugar.',
+      'Todo el juego es tu navegador — teléfono, tableta u ordenador. Sin instalar, sin tiendas, sin cuenta para jugar.',
     'marketing.how3T': 'Cuida tu lote',
     'marketing.how3D':
       'Acércate a tu jardín, toca un cuadro, siembra y riega. Las cosechas fluyen al comedor del vecindario; los recetarios y los festines crecen a partir de ahí.',

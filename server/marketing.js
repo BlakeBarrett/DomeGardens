@@ -9,6 +9,7 @@
 // the swap is a careful regex over the elements this repo controls.
 
 import { DICT } from '../shared/i18n-dict.js';
+import { buildMarketingJsonLd } from '../shared/marketing-jsonld.js';
 
 export function supportedLangs() {
   return Object.keys(DICT);
@@ -93,6 +94,12 @@ export function renderMarketing(html, lang = 'en') {
   out = out.replace(
     /(<[a-zA-Z][^>]*\sdata-i18n-ph="([^"]+)"[^>]*>)/g,
     (m, tag, key) => tag.replace(/placeholder="[^"]*"/, `placeholder="${esc(t(key))}"`)
+  );
+  // JSON-LD: rebuild from the dictionary so structured data matches the
+  // page's language (game description + FAQ), not just the meta tags.
+  out = out.replace(
+    /(<script type="application\/ld\+json">)[\s\S]*?(<\/script>)/,
+    (_, open, close) => `${open}\n${JSON.stringify(buildMarketingJsonLd(t), null, 2)}\n${close}`
   );
   return out;
 }
