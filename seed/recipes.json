@@ -1,29 +1,21 @@
 {
-  "_comment": "Seed world state applied to fresh instances (e.g. Cloud Run). Boards start PARTIAL — one garden's half-drop on the two starter recipes, the big one empty — so the grow→share→cook arc is earned together, never handed finished. Update by copying from data/world.json and redeploying.",
+  "_comment": "Seed world state applied to fresh instances (e.g. Cloud Run). Boards start EMPTY — the first feast is earned together by real neighbors, never handed finished or propped up by ghost contributor ids. (RecipeBoard also filters contributors to players/bots present, so a copied snapshot cannot bypass the garden gate.) Update by copying from data/world.json and redeploying.",
   "recipes": {
     "boards": [
       [
         "neighborhood-soup",
         {
-          "contributions": {
-            "99": {
-              "tomato": 1
-            }
-          },
+          "contributions": {},
           "cooking": null,
-          "metAt": 1797386156260
+          "metAt": null
         }
       ],
       [
         "garden-pot-pie",
         {
-          "contributions": {
-            "99": {
-              "carrot": 2
-            }
-          },
+          "contributions": {},
           "cooking": null,
-          "metAt": 1797386173913
+          "metAt": null
         }
       ],
       [
@@ -31,7 +23,7 @@
         {
           "contributions": {},
           "cooking": null,
-          "metAt": 1797392932810
+          "metAt": null
         }
       ]
     ],

@@ -944,7 +944,8 @@ export class UI {
       for (const o of you.incoming) {
         const row = document.createElement('div');
         row.className = 'commons-row';
-        row.innerHTML = t('market.orderWants', {
+        // buyerName is player-controlled: textContent, never innerHTML.
+        row.textContent = t('market.orderWants', {
           buyer: o.buyerName,
           count: o.count,
           crop: cropName(o.crop),
@@ -984,9 +985,22 @@ export class UI {
     for (const l of listings) {
       const row = document.createElement('div');
       row.className = 'commons-row';
-      row.innerHTML = `<span class="swatch" style="background:#${CROPS[l.crop].color.toString(16).padStart(6, '0')}"></span>
-        ${t('market.row', { crop: cropName(l.crop), count: l.count, price: l.price })}
-        <span class="count" title="${l.producerName}">${l.certificate.badge} ${l.producerName}</span>`;
+      // Player-controlled strings (producer name) go through textContent and
+      // the title property — never innerHTML, or a nickname can inject markup.
+      const swatch = document.createElement('span');
+      swatch.className = 'swatch';
+      swatch.style.background = `#${CROPS[l.crop].color.toString(16).padStart(6, '0')}`;
+      row.appendChild(swatch);
+      row.appendChild(
+        document.createTextNode(
+          t('market.row', { crop: cropName(l.crop), count: l.count, price: l.price })
+        )
+      );
+      const count = document.createElement('span');
+      count.className = 'count';
+      count.title = l.producerName;
+      count.textContent = `${l.certificate.badge} ${l.producerName}`;
+      row.appendChild(count);
       const inCart = this.cart.get(l.id);
       const btn = document.createElement('button');
       btn.textContent = inCart ? t('market.inBasket', { n: inCart.qty }) : t('market.addToBasket');

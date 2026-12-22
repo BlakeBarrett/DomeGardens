@@ -137,15 +137,16 @@ export function validateInteract(msg) {
   return null;
 }
 
-// Keep printable characters only: drop control codes (and angle brackets for
-// nicknames, which render in HTML-ish contexts). Codepoint math keeps this
-// readable and avoids dense control-character regex literals.
-function stripUnprintable(text, { dropAngleBrackets = false } = {}) {
+// Keep printable characters only: drop control codes (and markup-breaking
+// characters for nicknames, which render in HTML-ish contexts: angle brackets
+// AND quotes — a bare quote escapes a title="..." attribute). Codepoint math
+// keeps this readable and avoids dense control-character regex literals.
+function stripUnprintable(text, { dropMarkupChars = false } = {}) {
   let out = '';
   for (const ch of String(text)) {
     const code = ch.codePointAt(0);
     if (code < 32 || code === 127) continue;
-    if (dropAngleBrackets && (ch === '<' || ch === '>')) continue;
+    if (dropMarkupChars && ['<', '>', '"', "'", '`', '='].includes(ch)) continue;
     out += ch;
   }
   return out;
@@ -153,7 +154,7 @@ function stripUnprintable(text, { dropAngleBrackets = false } = {}) {
 
 export function sanitizeNickname(name) {
   // Short, friendly. Nicknames are handles, not secrets.
-  return stripUnprintable(name, { dropAngleBrackets: true }).trim().slice(0, 20);
+  return stripUnprintable(name, { dropMarkupChars: true }).trim().slice(0, 20);
 }
 
 export function sanitizeChatText(text) {

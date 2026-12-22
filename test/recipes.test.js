@@ -90,6 +90,25 @@ test('startCook refuses when not cookable', () => {
   assert.equal(b.startCook(1, 'x', 'nope', T0).code, 'unknown-recipe');
 });
 
+test('ghost contributors never count toward the garden gate', () => {
+  // Seeded or departed ids may leave crops on the board, but only real
+  // neighbors (per the validity callback) count as gardens.
+  const b = new RecipeBoard({ isContributorValid: (id) => id === 1 || id === 2 });
+  b.contribute(99, 'Ghost', 'neighborhood-soup', 'tomato', 3, T0);
+  b.contribute(99, 'Ghost', 'neighborhood-soup', 'wheat', 3, T0);
+  let p = b.progress('neighborhood-soup', T0 + RecipeBoard.WAIT_RELAX_FULL + 1);
+  assert.equal(p.gardens, 0, 'ghost id 99 is not a garden');
+  assert.equal(p.cookable, false, 'ghost crops alone never cook, even aged');
+  // One real garden: the gate still wants a second neighbor (no relax yet).
+  b.contribute(1, 'Maple', 'neighborhood-soup', 'tomato', 1, T0);
+  p = b.progress('neighborhood-soup', T0 + 1000);
+  assert.equal(p.gardens, 1);
+  assert.equal(p.cookable, false);
+  // A second real neighbor completes it.
+  b.contribute(2, 'Juniper', 'neighborhood-soup', 'wheat', 1, T0);
+  assert.equal(b.progress('neighborhood-soup', T0 + 1000).cookable, true);
+});
+
 test('allProgress covers every recipe', () => {
   const b = new RecipeBoard();
   const all = b.allProgress();

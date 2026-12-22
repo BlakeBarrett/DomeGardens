@@ -36,6 +36,15 @@ test('sanitizePlayerName strips control chars and angle brackets, caps length', 
   assert.equal(sanitizePlayerName('a'.repeat(50)).length, 20);
 });
 
+test('sanitizePlayerName neutralizes attribute-breaking nicknames (stored XSS)', () => {
+  // Regression: a nickname like x" onclick="alert(1) must never survive with
+  // the characters that break out of an HTML attribute or tag.
+  const clean = sanitizePlayerName('x" onclick="alert(1)');
+  assert.ok(!/[<>"'`=]/.test(clean), `no markup characters survive: ${clean}`);
+  const img = sanitizePlayerName('<img src=x onerror=alert(1)>');
+  assert.ok(!/[<>"'`=]/.test(img), `tag payload neutralized: ${img}`);
+});
+
 test('taken names are refused, never suffixed', () => {
   const store = new PlayerStore();
   const a = store.identify(null, 'Maple');

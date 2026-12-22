@@ -101,6 +101,37 @@ test('cancelOrder refunds in full, no blame', () => {
   assert.equal(m.cancelOrder(1, order.id).ok, true);
   assert.equal(m.balance(2), 20, 'full refund');
   assert.equal(m.orders.get(order.id).status, 'cancelled');
+  assert.equal(m.listings.get(listing.id).count, 3, 'cancel restores the listing quantity');
+});
+
+test('cancelOrder reopens a listing the order closed, without duplicating food', () => {
+  const { world } = makeWorld();
+  const alice = world.join({ nickname: 'Alice' }).player;
+  const bob = world.join({ nickname: 'Bob' }).player;
+  world.market.balances.set(alice.id, 100); // enough bushels for the round trip
+  world.inventoryOf(bob.id).tomato = 3;
+  world.market.pledge(bob.id);
+  const { listing } = world.market.list(bob.id, 'tomato', 3);
+  assert.equal(world.inventoryOf(bob.id).tomato, 0, 'escrowed');
+
+  // Ordering the whole listing closes it.
+  const { order } = world.market.order(alice.id, listing.id, 3);
+  assert.equal(world.market.listings.size, 0, 'order closed the empty listing');
+
+  // Cancelling reopens it with every crop still escrowed — food conserved.
+  assert.equal(world.market.cancelOrder(bob.id, order.id).ok, true);
+  const reopened = world.market.listings.get(listing.id);
+  assert.ok(reopened, 'listing reopened');
+  assert.equal(reopened.count, 3, 'all crops back in escrow');
+  assert.equal(reopened.price, MARKET_PRICES.tomato);
+  assert.equal(world.inventoryOf(bob.id).tomato, 0, 'no loose crops created');
+
+  // The reopened listing works again end to end.
+  const before = world.inventoryOf(alice.id).tomato || 0; // starter basket
+  const again = world.market.order(alice.id, listing.id, 1);
+  assert.equal(again.ok, true);
+  assert.equal(world.market.deliver(bob.id, again.order.id).ok, true);
+  assert.equal(world.inventoryOf(alice.id).tomato, before + 1);
 });
 
 test('own-stall purchases and listing caps are refused', () => {

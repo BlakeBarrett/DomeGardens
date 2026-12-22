@@ -69,9 +69,14 @@ test('movement: holding Shift runs at a server-enforced faster factor', () => {
   world.tick(0.1);
   const runStep = world.avatars.get(player.id).x - mid;
   assert.ok(runStep > walkStep * 1.5, `run ${runStep} vs walk ${walkStep}`);
-  // The factor is clamped server-side: absurd values never exceed the cap.
-  world.setDirection(player.id, 1, 0, 99);
-  assert.equal(world.avatars.get(player.id).run, 2);
+  // The ONLY accepted run factor is the exact Shift factor (1.75): raw
+  // run:2, 99, or anything else walks — no speed spoofing over the socket.
+  for (const bogus of [2, 99, 1.5, '2', 0, -1]) {
+    world.setDirection(player.id, 1, 0, bogus);
+    assert.equal(world.avatars.get(player.id).run, 1, `run:${bogus} must walk`);
+  }
+  world.setDirection(player.id, 1, 0, 1.75);
+  assert.equal(world.avatars.get(player.id).run, 1.75);
 });
 
 test('full solo loop: plant -> water -> harvest -> surplus flows to commons', () => {
@@ -914,6 +919,31 @@ test('rowboats are borrowed at the lake, ride their neighbor, and dock home', ()
   assert.equal(docked.z, docked.homeZ);
 });
 
+test('rowboat: a rider who steps onto land releases the boat at the waterline', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Marina' }).player;
+  const boat = world.welcome(a).boats[0];
+  const av = world.avatars.get(a.id);
+  av.x = boat.x;
+  av.z = boat.z;
+  assert.ok(world.interact(a, 'borrowBoat', null, { boatId: boat.id }).ok);
+  // Row out onto open water: the boat follows its rider.
+  av.x = 52;
+  av.z = 50; // lake center (LAKE = { x: 52, z: 50, radius: 8.5 })
+  world.tick(0.1);
+  let view = world.boatsView().find((b) => b.id === boat.id);
+  assert.equal(view.takenBy, a.id);
+  // Step onto land: the boat stays at the waterline and is released, so the
+  // client stops applying riding height and the rider walks normally.
+  av.x = 0;
+  av.z = 0;
+  world.tick(0.1);
+  view = world.boatsView().find((b) => b.id === boat.id);
+  assert.equal(view.takenBy, null, 'rider stepped off: takenBy released');
+  assert.notEqual(view.x, 0, 'boat does not trail onto land');
+  assert.notEqual(view.z, 0);
+});
+
 test('a neighbor who drops off reappears where they were waiting', () => {
   const { world } = makeWorld();
   const a = world.join({ nickname: 'Marina' }).player;
@@ -972,7 +1002,7 @@ test('beached boats migrate to their lake homes on load; taken boats stay put', 
   assert.deepEqual([w.boatsView().find((b) => b.id === 0).x, w.boatsView().find((b) => b.id === 0).z], [47.6, 46.6]);
 });
 
-test('noticeFor: identical notices inside the window emit once, then the "again" line', () => {
+test('noticeFor: original + one "again" per window, then silence until expiry', () => {
   const { world, advance } = makeWorld();
   const notices = [];
   world.on('notice', (n) => notices.push(n));
@@ -983,11 +1013,46 @@ test('noticeFor: identical notices inside the window emit once, then the "again"
   advance(10_000);
   world.noticeFor('Marigold', 'notice.caught', { who: 'Marigold' }, 'first', again);
   assert.equal(notices.filter((n) => n.key === 'notice.caught').length, 1, 'original emitted once');
-  assert.equal(notices.filter((n) => n.key === 'notice.caughtAgain').length, 2, 'repeats aggregate');
-  // A different actor is unaffected; after the window the original resumes.
+  assert.equal(notices.filter((n) => n.key === 'notice.caughtAgain').length, 1, 'one again, then silence');
+  // A different actor is unaffected.
   world.noticeFor('Thistle', 'notice.caught', { who: 'Thistle' }, 'first', again);
   assert.equal(notices.filter((n) => n.key === 'notice.caught').length, 2);
-  advance(200_000);
+  // Repeats never refreshed the window: 190s after the original it has expired
+  // (a refreshing implementation would still be inside 170s since the repeat).
+  advance(170_000);
   world.noticeFor('Marigold', 'notice.caught', { who: 'Marigold' }, 'first', again);
   assert.equal(notices.filter((n) => n.key === 'notice.caught').length, 3, 'window expired: original again');
+});
+
+test('feast lifecycle: recipesChanged fires on cook start and after the feast ends', () => {
+  const { world, advance } = makeWorld();
+  const a = world.join({ nickname: 'Maple' }).player;
+  const b = world.join({ nickname: 'Juniper' }).player;
+  world.inventoryOf(a.id).tomato = 3;
+  world.inventoryOf(b.id).wheat = 3;
+  const boards = [];
+  world.on('recipesChanged', ({ recipes }) => boards.push(recipes));
+  world.interact(a, 'contribute', null, { recipeId: 'neighborhood-soup', crop: 'tomato', count: 3 });
+  world.interact(b, 'contribute', null, { recipeId: 'neighborhood-soup', crop: 'wheat', count: 3 });
+  boards.length = 0; // isolate the cook/finish emissions
+
+  assert.equal(world.interact(a, 'cook', null, { recipeId: 'neighborhood-soup' }).ok, true);
+  assert.equal(boards.length, 1, 'cook start broadcasts the cooking state');
+  const cooking = boards[0].find((r) => r.recipeId === 'neighborhood-soup');
+  assert.ok(cooking.cooking, 'pot is lit on the board');
+
+  advance(61_000);
+  world.tick(0.016);
+  assert.equal(boards.length, 2, 'feast end broadcasts the reset board');
+  const after = boards[1].find((r) => r.recipeId === 'neighborhood-soup');
+  assert.equal(after.cooking, null, 'pot is cold');
+  assert.equal(after.gardens, 0, 'contributions cleared');
+  assert.deepEqual(after.contributors, []);
+});
+
+test('feast gate: only present neighbors count as gardens', () => {
+  const { world } = makeWorld();
+  const { player } = world.join({ nickname: 'Maple' });
+  assert.equal(world.recipes.isContributorValid(player.id), true);
+  assert.equal(world.recipes.isContributorValid(99), false, 'seed ghost id is not a garden');
 });

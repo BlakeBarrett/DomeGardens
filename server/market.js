@@ -200,6 +200,20 @@ export class Market extends EventEmitter {
     o.status = 'cancelled';
     this.balances.set(o.buyerId, this.balance(o.buyerId) + o.price); // full refund, no blame
     this.emit('bushels', { playerId: o.buyerId, amount: o.price, act: 'refund' });
+    // The ordered crops were still escrowed in the listing. Put the quantity
+    // back — or reopen the listing if the order closed it — so cancelling
+    // never makes food vanish (unlist() returns escrow the same way).
+    const l = this.listings.get(o.listingId);
+    if (l) l.count += o.count;
+    else
+      this.listings.set(o.listingId, {
+        id: o.listingId,
+        producerId: o.producerId,
+        crop: o.crop,
+        count: o.count,
+        price: o.price / o.count, // per unit, as when the order was placed
+        createdAt: Date.now(),
+      });
     this.emit('changed', {});
     return { ok: true, order: o };
   }

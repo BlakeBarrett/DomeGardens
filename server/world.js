@@ -75,7 +75,10 @@ export class World extends EventEmitter {
     this.now = now;
     this.players = new PlayerStore();
     this.commons = new Commons();
-    this.recipes = new RecipeBoard();
+    this.recipes = new RecipeBoard({
+      // Ghost/seed contributors never count as gardens at the feast gate.
+      isContributorValid: (id) => this.players.byId(id) != null,
+    });
     /** Neighborhood market (Clean Food Network, cozy edition). */
     this.market = new Market({ inventoryOf: (id) => this.inventoryOf(id) });
     /** Magic-link email accounts (opt-in; guest play works without one). */
@@ -235,15 +238,22 @@ export class World extends EventEmitter {
   noticeFor(who, key, params, text, again = null, windowMs = 180_000) {
     const now = this.now();
     this.noticeWindow ??= new Map();
-    for (const [k, at] of this.noticeWindow) if (now - at > windowMs) this.noticeWindow.delete(k);
+    for (const [k, rec] of this.noticeWindow) if (now - rec.firstAt > windowMs) this.noticeWindow.delete(k);
     const id = `${who}:${key}`;
-    const last = this.noticeWindow.get(id);
-    this.noticeWindow.set(id, now);
-    if (last != null && now - last <= windowMs) {
-      if (again) this.emit('notice', { key: again.key, params, text: again.text });
-      return; // inside the window: one line, then silence or the "again" variant
+    const rec = this.noticeWindow.get(id);
+    if (!rec || now - rec.firstAt > windowMs) {
+      // A fresh window: the original line. Repeats never extend the window,
+      // so continuous activity cannot repeat forever.
+      this.noticeWindow.set(id, { firstAt: now, againSent: false });
+      this.emit('notice', { key, params, text });
+      return;
     }
-    this.emit('notice', { key, params, text });
+    // Inside the window: at most ONE gentle "again" line per window, then
+    // silence until the window expires on its own.
+    if (again && !rec.againSent) {
+      rec.againSent = true;
+      this.emit('notice', { key: again.key, params, text: again.text });
+    }
   }
 
   /** Per-player market state: public listings + bulletin + your private view. */
@@ -389,10 +399,10 @@ export class World extends EventEmitter {
       dx = 0;
       dz = 0; // obviously bogus input; just stop them gently
     }
-    // Blake, 2026-12-21: holding Shift runs. The factor is server-enforced
-    // (a client-sent magnitude above 1 gets clamped away), so the anti-cheat
-    // clamp stays intact.
-    av.run = Math.min(2, Math.max(1, Number(run) || 1));
+    // Blake, 2026-12-21: holding Shift runs. The ONLY run factor the server
+    // accepts is the exact Shift factor (1.75); anything else — raw run:2,
+    // 99, strings — walks. A client cannot spoof a faster gait.
+    av.run = Number(run) === 1.75 ? 1.75 : 1;
     av.dx = dx;
     av.dz = dz;
   }
@@ -444,6 +454,11 @@ export class World extends EventEmitter {
       if (heightAt(av.x, av.z) < STREAM.waterY) {
         b.x = av.x;
         b.z = av.z;
+      } else {
+        // The rider stepped off onto land: release the boat where it floats
+        // (at the waterline) so the client stops applying riding height and
+        // the rider walks normally instead of hovering over the meadow.
+        b.takenBy = null;
       }
     }
     // Being inside the pagoda during a feast seats you automatically.
@@ -471,7 +486,8 @@ export class World extends EventEmitter {
       s.hungry = Math.min(HUNGRINESS_MAX, s.hungry + dt / HUNGRINESS_SECONDS);
       if (Math.floor(s.hungry) !== before) this.emit('hungry', { playerId: p.id, hungry: s.hungry });
     }
-    for (const feast of this.recipes.finishCooks(now)) {
+    const finishedFeasts = this.recipes.finishCooks(now);
+    for (const feast of finishedFeasts) {
       // Every contributor to a completed feast shares in bushels, and the
       // meal joins their personal story.
       for (const contributorId of feast.contributors) {
@@ -496,6 +512,12 @@ export class World extends EventEmitter {
       }
       this.feastGathered.clear();
       this.emit('feastEnded', { recipeId: feast.recipeId, name: feast.name });
+    }
+    // A finished feast resets its board (empty contributions, cold pot).
+    // Tell every client exactly once this tick, or the Recipes card keeps
+    // showing the stale pre-feast board after the celebration.
+    if (finishedFeasts.length) {
+      this.emit('recipesChanged', { recipes: this.recipes.allProgress(now) });
     }
   }
 
@@ -900,6 +922,9 @@ export class World extends EventEmitter {
             endsAt: res.endsAt,
             startedBy: player.nickname,
           });
+          // The pot is lit: every client's board must show cooking state,
+          // not just the toaster who pressed the button.
+          this.emit('recipesChanged', { recipes: this.recipes.allProgress(now) });
           this.persist?.appendAction({
             type: 'cook',
             playerId: player.id,

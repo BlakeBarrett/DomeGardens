@@ -7,9 +7,13 @@ import { isCropId } from '../shared/crops.js';
 // ranked, and a recipe never expires — cozy pacing.
 
 export class RecipeBoard {
-  constructor() {
+  constructor({ isContributorValid = null } = {}) {
     // recipeId -> { contributions: { playerId: { crop: count } }, cooking: null|{startedAt, endsAt, by} }
     this.boards = new Map(RECIPES.map((r) => [r.id, { contributions: {}, cooking: null }]));
+    // Only contributors that are real neighbors (players/bots present in the
+    // world) count toward the garden gate. Seeded or departed ids are ghost
+    // contributions: their crops may feed the pot, but they are not gardens.
+    this.isContributorValid = isContributorValid || (() => true);
     // Cookbook: recipes the neighborhood has completed together.
     this.cookbook = [];
     this.nextFeastAt = null;
@@ -69,7 +73,9 @@ export class RecipeBoard {
       have: totals[ing.crop] || 0,
     }));
     const ingredientsMet = ingredients.every((i) => i.have >= i.need);
-    const gardens = Object.keys(board.contributions).length;
+    const gardens = Object.keys(board.contributions).filter((id) =>
+      this.isContributorValid(Number(id))
+    ).length;
     // Effective garden gate, relaxed if the board has waited.
     let effectiveMin = recipe.minGardens;
     if (ingredientsMet && board.metAt && gardens < recipe.minGardens) {
