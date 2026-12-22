@@ -30,7 +30,6 @@ import {
   LAKE,
 } from '../shared/terrain.js';
 import { rollFish, biteTiming } from '../shared/fishing.js';
-import { CROP_IDS } from '../shared/crops.js';
 import { MSG } from '../shared/protocol.js';
 // Display names all flow through the shared rule so plates, chat, dome
 // tags, and toasts never disagree about who is who.
@@ -1256,7 +1255,7 @@ const state = {
   market: null, // neighborhood market state
   bushels: 0,
   hasHarvested: false, // the gold guide ring retires after the first harvest
-  harvestWatch: null, // {at, total} while a harvest request is in flight
+  harvestsTotal: 0, // server-confirmed harvest count (welcome + harvest events)
   lastFeastNoticeAt: 0, // stacked feast notices collapse to one toast
 };
 
@@ -1437,6 +1436,7 @@ function handleMessage(msg) {
       state.recipes = msg.world.recipes;
       // Returning gardeners skip the guide ring; first-timers get the thread.
       state.hasHarvested = Object.values(msg.you.stats?.harvests || {}).some((n) => n > 0);
+      state.harvestsTotal = Object.values(msg.you.stats?.harvests || {}).reduce((s, n) => s + n, 0);
       updateGuideRing();
       localStorage.setItem('dg-token', msg.token);
       // Keep the saved identity in sync with what the server actually gave
@@ -1595,19 +1595,19 @@ function handleMessage(msg) {
         ui.setInventory(msg.inventory);
         if (!document.getElementById('recipe-panel').hidden) ui.renderRecipes();
         if (!document.getElementById('commons-panel').hidden) ui.renderCommons();
-        // Retire the guide ring only on a real harvest: a harvest request is
-        // in flight and this inventory grew because of it. (A basket peak
-        // above the starter kit is not a signal — gifts count too.)
-        const total = CROP_IDS.reduce((sum, c) => sum + (msg.inventory[c] || 0), 0);
-        const watch = state.harvestWatch;
-        if (watch && Date.now() - watch.at < 5000 && total > watch.total) {
-          state.harvestWatch = null;
-          if (!state.hasHarvested) {
-            state.hasHarvested = true;
-            updateGuideRing();
+        // Retire the guide ring only on the server's harvest confirmation:
+        // a harvest emits inventory with updated harvest stats. A gifted
+        // crop grows the basket but carries no harvest stats — it must not
+        // retire the ring, even during a harvest request.
+        if (msg.harvests) {
+          const harvested = Object.values(msg.harvests).reduce((s, n) => s + n, 0);
+          if (harvested > state.harvestsTotal) {
+            state.harvestsTotal = harvested;
+            if (!state.hasHarvested) {
+              state.hasHarvested = true;
+              updateGuideRing();
+            }
           }
-        } else if (watch && Date.now() - watch.at >= 5000) {
-          state.harvestWatch = null; // the harvest fizzled; stop watching
         }
       }
       break;
@@ -1918,12 +1918,6 @@ input.onTap = (clientX, clientY) => {
   }
   const stage = clientStage(liveCell, now, state.growthScale);
   if (stage === 3) {
-    // Watch this harvest: when the inventory answer grows the basket, the
-    // gold guide ring retires. A gifted crop must NOT retire it early.
-    state.harvestWatch = {
-      at: Date.now(),
-      total: CROP_IDS.reduce((s, c) => s + (state.me?.inventory?.[c] || 0), 0),
-    };
     net.send({ t: MSG.INTERACT, kind: 'harvest', target: { cell: cellIndex } });
   } else if (!liveCell.watered) {
     if (!hasCan) {

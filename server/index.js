@@ -1131,8 +1131,12 @@ world.on('waveIn', ({ fromId }) =>
 world.on('recipesChanged', ({ recipes }) =>
   broadcast(() => true, { t: MSG.RECIPES_CHANGED, recipes, cookbook: world.recipes.cookbook })
 );
-world.on('inventory', ({ playerId, inventory }) =>
-  broadcast((c) => c.player?.id === playerId, { t: MSG.INVENTORY, inventory })
+world.on('inventory', ({ playerId, inventory, harvests }) =>
+  broadcast((c) => c.player?.id === playerId, {
+    t: MSG.INVENTORY,
+    inventory,
+    ...(harvests ? { harvests } : {}),
+  })
 );
 world.on('inventoryFor', ({ playerId, inventory }) =>
   broadcast((c) => c.player?.id === playerId, { t: MSG.INVENTORY, inventory })

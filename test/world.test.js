@@ -944,6 +944,50 @@ test('rowboat: a rider who steps onto land releases the boat at the waterline', 
   assert.notEqual(view.z, 0);
 });
 
+test('rowboat release emits boatsChanged so clients receive the release frame', () => {
+  const { world } = makeWorld();
+  const a = world.join({ nickname: 'Marina' }).player;
+  const boat = world.welcome(a).boats[0];
+  const av = world.avatars.get(a.id);
+  av.x = boat.x;
+  av.z = boat.z;
+  assert.ok(world.interact(a, 'borrowBoat', null, { boatId: boat.id }).ok);
+  av.x = 52;
+  av.z = 50; // open water
+  world.tick(0.1);
+
+  const frames = [];
+  world.on('boatsChanged', (e) => frames.push(e));
+  av.x = 0;
+  av.z = 0; // step onto land
+  world.tick(0.1);
+  assert.equal(frames.length, 1, 'release frame emitted even with no boat left taken');
+  const released = frames[0].boats.find((b) => b.id === boat.id);
+  assert.equal(released.takenBy, null, 'clients learn the rider stepped off');
+});
+
+test('harvest confirmation carries harvest stats; gifts carry none', () => {
+  const { world, advance } = makeWorld();
+  const { player } = world.join({ nickname: 'Maple' });
+  const events = [];
+  world.on('inventory', (e) => events.push(e));
+  world.interact(player, 'plant', null, { cell: 0, crop: 'tomato' });
+  world.interact(player, 'water', { cell: 0 }, {});
+  advance(106_000);
+  const harvested = world.interact(player, 'harvest', { cell: 0 }, {});
+  assert.equal(harvested.ok, true);
+  const confirmed = events.find((e) => e.harvests);
+  assert.ok(confirmed, 'harvest emits inventory with harvest stats');
+  assert.equal(confirmed.harvests.tomato, harvested.amount);
+
+  // A gift grows the basket but must not look like a harvest confirmation.
+  const b = world.join({ nickname: 'Juniper' }).player;
+  events.length = 0;
+  assert.equal(world.interact(player, 'gift', null, { toId: b.id, crop: 'tomato', count: 1 }).ok, true);
+  assert.ok(events.length > 0, 'gift emits inventory');
+  assert.ok(events.every((e) => !e.harvests), 'gift inventory carries no harvest stats');
+});
+
 test('a neighbor who drops off reappears where they were waiting', () => {
   const { world } = makeWorld();
   const a = world.join({ nickname: 'Marina' }).player;

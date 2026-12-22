@@ -442,6 +442,7 @@ export class World extends EventEmitter {
     // on water. A rider who no-clips to shore leaves the boat at the
     // waterline instead of trailing it across the meadow (a rowboat in a
     // field is the one image that breaks the fiction).
+    let boatsReleased = false;
     for (const b of this.boats) {
       if (b.takenBy == null) continue;
       const av = this.avatars.get(b.takenBy);
@@ -459,8 +460,12 @@ export class World extends EventEmitter {
         // (at the waterline) so the client stops applying riding height and
         // the rider walks normally instead of hovering over the meadow.
         b.takenBy = null;
+        boatsReleased = true;
       }
     }
+    // A release must reach every client even when no boat is left taken (the
+    // sim loop only rebroadcasts the fleet while someone is rowing).
+    if (boatsReleased) this.emit('boatsChanged', { boats: this.boatsView() });
     // Being inside the pagoda during a feast seats you automatically.
     const cookingNow = this.recipes.allProgress(now).some((p) => p.cooking);
     if (cookingNow) {
@@ -819,7 +824,9 @@ export class World extends EventEmitter {
           gainSeed(items, res.crop);
           const story = this.statsOf(player.id);
           story.harvests[res.crop] = (story.harvests[res.crop] || 0) + res.amount;
-          this.emit('inventory', { playerId: player.id, inventory: inv });
+          // Include the harvest stats: the client retires the guide ring only
+          // on this server-confirmed harvest, never on a gifted crop.
+          this.emit('inventory', { playerId: player.id, inventory: inv, harvests: story.harvests });
           this.emit('itemsChanged', { playerId: player.id, items: itemsSnapshot(items) });
           this.emit('plotChanged', { plot });
           this.persist?.appendAction({
