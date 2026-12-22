@@ -457,21 +457,26 @@ function placeDressing() {
   const nearDock = (x, z) =>
     fishingSpots().some((s) => Math.hypot(s.x - x, s.z - z) < 4.5);
 
-  // Lily pads at the lake rim: their own pass, because the waterline band is
-  // thin (the shared reed loop found two pads in two hundred tries).
+  // Lily pads float INSIDE the lake disc, on the water surface — the old
+  // band sampled outside the rendered disc (radius + 0.2 … + 2.4), so pads
+  // sat on the shore ring. Walk inward from just inside the rim until the
+  // spot is actually water; never park beside a moored boat.
   let pads = 0;
   for (let i = 0; pads < 10 && i < 400; i++) {
-    const a = i * 2.399963;
-    const r = LAKE.radius + 0.2 + ((i * 53) % 100) / 100 * 2.2;
-    const x = LAKE.x + Math.cos(a) * r;
-    const z = LAKE.z + Math.sin(a) * r;
-    const h = heightAt(x, z);
-    // Pads sit ON the water, not the mud: a tight shoreline band (the wide
-    // reed band let them hover over dry mud with hard edges), and never
-    // parked beside a moored boat.
-    if (h < STREAM.waterY - 0.15 || h > STREAM.waterY + 0.1) continue;
-    if (nearTree(x, z) || nearDock(x, z)) continue;
-    if (BOAT_HOMES.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < 2.5)) continue;
+    const a = i * 2.399963; // golden angle, deterministic by index
+    let x, z;
+    let placed = false;
+    for (let k = 0; k < 6; k++) {
+      const r = LAKE.radius - 0.8 - k * 0.7; // 7.7 down to 4.2, inside the disc
+      x = LAKE.x + Math.cos(a) * r;
+      z = LAKE.z + Math.sin(a) * r;
+      if (heightAt(x, z) >= STREAM.waterY) continue; // not water — step inward
+      if (nearTree(x, z) || nearDock(x, z)) break;
+      if (BOAT_HOMES.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < 2.5)) break;
+      placed = true;
+      break;
+    }
+    if (!placed) continue;
     pads++;
     const pad = new THREE.Mesh(padGeo, padMat);
     pad.userData.isLilyPad = true; // audit hook (tests/debug)
@@ -1251,7 +1256,7 @@ const state = {
   market: null, // neighborhood market state
   bushels: 0,
   hasHarvested: false, // the gold guide ring retires after the first harvest
-  invPeak: 0, // highest basket total seen — harvests are the main climb
+  harvestWatch: null, // {at, total} while a harvest request is in flight
   lastFeastNoticeAt: 0, // stacked feast notices collapse to one toast
 };
 
@@ -1590,14 +1595,19 @@ function handleMessage(msg) {
         ui.setInventory(msg.inventory);
         if (!document.getElementById('recipe-panel').hidden) ui.renderRecipes();
         if (!document.getElementById('commons-panel').hidden) ui.renderCommons();
-        // A basket richer than the starter kit means the garden worked —
-        // retire the guide ring (harvest is the honest signal; a gifted
-        // tomato retiring it early is a kind kind of wrong).
+        // Retire the guide ring only on a real harvest: a harvest request is
+        // in flight and this inventory grew because of it. (A basket peak
+        // above the starter kit is not a signal — gifts count too.)
         const total = CROP_IDS.reduce((sum, c) => sum + (msg.inventory[c] || 0), 0);
-        state.invPeak = Math.max(state.invPeak, total);
-        if (!state.hasHarvested && state.invPeak > 5) {
-          state.hasHarvested = true;
-          updateGuideRing();
+        const watch = state.harvestWatch;
+        if (watch && Date.now() - watch.at < 5000 && total > watch.total) {
+          state.harvestWatch = null;
+          if (!state.hasHarvested) {
+            state.hasHarvested = true;
+            updateGuideRing();
+          }
+        } else if (watch && Date.now() - watch.at >= 5000) {
+          state.harvestWatch = null; // the harvest fizzled; stop watching
         }
       }
       break;
@@ -1908,6 +1918,12 @@ input.onTap = (clientX, clientY) => {
   }
   const stage = clientStage(liveCell, now, state.growthScale);
   if (stage === 3) {
+    // Watch this harvest: when the inventory answer grows the basket, the
+    // gold guide ring retires. A gifted crop must NOT retire it early.
+    state.harvestWatch = {
+      at: Date.now(),
+      total: CROP_IDS.reduce((s, c) => s + (state.me?.inventory?.[c] || 0), 0),
+    };
     net.send({ t: MSG.INTERACT, kind: 'harvest', target: { cell: cellIndex } });
   } else if (!liveCell.watered) {
     if (!hasCan) {

@@ -1582,11 +1582,26 @@ export class UI {
 
   // --- toasts + feast ---
   toast(text, ms = 4000) {
+    // Queue, don't overwrite: feast toasts arrive back-to-back (feast-ended,
+    // soup hint, docks hint) and a single slot would erase the important one.
+    this.toastQueue ??= [];
+    this.toastQueue.push({ text, ms });
+    if (!this.toastActive) this.nextToast();
+  }
+
+  nextToast() {
     const el = $('notice-toast');
-    el.textContent = text;
+    const next = this.toastQueue?.shift();
+    if (!next) {
+      this.toastActive = false;
+      el.hidden = true;
+      return;
+    }
+    this.toastActive = true;
+    el.textContent = next.text;
     el.hidden = false;
     clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => (el.hidden = true), ms);
+    this.toastTimer = setTimeout(() => this.nextToast(), next.ms);
   }
 
   feastStarted(recipeId, endsAt, startedBy) {

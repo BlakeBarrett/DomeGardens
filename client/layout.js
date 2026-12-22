@@ -17,7 +17,7 @@ export const COMPACT_MAX_HEIGHT = 520; // shorter than this -> compact (landscap
 export const GEO = {
   safeBottom: 8,
   safeTop: 8,
-  actionBarHeight: 56, // pill row along the bottom
+  actionBarHeight: 106, // pill rows along the bottom (two 44px rows + gaps on narrow phones; the bar wraps instead of scrolling sideways)
   actionBarMargin: 8,
   walkpadSize: 96,
   walkpadLeft: 12,

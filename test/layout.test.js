@@ -106,7 +106,7 @@ test('compact CSS actually restyles the HUD (style.css stays in sync)', () => {
 
 test('GEO constants match the documented compact geometry', () => {
   assert.equal(GEO.walkpadSize, 96);
-  assert.equal(GEO.actionBarHeight, 56);
+  assert.equal(GEO.actionBarHeight, 106); // two wrapped 44px rows + gaps
   assert.equal(GEO.chatToggleSize, 44);
   assert.ok(GEO.minTouch >= 44, 'WCAG-ish minimum touch target');
 });

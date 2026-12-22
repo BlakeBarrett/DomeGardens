@@ -204,6 +204,11 @@ body {
   display: flex;
   gap: 4px;
   align-items: center;
+  /* Chips stay on one row; a cluster wider than the bar scrolls sideways
+     inside itself instead of clipping off-screen or growing the HUD tall. */
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: 100%;
   padding: 2px 6px;
   border-radius: 999px;
   background: rgba(42, 157, 143, 0.12);
@@ -222,10 +227,22 @@ body {
   display: flex;
   gap: 8px;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap; /* safety net: the bar can never overflow the viewport */
+  width: max-content; /* single row when it fits; wraps only when clamped */
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
   background: rgba(255, 248, 236, 0.92);
   border-radius: 999px;
   padding: 6px 10px;
   box-shadow: var(--shadow);
+}
+/* Mid-width desktops (761–900px): icon-only action bar, so the labeled pill
+   never overflows or collides with the chat column. Labels return >900px. */
+@media (min-width: 761px) and (max-width: 900px) {
+  #action-bar .btn-lbl {
+    display: none;
+  }
 }
 #action-bar button {
   border: none;
@@ -809,11 +826,15 @@ body.compact #action-bar {
   right: 8px;
   bottom: calc(8px + env(safe-area-inset-bottom));
   transform: none;
+  width: auto; /* fill the left/right insets instead of max-content */
   max-width: none;
   gap: 4px;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
+  /* Wrap onto a second row instead of scrolling sideways: every button and
+     emote stays visible at phone widths (GEO.actionBarHeight reserves the
+     two rows so the walk pad and chat toggle sit above the bar). */
+  flex-wrap: wrap;
+  justify-content: center;
+  overflow-x: visible;
   border-radius: 16px;
   padding: 5px 8px;
 }
