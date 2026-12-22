@@ -7,12 +7,14 @@
     <loc>https://domegardens.co/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://domegardens.co/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://domegardens.co/?lang=es" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://domegardens.co/?lang=pt" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://domegardens.co/" />
   </url>
   <url>
     <loc>https://domegardens.co/game</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://domegardens.co/game" />
     <xhtml:link rel="alternate" hreflang="es" href="https://domegardens.co/game?lang=es" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://domegardens.co/game?lang=pt" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://domegardens.co/game" />
   </url>
 </urlset>

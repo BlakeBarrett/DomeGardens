@@ -35,9 +35,10 @@ test('the landing page carries the SEO basics', () => {
   assert.match(html, /rel="apple-touch-icon"/);
 });
 
-test('both languages are advertised to crawlers', () => {
+test('all three languages are advertised to crawlers', () => {
   assert.match(html, /<link rel="alternate" hreflang="en" href="https:\/\/domegardens\.co\/"/);
   assert.match(html, /<link rel="alternate" hreflang="es" href="https:\/\/domegardens\.co\/\?lang=es"/);
+  assert.match(html, /<link rel="alternate" hreflang="pt" href="https:\/\/domegardens\.co\/\?lang=pt"/);
   assert.match(html, /<link rel="alternate" hreflang="x-default" href="https:\/\/domegardens\.co\/"/);
 });
 
@@ -59,13 +60,14 @@ test('the JSON-LD graph parses, and its FAQ matches the visible one', () => {
     'rich-result questions must match the page'
   );
   const vg = graph['@graph'].find((n) => n['@type'] === 'VideoGame');
-  assert.deepEqual(vg.inLanguage, ['en', 'es']);
+  assert.deepEqual(vg.inLanguage, ['en', 'es', 'pt']);
   assert.equal(vg.isAccessibleForFree, true);
 });
 
 test('the landing page is wired for language switching', () => {
   assert.match(html, /id="lang-en"/);
   assert.match(html, /id="lang-es"/);
+  assert.match(html, /id="lang-pt"/);
   assert.match(html, /setLang\(code\)/);
   // Returning neighbors and magic links belong to the game, not the page.
   assert.match(html, /params\.get\('auth'\)/);

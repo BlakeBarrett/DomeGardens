@@ -20,7 +20,7 @@ export function buildMarketingJsonLd(t) {
         name: 'Dome Gardens',
         url: 'https://domegardens.co/',
         description: t('marketing.desc'),
-        inLanguage: ['en', 'es'],
+        inLanguage: ['en', 'es', 'pt'],
         genre: ['Simulation', 'Casual game', 'Multiplayer'],
         playMode: 'MultiPlayer',
         applicationCategory: 'Game',

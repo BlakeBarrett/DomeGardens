@@ -13,6 +13,7 @@
     <meta name="robots" content="index, follow" />
     <link rel="alternate" hreflang="en" href="https://domegardens.co/" />
     <link rel="alternate" hreflang="es" href="https://domegardens.co/?lang=es" />
+    <link rel="alternate" hreflang="pt" href="https://domegardens.co/?lang=pt" />
     <link rel="alternate" hreflang="x-default" href="https://domegardens.co/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Dome Gardens" />
@@ -34,6 +35,7 @@
     <meta property="og:image:alt" content="Dome Gardens — geodesic domes and gardens beside a river and lake" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:locale:alternate" content="es_ES" />
+    <meta property="og:locale:alternate" content="pt_BR" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
@@ -72,7 +74,7 @@
             "name": "Dome Gardens",
             "url": "https://domegardens.co/",
             "description": "A free, cozy multiplayer game about growing gardens under domes and sharing the harvest with neighbors.",
-            "inLanguage": ["en", "es"],
+            "inLanguage": ["en", "es", "pt"],
             "genre": ["Simulation", "Casual game", "Multiplayer"],
             "playMode": "MultiPlayer",
             "applicationCategory": "Game",
@@ -129,6 +131,7 @@
         <div class="lang-toggle" role="group" data-i18n-title="marketing.langLabel">
           <button id="lang-en" type="button">English</button>
           <button id="lang-es" type="button">Español</button>
+          <button id="lang-pt" type="button">Português</button>
         </div>
       </header>
 
@@ -420,7 +423,7 @@
 
     <script type="module">
       import { loadIdentity } from '/net.js';
-      import { getLang, setLang, t, applyToDom } from '/i18n.js';
+      import { getLang, setLang, t, applyToDom, LANGS } from '/i18n.js';
       import { buildMarketingJsonLd } from '/shared/marketing-jsonld.js';
 
       const params = new URLSearchParams(location.search);
@@ -439,8 +442,9 @@
           paint();
           setTimeout(() => location.replace('/game'), 900);
         } else {
-          if (params.get('lang') === 'es' || params.get('lang') === 'en') {
-            setLang(params.get('lang'));
+          const wanted = params.get('lang');
+          if (LANGS.some((l) => l.id === wanted)) {
+            setLang(wanted);
           } else {
             applyToDom();
           }
@@ -473,7 +477,7 @@
       }
 
       function wireLang() {
-        for (const code of ['en', 'es']) {
+        for (const { id: code } of LANGS) {
           document.getElementById('lang-' + code).addEventListener('click', () => {
             setLang(code);
             paint();
@@ -484,7 +488,7 @@
       }
 
       function markLang() {
-        for (const code of ['en', 'es']) {
+        for (const { id: code } of LANGS) {
           document
             .getElementById('lang-' + code)
             .classList.toggle('active', getLang() === code);

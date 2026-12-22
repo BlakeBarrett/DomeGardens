@@ -1,9 +1,9 @@
 // Server-side rendering of the marketing page in the requested language.
-// ?lang=es (or an Accept-Language es preference, with no param) ships
-// <html lang="es"> with Spanish title/description/OG and Spanish text in
-// every data-i18n element — crawlers, link previews, and no-JS visitors
-// get the language they asked for. The client toggle stays as progressive
-// enhancement; hreflang stays honest because ?lang=es now really is es.
+// ?lang=es / ?lang=pt (or an Accept-Language preference, with no param) ships
+// <html lang="…"> with localized title/description/OG and text in every
+// data-i18n element — crawlers, link previews, and no-JS visitors get the
+// language they asked for. The client toggle stays as progressive
+// enhancement; hreflang stays honest because ?lang=… really is that language.
 //
 // The dictionary lives in shared/i18n-dict.js (pure data, node-importable);
 // the swap is a careful regex over the elements this repo controls.
@@ -23,6 +23,7 @@ export function pickLang(url, headers = {}) {
   for (const part of accept.split(',')) {
     const code = part.split(';')[0].trim().toLowerCase();
     if (code.startsWith('es')) return 'es';
+    if (code.startsWith('pt')) return 'pt';
     if (code.startsWith('en')) return 'en';
   }
   return 'en';
@@ -67,14 +68,15 @@ export function renderMarketing(html, lang = 'en') {
     /(<meta\s+name="twitter:description"\s+content=")[^"]*(")/,
     `$1${esc(t('marketing.desc'))}$2`
   );
-  if (lang === 'es') {
+  // OpenGraph locale follows the page language; the alternate always offers
+  // English. Rebuild both tags so es and pt each get an honest pair.
+  if (lang !== 'en') {
+    const OG_LOCALE = { es: 'es_ES', pt: 'pt_BR' };
+    const locale = OG_LOCALE[lang] || 'en_US';
+    out = out.replace(/[ \t]*<meta\s+property="og:locale(:alternate)?"\s+content="[^"]*"\s*\/>/g, '');
     out = out.replace(
-      /<meta\s+property="og:locale"\s+content="en_US"\s*\/>/,
-      '<meta property="og:locale" content="es_ES" />'
-    );
-    out = out.replace(
-      /<meta\s+property="og:locale:alternate"\s+content="es_ES"\s*\/>/,
-      '<meta property="og:locale:alternate" content="en_US" />'
+      '</head>',
+      `  <meta property="og:locale" content="${locale}" />\n  <meta property="og:locale:alternate" content="en_US" />\n</head>`
     );
   }
   // data-i18n: replace the element's inner text.

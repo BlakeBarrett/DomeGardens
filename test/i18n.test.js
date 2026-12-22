@@ -16,14 +16,15 @@ globalThis.localStorage = {
 const { t, getLang, setLang, has, content, recipeDesc, LANGS } = await import(
   '../client/i18n.js'
 );
+const { DICT } = await import('../shared/i18n-dict.js');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 
-test('language list offers english and spanish', () => {
+test('language list offers english, spanish and portuguese', () => {
   assert.deepEqual(
     LANGS.map((l) => l.id).sort(),
-    ['en', 'es']
+    ['en', 'es', 'pt']
   );
 });
 
@@ -73,22 +74,21 @@ test('every t("…") key used in client js exists in english', () => {
   for (const k of keys) assert.ok(has(k), `client js references missing key: ${k}`);
 });
 
-test('english and spanish dictionaries have the same keys', () => {
-  // Collect keys from both dictionary sources by parsing the shared dict.
-  const src = read('shared/i18n-dict.js');
-  const enStart = src.indexOf('  en: {');
-  const esStart = src.indexOf('  es: {');
-  const dictEnd = src.indexOf('\n};', esStart);
-  const enBlock = src.slice(enStart, esStart);
-  const esBlock = src.slice(esStart, dictEnd);
-  const keySet = (block) => new Set([...block.matchAll(/'([\w.]+)':/g)].map((m) => m[1]));
-  const en = keySet(enBlock);
-  const es = keySet(esBlock);
-  assert.ok(en.size > 150, 'dictionary should be substantial');
-  const missingInEs = [...en].filter((k) => !es.has(k));
-  const missingInEn = [...es].filter((k) => !en.has(k));
-  assert.deepEqual(missingInEs, [], `es missing: ${missingInEs.join(', ')}`);
-  assert.deepEqual(missingInEn, [], `en missing: ${missingInEn.join(', ')}`);
+test('en, es and pt dictionaries have identical keys and no empty values', () => {
+  const enKeys = Object.keys(DICT.en);
+  assert.ok(enKeys.length > 150, 'dictionary should be substantial');
+  for (const lang of ['es', 'pt']) {
+    const table = DICT[lang];
+    assert.ok(table, `${lang} dictionary exists`);
+    const missing = enKeys.filter((k) => !(k in table));
+    const extra = Object.keys(table).filter((k) => !enKeys.includes(k));
+    const empty = Object.entries(table)
+      .filter(([, v]) => typeof v !== 'string' || !v.trim())
+      .map(([k]) => k);
+    assert.deepEqual(missing, [], `${lang} missing: ${missing.join(', ')}`);
+    assert.deepEqual(extra, [], `${lang} extra: ${extra.join(', ')}`);
+    assert.deepEqual(empty, [], `${lang} empty: ${empty.join(', ')}`);
+  }
 });
 
 test('content names translate crops, fish, recipes, tiers, colors', () => {
@@ -100,6 +100,11 @@ test('content names translate crops, fish, recipes, tiers, colors', () => {
   assert.equal(content('fish', 'koi', 'Golden Koi'), 'Carpa dorada');
   assert.equal(content('tier', 'sprout', 'Sprout'), 'Brote');
   assert.equal(content('domeColor', 'gold', 'Gold'), 'Dorado');
+  setLang('pt');
+  assert.equal(content('crop', 'carrot', 'Carrots'), 'Cenouras');
+  assert.equal(content('fish', 'koi', 'Golden Koi'), 'Carpa dourada');
+  assert.equal(content('tier', 'sprout', 'Sprout'), 'Broto');
+  assert.equal(content('domeColor', 'gold', 'Gold'), 'Dourado');
   // Unknown ids fall back gracefully.
   assert.equal(content('crop', 'dragonfruit', 'Dragonfruit'), 'Dragonfruit');
   setLang('en');
@@ -108,6 +113,16 @@ test('content names translate crops, fish, recipes, tiers, colors', () => {
 test('recipe descriptions translate with fallback', () => {
   setLang('es');
   assert.ok(recipeDesc('neighborhood-soup', 'fallback').includes('jardines'));
+  setLang('pt');
+  assert.ok(recipeDesc('neighborhood-soup', 'fallback').includes('jardins'));
   assert.equal(recipeDesc('mystery-pie', 'fallback'), 'fallback');
+  setLang('en');
+});
+
+test('setLang accepts portuguese and persists it', () => {
+  setLang('pt');
+  assert.equal(getLang(), 'pt');
+  assert.equal(globalThis.localStorage.getItem('dg-lang'), 'pt');
+  assert.equal(t('join.guestBtn'), DICT.pt['join.guestBtn']);
   setLang('en');
 });

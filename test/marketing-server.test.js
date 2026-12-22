@@ -6,14 +6,15 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 // The marketing page must ship in the requested language server-side:
-// ?lang=es gets <html lang="es"> + Spanish strings (crawlers and link
-// previews never see JS), and Accept-Language es works when no param.
+// ?lang=es / ?lang=pt get <html lang="…"> + localized strings (crawlers and
+// link previews never see JS), and Accept-Language works when no param.
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 8967; // throwaway port for the render check
+const PORT = 9001; // throwaway port for the render check
 const DATA_DIR = join('/tmp', 'dg-marketing-server-test');
 
 const { pickLang, renderMarketing } = await import('../server/marketing.js');
+const { DICT } = await import('../shared/i18n-dict.js');
 const html = readFileSync(join(ROOT, 'client', 'marketing.html'), 'utf8');
 
 test('pickLang honors ?lang, then Accept-Language, then english', () => {
@@ -24,8 +25,12 @@ test('pickLang honors ?lang, then Accept-Language, then english', () => {
   assert.equal(pickLang(u(''), { 'accept-language': 'es-ES,es;q=0.9,en;q=0.8' }), 'es');
   assert.equal(pickLang(u(''), { 'accept-language': 'en-US' }), 'en');
   assert.equal(pickLang(u('')), 'en');
+  // Portuguese works the same way.
+  assert.equal(pickLang(u('?lang=pt')), 'pt');
+  assert.equal(pickLang(u(''), { 'accept-language': 'pt-BR,pt;q=0.9,en;q=0.8' }), 'pt');
   // The param beats the header.
   assert.equal(pickLang(u('?lang=en'), { 'accept-language': 'es' }), 'en');
+  assert.equal(pickLang(u('?lang=pt'), { 'accept-language': 'en' }), 'pt');
 });
 
 test('renderMarketing swaps lang, head tags, and data-i18n text', () => {
@@ -35,12 +40,18 @@ test('renderMarketing swaps lang, head tags, and data-i18n text', () => {
   assert.ok(!es.includes('>Wander in<'), 'no English CTA left');
   assert.ok(es.includes('Los bushels se ganan compartiendo'), 'market copy reads written-es, not a leak');
   assert.match(es, /property="og:locale" content="es_ES"/);
+  const pt = renderMarketing(html, 'pt');
+  assert.match(pt, /<html lang="pt">/);
+  assert.match(pt, /property="og:locale" content="pt_BR"/);
+  assert.ok(pt.includes(DICT.pt['join.guestBtn']), 'CTA is Portuguese');
+  assert.ok(!pt.includes('>Wander in<'), 'no English CTA left');
   const en = renderMarketing(html, 'en');
   assert.match(en, /<html lang="en">/);
   assert.ok(en.includes('Wander in'));
   // The structured data and hreflang block survive the swap.
   assert.match(es, /application\/ld\+json/);
   assert.match(es, /hreflang="es"/);
+  assert.match(pt, /hreflang="pt"/);
 });
 
 test('the served / renders spanish for ?lang=es', async (t) => {
@@ -71,6 +82,12 @@ test('the served / renders spanish for ?lang=es', async (t) => {
     headers: { 'accept-language': 'es' },
   });
   assert.match(await header.text(), /<html lang="es">/);
+  const pt = await fetch(`http://127.0.0.1:${PORT}/?lang=pt`);
+  assert.match(await pt.text(), /<html lang="pt">/);
+  const ptHeader = await fetch(`http://127.0.0.1:${PORT}/`, {
+    headers: { 'accept-language': 'pt-BR' },
+  });
+  assert.match(await ptHeader.text(), /<html lang="pt">/);
   const en = await fetch(`http://127.0.0.1:${PORT}/`);
   assert.match(await en.text(), /<html lang="en">/);
 });
@@ -92,4 +109,10 @@ test('JSON-LD follows the page language, built from the same dictionary', () => 
     enFaq.mainEntity.some((q) => q.name === 'What is a dome garden, really?'),
     'English FAQ intact'
   );
+  const pt = grab(renderMarketing(html, 'pt'));
+  const ptGame = pt['@graph'].find((g) => g['@type'] === 'VideoGame');
+  assert.equal(ptGame.description, DICT.pt['marketing.desc'], 'Portuguese description');
+  assert.deepEqual(ptGame.inLanguage, ['en', 'es', 'pt']);
+  const ptFaq = pt['@graph'].find((g) => g['@type'] === 'FAQPage');
+  assert.equal(ptFaq.mainEntity[0].name, DICT.pt['marketing.faq3Q'], 'Portuguese FAQ');
 });

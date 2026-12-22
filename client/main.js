@@ -1409,6 +1409,8 @@ const net = new Net({
 });
 
 /** Translate server-generated lines: key + semantic params, text fallback. */
+// Seed nouns are language-specific (Spanish had its own; Portuguese joins it).
+const SEED_NOUN = { es: ['semilla', 'semillas'], pt: ['semente', 'sementes'] };
 function localize(key, params) {
   if (!key) return params?.text;
   const p = { ...(params || {}) };
@@ -1418,7 +1420,8 @@ function localize(key, params) {
   if (p.recipeId) p.recipe = content('recipe', p.recipeId, p.recipe);
   if (typeof p.n === 'number') {
     p.s = p.n > 1 ? 's' : '';
-    p.sem = getLang() === 'es' ? (p.n > 1 ? 'semillas' : 'semilla') : '';
+    const sem = SEED_NOUN[getLang()];
+    p.sem = sem ? (p.n > 1 ? sem[1] : sem[0]) : '';
   }
   return t(key, p);
 }
